@@ -1,0 +1,40 @@
+# Emulators, ROM, saves, test copies (never in git)
+emu/
+
+# Game data anywhere
+*.gba
+*.zip
+*.7z
+*.sav
+*.SaveRAM
+*.State
+*.ss[0-9]
+*.ss
+*.sgm
+
+# Runtime output of the old script (copies / generated)
+ref/Z4DD/Z4R_Output.txt
+ref/Z4DD/Z4R_1.gif
+ref/Z4DD/Z4R_2.gif
+
+# Runtime output of the new overlay
+overlay/z4_stream.js
+
+# Python / editor clutter
+__pycache__/
+*.pyc
+.vscode/
+Thumbs.db
+desktop.ini
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Local work output (screenshots, states, logs) and bridge runtime files
+work/
+tools/bridge/*.port
+
+# Kept locally, not published: the original script and its wiki GIFs (ref/), and the
+# working instructions for the coding assistant (CLAUDE.md)
+ref/
+CLAUDE.md

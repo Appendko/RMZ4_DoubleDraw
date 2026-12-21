@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Z4DD — all weapon cards</title>
+<!--
+  The whole deck: every Z-Knuckle weapon as a card, in the style of cards.html. For checking
+  the pictures and names (not an OBS source). Open it in a browser.
+  URL options (combine with &):
+    ?lang=zh|ja|en   names (default zh)
+    ?anim=1          animated pictures (default: stills)
+    ?x0=4&x1=96      preview a narrower picture window: game pixels x0..x1 of the 104-pixel
+                     capture window (default 0..104, what the cards show now). Shows what a
+                     narrower card would cut off.
+    ?y0=4&y1=62      the same for the height (default 0..66)
+    ?cols=9          cards per row
+-->
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #3a3f52; padding: 16px;
+  font-family: 'Microsoft JhengHei UI', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
+  color: #fff;
+}
+h1 { font-size: 16px; font-weight: 600; margin-bottom: 12px; opacity: .85; }
+#deck { display: grid; gap: 12px; grid-template-columns: repeat(var(--cols), var(--cw)); }
+.card {
+  width: var(--cw); height: var(--ch); border-radius: 12px; overflow: hidden;
+  background: #0d1424; border: 3px solid var(--tc);
+  box-shadow: 0 4px 12px rgba(0,0,0,.5);
+  display: flex; flex-direction: column;
+}
+.t3 { --tc: #ffd04d; --t1: #6b5310; --t2: #a88119; }
+.t4 { --tc: #74d6ff; --t1: #164c66; --t2: #23739a; }
+.t5 { --tc: #ff9a52; --t1: #6e3410; --t2: #a8501b; }
+.t6 { --tc: #b99bff; --t1: #3d2a73; --t2: #5c40a8; }
+.t7 { --tc: #ff6b86; --t1: #6e1528; --t2: #a3233d; }
+.pic {
+  height: var(--ph); flex-shrink: 0; position: relative; overflow: hidden;
+  background: radial-gradient(ellipse at 30% 75%, #2a3a5c 0%, #121a2e 70%);
+}
+.pic img.w { position: absolute; top: 0; width: 208px; height: 132px; image-rendering: pixelated; }
+.pic .el {
+  position: absolute; top: 8px; right: 10px; width: 32px; height: 32px;
+  image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0,0,0,.9));
+}
+.pic .el[src=""] { display: none; }
+.pic .id { position: absolute; right: 6px; bottom: 4px; font: 11px monospace; opacity: .6; }
+.label {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  padding: 6px 12px 8px; gap: 5px;          /* room between the three lines */
+  background: linear-gradient(160deg, var(--t1) 0%, var(--t2) 100%);
+  border-top: 2px solid var(--tc);
+}
+.type { font-size: 13px; font-weight: 600; opacity: .9; letter-spacing: .04em; }
+.name { font-size: 22px; font-weight: 700; line-height: 1.15; text-shadow: 0 1px 4px rgba(0,0,0,.9);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.power { font-size: 13px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div id="deck"></div>
+<script src="weapons.js"></script>
+<script src="z4_common.js"></script>
+<script>
+var P = Z4.params;
+var X0 = Math.max(0, parseInt(P.get('x0') || '0', 10));
+var X1 = Math.min(104, parseInt(P.get('x1') || '104', 10));
+var Y0 = Math.max(0, parseInt(P.get('y0') || '0', 10));
+var Y1 = Math.min(66, parseInt(P.get('y1') || '66', 10));
+var ANIM = Z4.flag('anim', false);
+var deck = document.getElementById('deck');
+deck.style.setProperty('--cols', P.get('cols') || '9');
+deck.style.setProperty('--cw', ((X1 - X0) * 2 + 6) + 'px');    // 2x picture + 2 x 3px border
+deck.style.setProperty('--ph', ((Y1 - Y0) * 2) + 'px');
+deck.style.setProperty('--ch', ((Y1 - Y0) * 2 + 100) + 'px');    // + label (100 px, as in cards.html)
+document.getElementById('title').textContent =
+  'All weapons: picture window x ' + X0 + '-' + X1 + ', y ' + Y0 + '-' + Y1 + ' (' + (X1 - X0) +
+  ' x ' + (Y1 - Y0) + ' game pixels, card ' + ((X1 - X0) * 2 + 6) + ' x ' + ((Y1 - Y0) * 2 + 100) + ' px)';
+Object.keys(z4Data.weapons).sort().forEach(function (id) {
+  var d = z4Data.weapons[id];
+  var w = { id: id, type: parseInt(id.slice(0, 2), 16), item: parseInt(id.slice(2), 16),
+            name: d.en, power: d.power };
+  var c = document.createElement('div');
+  c.className = 'card t' + w.type;
+  c.innerHTML = '<div class="pic"><img class="w" alt=""><img class="el" alt=""><span class="id"></span></div>' +
+    '<div class="label"><span class="type"></span><span class="name"></span><span class="power"></span></div>';
+  var img = c.querySelector('img.w');
+  img.src = Z4.picture(w, ANIM);
+  img.style.left = (-X0 * 2) + 'px';
+  img.style.top = (-Y0 * 2) + 'px';
+  c.querySelector('.el').src = Z4.elementIcon(w);
+  c.querySelector('.id').textContent = id;
+  c.querySelector('.type').textContent = Z4.typeName(w.type);
+  c.querySelector('.name').textContent = Z4.weaponName(w);
+  var bits = [];
+  if (Z4.weaponPower(w) !== '') bits.push(Z4.ui('power') + ' ' + Z4.weaponPower(w));
+  if (Z4.source(w)) bits.push('◂ ' + Z4.source(w));
+  c.querySelector('.power').textContent = bits.join('   ');
+  deck.appendChild(c);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+-- ##################################################################
+-- #  Rockman Zero 4 Double Draw (Z4DD 1.0)                         #
+-- #  Z-Knuckle weapon randomizer for Rockman Zero 4 (J)            #
+-- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
+-- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
+-- #  mGBA 0.11 (dev build 2026-12-13) and BizHawk 2.11.1           #
+-- ##################################################################
+--
+-- Every PERIOD seconds of play, Zero gets two new Z-Knuckle weapons of different types.
+-- The attack type is set to C: R switches between the two.
+-- mGBA:    Tools > Scripting... > File > Load script... > z4dd.lua
+-- BizHawk: Tools > Lua Console > Script > Open Script... > z4dd.lua
+-- Keep this file's folder path free of Chinese/Japanese characters (the emulators can't open
+-- such paths from Lua).
+
+---------------------------------------------------------------------- settings / 設定
+local SETTINGS = {
+  RANDOMIZE      = true,  -- 武器隨機 on/off (false: only the extras below run)
+  PERIOD         = 30,    -- 每組武器的秒數 / seconds of play per weapon pair
+  BUFFER         = 0.5,   -- 武器被丟掉/換掉後幾秒補回 / seconds before a lost weapon comes back
+  PAUSE_IN_TALK  = true,  -- 對話/選單中倒數暫停 / countdown waits during dialogue and menus
+
+  -- Extras. The items below are written into the game's memory, so they end up in your save
+  -- the next time the game saves. 以下功能會寫進存檔。
+  SUBTANK_REFILL = true,  -- 回到基地自動補滿E罐 / refill owned sub-tanks in the base
+  FREE_ICEWOLF_SUBTANK = true, -- 送冰狼關(凍眠設施)E罐 / give the Cold Sleep Facility sub-tank
+  FREE_RECIPE    = true,  -- 全配方 / all recipes
+  FREE_PART      = false, -- 全晶片 / all parts
+  COOLDOWN_BOOST = false, -- 武器冷卻縮短 / shorter weapon cooldown
+  BOSS_INVINCIBILITY = 60, -- Boss受傷後無敵幀數(原本90), 0 = 不改 / boss invincibility frames
+                           -- after a hit (game: 90), 0 = leave alone
+
+  -- The overlay's data file (OBS 瀏覽器來源), relative to this script's folder; "" = off.
+  STREAM_FILE    = "overlay/z4_stream.js",
+}
+
+-- Weapon pool / 卡池: put "--" in front of a line to take that weapon out.
+-- { type, item, name, power }. Names and power: https://megaman.fandom.com/wiki/Zero_Knuckle
+-- (power is unverified). Types: 3 射擊類 shot, 4 防禦類 shield, 5 投擲類 throw,
+-- 6 突刺類 thrust, 7 劈斬類 slash.
+local WEAPONS = {
+  {0x03,0x01,"Spread Shot"   ,"2x4"   },
+  {0x03,0x02,"Drill Shot"    ,"5x4"   },
+  {0x03,0x03,"Cross Shot"    ,"4/2"   },
+  {0x03,0x04,"Lamp Burner"   ,"3x16"  },
+  {0x03,0x05,"2-Way Shot"    ,"2"     },
+  {0x03,0x06,"IM Shot"       ,"2"     },
+  {0x03,0x07,"Ice Buster"    ,"6"     },
+  {0x03,0x08,"Beam Shot"     ,"6"     },
+  {0x03,0x09,"Search Shot"   ,"2"     },
+  {0x03,0x0A,"Blaze Shot"    ,"4/7"   },
+  {0x03,0x0B,"Tri Shot"      ,"4"     },
+  {0x03,0x0C,"Vertical Shot" ,"4"     },
+  {0x03,0x0D,"Wide Buster"   ,"5/4"   },
+  {0x03,0x0E,"Bend Laser"    ,"6"     },
+  {0x03,0x0F,"Reflect Laser" ,"4"     },
+  {0x03,0x10,"Water Gun"     ,"1"     },
+  {0x03,0x11,"Cannon Buster" ,"8"     },
+  {0x03,0x12,"Lamp"          ,"0"     },
+  {0x04,0x00,"Met Shield"    ,"0"     },
+  {0x04,0x01,"Lamp Shield"   ,"0"     },
+  {0x04,0x02,"Ice Shield"    ,"1"     },
+  {0x04,0x03,"Blade Shield"  ,"1"     },
+  {0x04,0x04,"Sharp Shield"  ,"1"     },
+  {0x05,0x00,"Bound Tire"    ,"16"    },
+  {0x05,0x01,"Joint Bomb"    ,"8/8"   },
+  {0x05,0x02,"Rising Bomb"   ,"8/8"   },
+  {0x05,0x03,"Egg Bomb"      ,"12x12" },
+  {0x05,0x04,"Balloon Bomb"  ,"8/4"   },
+  {0x05,0x05,"Gear Bomb"     ,"14"    },
+  {0x05,0x06,"Hive Bomb"     ,"2"     },
+  {0x05,0x07,"Neon Bomb"     ,"5x3"   },
+  {0x05,0x08,"Gyro Boomerang","10"    },
+  {0x05,0x09,"Wave Bomb"     ,"8/8x8" },
+  {0x05,0x0A,"Burst Bomb"    ,"4/6x4" },
+  {0x05,0x0B,"3-Way Bomb"    ,"9/2"   },
+  {0x05,0x0C,"Mini Craban R" ,"12"    },
+  {0x05,0x0D,"Mini Craban B" ,"12"    },
+  {0x06,0x00,"Long Snapper"  ,"2x5"   },
+  {0x06,0x01,"Electric Rod"  ,"10/4"  },
+  {0x06,0x02,"Tang Rod"      ,"4x2"   },
+  {0x06,0x03,"Bee Rod"       ,"4"     },
+  {0x06,0x04,"Electric Nail" ,"5/5"   },
+  {0x06,0x05,"MagPunch N"    ,"4"     },
+  {0x06,0x06,"MagPunch S"    ,"4"     },
+  {0x06,0x07,"Drill Rod"     ,"3x9"   },
+  {0x06,0x08,"Card Key"      ,"4"     },
+  {0x06,0x09,"Electric Arm"  ,"6"     },
+  {0x06,0x0A,"Heat Sabre"    ,"12"    },
+  {0x06,0x0B,"Steel Claw"    ,"10"    },
+  {0x07,0x00,"Mega Axe"      ,"16"    },
+  {0x07,0x01,"Flame Sword"   ,"10"    },
+  {0x07,0x02,"Mega Hammer"   ,"10"    },
+  {0x07,0x03,"Death Pierce"  ,"20"    },
+  {0x07,0x04,"Iron Pipe"     ,"12"    },
+}
+
+------ No need to change anything below this line / 以下不需要修改 ------
+
+-- Offline tests (tests/test_z4dd.lua) change settings through this global.
+if type(Z4DD_OVERRIDES) == "table" then
+  for k, v in pairs(Z4DD_OVERRIDES) do SETTINGS[k] = v end
+end
+
+-- Rockman Zero 4 (J), B4ZJ. Verified addresses and values: docs/memory_map.md.
+local A = {
+  GAME     = 0x080000AC, -- 4 bytes game code in the ROM header: "B4ZJ" = Rockman Zero 4 (J)
+  IGT      = 0x02035918, -- u32 in-game time, frames; stops at title, pause, death, loading
+  GMODE    = 0x0202F610, -- u8 x4 game mode; 00 04 00 00 = free play (stage or base)
+  ZMODE1   = 0x0203660D, -- Zero's mode byte 1: 0x04 dying, 0x09 talking, 0x0A teleporting
+  STAGE    = 0x0202E910, -- u8 stage; 0x11 = base
+  WTYPE    = 0x020366C0, -- u8 weapon type (1 saber, 2 bare knuckle, 3-7 stolen weapon)
+  WSUB     = 0x020366C1, -- u8 sub weapon
+  WITEM    = 0x020366C3, -- u8 weapon item
+  ATTACK   = 0x020366DF, -- u8 attack type, 2 = C
+  TYPEC    = 0x020366E0, -- u8 type C switch (R toggles 0/1)
+  AMMO     = 0x020366E6, -- u8 uses left of the stolen weapon
+  WDISP    = 0x020366FA, -- u8 weapon display; 2 = bare hand
+  READY    = 0x02036700, -- u8 x3 weapon action state ("ready" bytes)
+  TANKS    = 0x020366BC, -- u8 x4 sub-tanks; 0xFF = not owned, 0x20 = full
+  RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
+  BOSS_INV = 0x0203A4D4, -- u8 invincibility timer of the entity in the boss slot (UNVERIFIED)
+}
+local GAME_CODE = "B4ZJ"
+local GMODE_PLAY = 0x00000400   -- bytes 00 04 00 00, read as a little-endian u32
+local ZMODE_BUSY = { [0x04] = true, [0x09] = true, [0x0A] = true }
+local BASE_STAGE = 0x11
+local ATTACK_C, NO_WEAPON, AMMO_FULL = 2, 2, 0xFF
+local TANK_FULL, NOT_OWNED, ICEWOLF_TANK = 0x20, 0xFF, 4
+local SWITCH_FRAMES = 6         -- type C switch must hold this long (0.1 s) before we follow it
+local BOSS_INV_MAX = 90
+
+-- "Ready" values that end a weapon's action (found by trial, docs/memory_map.md).
+-- false = leave that byte alone.
+local READY_RESET = {
+  [3] = { false, 0x03, false },
+  [4] = { 0x01, 0x02, 0x01 },
+  [5] = { 0x01, false, false },
+  [6] = { 0x01, 0x04, 0x00 },
+  [7] = { false, 0x03, false },
+}
+
+---------------------------------------------------------------------- emulator adapter
+local M = {}            -- memory: r8, r32, w8
+local host = nil        -- "bizhawk" or "mgba"
+local function log(msg)
+  if console and console.log and host == "mgba" then console:log("[Z4DD] " .. msg)
+  else print("[Z4DD] " .. msg) end
+end
+
+if memory and memory.read_u8 and event then
+  host = "bizhawk"
+  local BUS = "System Bus"
+  M.r8  = function(a) return memory.read_u8(a, BUS) end
+  M.r32 = function(a) return memory.read_u32_le(a, BUS) end
+  M.w8  = function(a, v) memory.write_u8(a, v, BUS) end
+elseif callbacks and callbacks.add then
+  host = "mgba"
+  -- `emu` is nil until a game runs; the frame callback only fires while one does.
+  M.r8  = function(a) return emu:read8(a) end
+  M.r32 = function(a) return emu:read32(a) end
+  M.w8  = function(a, v) emu:write8(a, v) end
+else
+  error("Z4DD: run this script in mGBA or BizHawk")
+end
+
+local function script_dir()
+  if host == "mgba" and script and script.dir then return script.dir end
+  local src = debug.getinfo(1, "S").source:gsub("^@", "")
+  return src:match("^(.*)[/\\][^/\\]*$") or "."
+end
+local DIR = script_dir()
+local function path(name)
+  if name:match("^%a:[/\\]") or name:match("^[/\\]") then return name end
+  return DIR .. "/" .. name
+end
+
+---------------------------------------------------------------------- weapon pool
+local POOL = {}
+for _, w in ipairs(WEAPONS) do
+  if w[1] >= 3 and w[1] <= 7 then
+    POOL[#POOL + 1] = { type = w[1], item = w[2], name = w[3], power = w[4],
+                        id = string.format("%02X%02X", w[1], w[2]) }
+  else
+    log(string.format("weapon %s skipped: type %d is not 3-7", tostring(w[3]), w[1]))
+  end
+end
+if SETTINGS.RANDOMIZE and #POOL == 0 then error("Z4DD: the weapon pool is empty") end
+
+local function filter(list, keep)
+  local out = {}
+  for _, w in ipairs(list) do if keep(w) then out[#out + 1] = w end end
+  return out
+end
+
+-- Two weapons of different types; neither was in the previous pair (when the pool allows).
+local function roll_pair(old)
+  local function fresh(w) return not old or (w ~= old[1] and w ~= old[2]) end
+  local c1 = filter(POOL, fresh)
+  if #c1 == 0 then c1 = POOL end
+  local w1 = c1[math.random(#c1)]
+  local c2 = filter(POOL, function(w) return w.type ~= w1.type and fresh(w) end)
+  if #c2 == 0 then c2 = filter(POOL, function(w) return w.type ~= w1.type end) end
+  if #c2 == 0 then c2 = filter(POOL, function(w) return w ~= w1 end) end
+  if #c2 == 0 then c2 = { w1 } end
+  return { w1, c2[math.random(#c2)] }
+end
+
+---------------------------------------------------------------------- state
+local PERIOD_F = math.max(1, math.floor(SETTINGS.PERIOD * 60 + 0.5))
+local BUFFER_F = math.max(0, math.floor(SETTINGS.BUFFER * 60 + 0.5))
+
+-- The one state table; every output is a view of it.
+local S = {
+  pair = nil,          -- { weapon1, weapon2 }
+  slot = 1,            -- active weapon (type C switch 0 -> 1, 1 -> 2)
+  remaining = PERIOD_F,-- frames until the next roll
+  rolls = 0,
+  scene = "waiting",   -- play, talk (dialogue/menu), stopped (pause/title/death/loading)
+  running = false,     -- countdown running this frame
+}
+local last_igt = nil
+local was_play = false
+local mismatch, switch_hold, tick = 0, 0, 0
+local thrust_wait = 0
+local pending = true    -- a rolled pair waits to be written (first play frame)
+
+-- What is the game doing? "jump" = IGT moved by more than one frame (savestate/save loaded).
+local function read_scene()
+  local igt = M.r32(A.IGT)
+  local d = last_igt and (igt - last_igt) or nil
+  last_igt = igt
+  if d == nil or (d ~= 0 and d ~= 1) then return "jump" end
+  if d == 0 then return "stopped" end
+  if M.r32(A.GMODE) ~= GMODE_PLAY or ZMODE_BUSY[M.r8(A.ZMODE1)] then return "talk" end
+  return "play"
+end
+
+local function reset_ready(wtype)
+  local v = READY_RESET[wtype]
+  if not v then return end
+  for i = 1, 3 do
+    if v[i] then M.w8(A.READY + i - 1, v[i]) end
+  end
+end
+
+local function apply_weapon()
+  local w = S.pair[S.slot]
+  M.w8(A.WTYPE, w.type)
+  M.w8(A.WITEM, w.item)
+  if M.r8(A.WDISP) == NO_WEAPON then M.w8(A.WDISP, w.type) end
+  reset_ready(w.type)
+  mismatch = 0
+end
+
+local function holds_rolled_weapon()
+  local t, i = M.r8(A.WTYPE), M.r8(A.WITEM)
+  for _, w in ipairs(S.pair) do
+    if w.type == t and w.item == i then return true end
+  end
+  return false
+end
+
+-- Cooldown boost: end the weapon's action early once it reached its "used" value.
+local function cooldown_step()
+  local t = S.pair[S.slot].type
+  local r0, r1 = M.r8(A.READY), M.r8(A.READY + 1)
+  if (t == 3 and r1 == 0x02) or (t == 5 and r0 == 0x03) or (t == 7 and r1 == 0x02) then
+    reset_ready(t)
+  elseif t == 6 and r1 == 0x02 then
+    thrust_wait = thrust_wait + 5
+    if thrust_wait > 10 then reset_ready(t); thrust_wait = 0 end
+  else
+    thrust_wait = 0
+  end
+end
+
+local function randomizer_step(scene)
+  local counting = scene == "play" or (scene == "talk" and not SETTINGS.PAUSE_IN_TALK)
+  S.running = counting
+  if counting then
+    S.remaining = S.remaining - 1
+    if S.remaining <= 0 then
+      S.pair = roll_pair(S.pair)
+      S.rolls = S.rolls + 1
+      S.remaining = PERIOD_F
+      pending = true   -- written on the next free-play frame
+    end
+  end
+  if scene ~= "play" then
+    was_play = false
+    return
+  end
+  local resumed = not was_play
+  was_play = true
+  if pending then pending = false; apply_weapon() end
+
+  M.w8(A.AMMO, AMMO_FULL)
+  M.w8(A.ATTACK, ATTACK_C)
+
+  -- type C switch: follow it once it has held for SWITCH_FRAMES
+  local want_slot = (M.r8(A.TYPEC) == 0) and 1 or 2
+  if want_slot ~= S.slot then
+    switch_hold = switch_hold + 1
+    if switch_hold > SWITCH_FRAMES then
+      S.slot = want_slot
+      switch_hold = 0
+      apply_weapon()
+    end
+  else
+    switch_hold = 0
+  end
+
+  -- lost the weapon (thrown away, picked up an enemy's, death, savestate): put it back
+  if holds_rolled_weapon() then
+    mismatch = 0
+  else
+    mismatch = mismatch + 1
+    if resumed or mismatch > BUFFER_F then apply_weapon() end
+  end
+  M.w8(A.WSUB, M.r8(A.WTYPE))
+
+  if SETTINGS.COOLDOWN_BOOST and tick % 5 == 0 then cooldown_step() end
+end
+
+local function extras_step(scene)
+  if scene ~= "play" then return end
+  if SETTINGS.FREE_ICEWOLF_SUBTANK then
+    local a = A.TANKS + ICEWOLF_TANK - 1
+    if M.r8(a) == NOT_OWNED then M.w8(a, 0x00) end
+  end
+  if SETTINGS.SUBTANK_REFILL and M.r8(A.STAGE) == BASE_STAGE then
+    for i = 0, 3 do
+      local v = M.r8(A.TANKS + i)
+      if v ~= NOT_OWNED and v ~= TANK_FULL then M.w8(A.TANKS + i, TANK_FULL) end
+    end
+  end
+  local mask = (SETTINGS.FREE_RECIPE and 0x0F or 0) | (SETTINGS.FREE_PART and 0xF0 or 0)
+  if mask ~= 0 then
+    for i = 0, 6 do
+      local v = M.r8(A.RECIPES + i)
+      if v & mask ~= mask then M.w8(A.RECIPES + i, v | mask) end
+    end
+  end
+  local limit = SETTINGS.BOSS_INVINCIBILITY
+  if limit and limit > 0 and limit < BOSS_INV_MAX then
+    local v = M.r8(A.BOSS_INV)
+    if v > limit and v <= BOSS_INV_MAX then M.w8(A.BOSS_INV, limit) end
+  end
+end
+
+---------------------------------------------------------------------- outputs (views of S)
+local function json_str(s)
+  return '"' .. tostring(s):gsub('[%c"\\]', function(c)
+    if c == '"' then return '\\"' elseif c == "\\" then return "\\\\"
+    else return string.format("\\u%04x", c:byte()) end
+  end) .. '"'
+end
+
+local function stream_text(active)
+  if not active then return 'window.rmState={"active":false};' end
+  local ws = {}
+  for i, w in ipairs(S.pair or {}) do
+    ws[i] = string.format('{"id":%s,"type":%d,"item":%d,"name":%s,"power":%s}',
+      json_str(w.id), w.type, w.item, json_str(w.name), json_str(w.power))
+  end
+  return string.format('window.rmState={"active":true,"weapons":[%s],"slot":%d,"interval":%d,'
+    .. '"remaining":%d,"running":%s,"scene":%s,"rolls":%d};',
+    table.concat(ws, ","), S.slot, PERIOD_F * 1000 // 60, S.remaining * 1000 // 60,
+    S.running and "true" or "false", json_str(S.scene), S.rolls)
+end
+
+local warned = {}
+local function write_file(name, content)
+  local f = io.open(path(name), "w")
+  if not f then
+    if not warned[name] then log("cannot write " .. path(name)); warned[name] = true end
+    return false
+  end
+  f:write(content)
+  f:close()
+  return true
+end
+
+local last_key = nil
+local function outputs_step(force)
+  if not S.pair then return end
+  -- one key per visible change: rolls, slot, running, whole seconds left
+  local key = string.format("%d/%d/%s/%s/%d", S.rolls, S.slot, tostring(S.running), S.scene,
+    (S.remaining + 59) // 60)
+  if key == last_key and not force then return end
+  last_key = key
+  if SETTINGS.STREAM_FILE ~= "" then write_file(SETTINGS.STREAM_FILE, stream_text(true)) end
+end
+
+---------------------------------------------------------------------- main
+-- Every address above is for this one ROM: with any other game, write nothing.
+local function game_code()
+  local c = {}
+  for i = 0, 3 do
+    local b = M.r8(A.GAME + i)
+    c[i + 1] = (b >= 0x20 and b < 0x7F) and string.char(b) or "?"
+  end
+  return table.concat(c)
+end
+
+local function frame()
+  local code = game_code()
+  if code ~= GAME_CODE then
+    if warned.game ~= code then
+      warned.game = code
+      log("not Rockman Zero 4 (J) (game code " .. code .. ", need " .. GAME_CODE .. "): doing nothing")
+    end
+    return
+  end
+  if warned.game then warned.game = nil; log("Rockman Zero 4 (J) found: running") end
+  local scene = read_scene()
+  if scene ~= "jump" then S.scene = scene end
+  if scene == "jump" then was_play = false end   -- next play frame re-applies at once
+  tick = tick + 1
+  if SETTINGS.RANDOMIZE then randomizer_step(scene) end
+  extras_step(scene)
+  outputs_step(false)
+end
+
+local function stop()
+  if SETTINGS.STREAM_FILE ~= "" then write_file(SETTINGS.STREAM_FILE, stream_text(false)) end
+end
+
+math.randomseed(os.time(), math.floor(os.clock() * 1e6))
+if SETTINGS.RANDOMIZE then
+  S.pair = roll_pair(nil)
+  log(string.format("ON (%s): %s / %s, %d s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
+else
+  log("weapon randomizer OFF, extras only (" .. host .. ")")
+end
+outputs_step(true)
+
+local function safe_frame()
+  local ok, err = pcall(frame)
+  if not ok and not warned.frame then warned.frame = true; log("error: " .. tostring(err)) end
+end
+
+if host == "bizhawk" then
+  event.onframeend(safe_frame, "z4dd_frame")
+  event.onexit(stop, "z4dd_exit")
+else
+  callbacks:add("frame", safe_frame)
+  callbacks:add("shutdown", stop)
+end
+
+-- For the console and the offline tests.
+Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, stop = stop,
+         roll_pair = roll_pair, stream_text = stream_text, dir = DIR }

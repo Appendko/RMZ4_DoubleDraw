@@ -1,0 +1,61 @@
+# Z-Knuckle weapons, Rockman Zero 4 (J). Source of truth for overlay/weapons.js (tools/make_weapon_data.py).
+# id = type byte + item byte (hex). ja = the game's own name (pause menu, read 2026-12-21).
+# en, element, ammo, source_en = Mega Man Knowledge Base, page Zero Knuckle (CC BY-SA)
+#   (050C/050D: the old script had the two names swapped; fixed to match the game).
+# zh, source_zh = Ainamk Wiki (洛克人中文維基), page シージングウエポン (CC BY-SA), matched by ja name.
+# power, element, ammo: MMKB numbers, unverified in game (the randomizer keeps ammo full anyway).
+id	en	ja	zh	power	source_zh	element	ammo	source_en
+0301	Spread Shot	スプレッドショット	散彈射擊	2x4	加農躍炮	None	∞	Cannon Hopper
+0302	Drill Shot	ドリルショット	鑽錐射擊	5x4	地鼹鼠	None	x8	Molegule
+0303	Cross Shot	クロスショット	十字射擊	4/2	十字骨	None	∞	Crossbyne
+0304	Lamp Burner	ランプバーナー	噴燈火槍	3x16	噴燈球X（本體）	Fire	x6	Lamplort X
+0305	2-Way Shot	2WAYショット	2向射擊	2	旋翼加農炮H	None	∞	Gyro Cannon H
+0306	IM Shot	アイムショット	瞄準射擊	2	寄居蟹機體（本體）	None	∞	Yadokroid
+0307	Ice Buster	アイスバスター	冰凍飛彈	6	冰河炮	Ice	x8	Glacial
+0308	Beam Shot	ビームショット	光線射擊	6	光線走路	None	∞	BeamWalker
+0309	Search Shot	サーチショット	搜索射擊	2	圓弧加農炮	None	∞	ArcCannon
+030A	Blaze Shot	ブレイズバスター	熾焰飛彈	4/7	變異兵・火焰	Fire	x8	Variant Fire
+030B	Tri Shot	トライショット	三角射擊	4	三角陣	None	∞	Triaformer
+030C	Vertical Shot	バーチカルショット	縱向射擊	4	躍核炮	None	∞	MeduHopper
+030D	Wide Buster	ワイドバスター	寬廣飛彈	5/4	變異兵・飛彈	None	x4	Variant Missile
+030E	Bend Laser	ベンドレーザー	彎曲雷射	6	消雷射	None	x8	E-Laser
+030F	Reflect Laser	リフレーザー	反折雷射	4	折光槍	None	∞	RefleBeemer
+0310	Water Gun	ウォータガン	水槍	1	人類的聚落的灑水幫浦	None	x8	Water pumps in the Human Settlement
+0311	Cannon Buster	キャノンバスター	加農飛彈	8	RB加農炮	None	x6	RBCannon
+0312	Lamp	でんとう	電燈	0	冷凍睡眠設施天花板的電燈	None	∞	Lamps in the Hibernation Chamber
+0400	Met Shield	メットシールド	鋼盔盾	0	小矮兵	None	∞	Mettaur
+0401	Lamp Shield	ランプシールド	噴燈盾	0	噴燈球X（盾側）	None	∞	Lamplort X's shield
+0402	Ice Shield	アイスシールド	冰凍盾	1	六角冰晶	Ice	∞	Hechrysta
+0403	Blade Shield	ブレードシールド	土刀盾	1	推砂機	None	∞	SandDozer
+0404	Sharp Shield	シャープシールド	尖銳盾	1	寄居蟹機體（殼）	None	∞	Yadokroid's shell
+0500	Bound Tire	バウンドタイヤ	彈跳輪胎	16	刻耳珀洛斯	None	x1	Kerberos
+0501	Joint Bomb	ジョイントボム	關節炸彈	8/8	爆昆蟲	None	x4	Bonsect
+0502	Rising Bomb	ライジングボム	揚升炸彈	8/8	爆彈蛛	Fire	x2	Bombadeer
+0503	Egg Bomb	エッグボム	蛋型炸彈	12x12	火后蟻的蛋型炸彈	None	x1	Fire Renant's Egg Bombs
+0504	Balloon Bomb	バルーンボム	氣球炸彈	8/4	針氣球	None	x1	NeedBalloon
+0505	Gear Bomb	ギアボム	齒輪炸彈	14	長蛇齒輪	None	x1	Serpent Gear
+0506	Hive Bomb	ハイブボム	蜂巢炸彈	2	蜂狙草	None	x1	Beeneran
+0507	Neon Bomb	ネオンボム	霓虹炸彈	5x3	霓虹海仙	Thunder	x2	CryoNeon
+0508	Gyro Boomerang	ジャイロブーメラン	旋翼回力鏢	10	旋翼攻擊手	None	x1	Gyrator
+0509	Wave Bomb	ウェーブボム	波浪炸彈	8/8x8	篝火機	Fire	x1	Bongal
+050A	Burst Bomb	バーストボム	爆破炸彈	4/6x4	荒野的旅行車隊的貨櫃	None	x3	Boxes in the first mission
+050B	3-Way Bomb	3WAYボム	3向炸彈	9/2	飛腳擬蟹B	None	x1	NicosCrabB
+050C	Mini Craban R	ミニクラバーンR	迷你蟹爆R	12	小擊蟹R	None	x1	Mini Craban R
+050D	Mini Craban B	ミニクラバーンB	迷你蟹爆B	12	小擊蟹B	None	x1	Mini Craban B
+0600	Long Snapper	ロングスナッパー	長柄夾	2x5	竄植草	None	∞	Poplan
+0601	Electric Rod	エレキロッド	電氣杖	10/4	雷見球	Thunder	x6	Raiken
+0602	Tang Rod	タングロッド	長舌杖	4x2	呱泳蛙	None	∞	Kerosh
+0603	Bee Rod	ビーロッド	蜂杖	4	近誘蜂	None	∞	Appnet
+0604	Electric Nail	エレキネイル	電氣爪	5/5	電逃兵	Thunder	∞	EleDeserter
+0605	MagPunch N	マグネパンチN	磁拳N	4	磁躍蝗N	None	∞	MagnePaN
+0606	MagPunch S	マグネパンチS	磁拳S	4	磁躍蝗S	None	∞	MagnePaS
+0607	Drill Rod	ドリルロッド	鑽錐杖	3x9	岩破槍	None	x6	GangaGun
+0608	Card Key	カードキー	卡片鑰匙	4	飛腳擬蟹C	None	x1	NicosCrabC
+0609	Electric Arm	エレキアーム	電氣臂	6	帕德嫩・屍骸	Thunder	∞	Pantheon Corpse
+060A	Heat Sabre	ヒートサーベル	高熱刺劍	12	變異兵・擊劍	Fire	∞	Variant Fencer
+060B	Steel Claw	スティールクロウ	鋼鐵爪	10	變異兵・銳爪	None	∞	Variant Claw
+0700	Mega Axe	メガアックス	百萬巨斧	16	戰斧機體	None	∞	Axeloid
+0701	Flame Sword	フレイムソード	烈焰劍	10	火踏桶	Fire	∞	Faital
+0702	Mega Hammer	メガハンマー	百萬巨鎚	10	戰鎚機體	None	∞	Moloid
+0703	Death Pierce	デスピアス	死亡穿刺	20	拜魯第一型態的死亡穿刺	None	x1	Dr. Weil (1st form)
+0704	Iron Pipe	てつパイプ	鐵管	12	冷凍睡眠設施的瓦礫堆	None	x6	Iron pipe in the Hibernation Chamber

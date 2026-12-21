@@ -1,0 +1,277 @@
+-- Offline tests of lua/z4dd.lua: fake mGBA / BizHawk APIs and fake GBA memory.
+-- Run from the repo root:  lua tests/test_z4dd.lua
+local SCRIPT = "lua/z4dd.lua"
+local tmp = (os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp"):gsub("\\", "/") .. "/z4dd_test"
+if package.config:sub(1, 1) == "\\" then
+  os.execute('mkdir "' .. tmp:gsub("/", "\\") .. '\\overlay" 2>nul')
+else
+  os.execute('mkdir -p "' .. tmp .. '/overlay"')
+end
+
+local fails, passes = 0, 0
+local function check(cond, msg)
+  if cond then passes = passes + 1 else fails = fails + 1; print("FAIL " .. msg) end
+end
+
+---------------------------------------------------------------- fake memory
+local mem = {}
+local function r8(a) return mem[a] or 0 end
+local function w8(a, v) mem[a] = v & 0xFF end
+local function r32(a) return r8(a) | r8(a + 1) << 8 | r8(a + 2) << 16 | r8(a + 3) << 24 end
+local function w32(a, v) for i = 0, 3 do w8(a + i, v >> (8 * i)) end end
+local writes = {}       -- address -> number of writes (by the script)
+
+local A = { IGT = 0x02035918, GMODE = 0x0202F610, ZMODE = 0x0203660C, STAGE = 0x0202E910,
+  WTYPE = 0x020366C0, WSUB = 0x020366C1, WITEM = 0x020366C3, ATTACK = 0x020366DF,
+  TYPEC = 0x020366E0, AMMO = 0x020366E6, WDISP = 0x020366FA, READY = 0x02036700,
+  TANKS = 0x020366BC, RECIPES = 0x02035900, BOSS_INV = 0x0203A4D4, GAME = 0x080000AC }
+local function set_game(code) for i = 1, 4 do w8(A.GAME + i - 1, code:byte(i)) end end
+
+local function game_reset()
+  mem, writes = {}, {}
+  set_game("B4ZJ")
+  w32(A.IGT, 200000)
+  w32(A.GMODE, 0x00000400)                       -- 00 04 00 00 free play
+  for i, v in ipairs({ 1, 0, 0, 1 }) do w8(A.ZMODE + i - 1, v) end
+  w8(A.STAGE, 0x08)
+  w8(A.WTYPE, 1); w8(A.WITEM, 0); w8(A.ATTACK, 1); w8(A.WDISP, 2)
+  for i, v in ipairs({ 0xFF, 0xFF, 0x20, 0xFF }) do w8(A.TANKS + i - 1, v) end
+  for i = 0, 6 do w8(A.RECIPES + i, 0x40) end
+end
+
+---------------------------------------------------------------- fake hosts
+local frame_cb, stop_cb = nil, nil
+local igt_running = true
+local function step(n)
+  for _ = 1, n or 1 do
+    if igt_running then w32(A.IGT, r32(A.IGT) + 1) end
+    frame_cb()
+  end
+end
+local function seconds(s) step(math.floor(s * 60 + 0.5)) end
+
+local function clear_hosts()
+  emu, callbacks, console, script, memory, event, gui = nil, nil, nil, nil, nil, nil, nil
+  Z4DD, Z4DD_OVERRIDES = nil, nil
+end
+
+local function load_mgba(overrides)
+  clear_hosts()
+  frame_cb, stop_cb = nil, nil
+  emu = {
+    read8 = function(self, a) return r8(a) end,
+    read32 = function(self, a) return r32(a) end,
+    write8 = function(self, a, v) writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
+  }
+  callbacks = { add = function(self, name, fn)
+    if name == "frame" then frame_cb = fn elseif name == "shutdown" then stop_cb = fn end
+  end }
+  console = { log = function(self, m) end,
+    createBuffer = function(self, n) return { clear = function() end, print = function(_, t) end } end }
+  script = { dir = tmp }
+  Z4DD_OVERRIDES = overrides
+  dofile(SCRIPT)
+end
+
+local screen_lines = 0
+local function load_bizhawk(overrides)
+  clear_hosts()
+  frame_cb, stop_cb = nil, nil
+  memory = {
+    read_u8 = function(a, d) assert(d == "System Bus"); return r8(a) end,
+    read_u32_le = function(a, d) assert(d == "System Bus"); return r32(a) end,
+    write_u8 = function(a, v, d) assert(d == "System Bus"); writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
+  }
+  event = { onframeend = function(fn) frame_cb = fn end, onexit = function(fn) stop_cb = fn end }
+  gui = { text = function() screen_lines = screen_lines + 1 end }
+  Z4DD_OVERRIDES = overrides
+  dofile(SCRIPT)
+end
+
+local function read_out(name)
+  local f = io.open(tmp .. "/" .. name, "rb")
+  if not f then return nil end
+  local s = f:read("a"); f:close(); return s
+end
+
+local function holding(w) return r8(A.WTYPE) == w.type and r8(A.WITEM) == w.item end
+local function same_pair(p, q) return p[1] == q[1] and p[2] == q[2] end
+
+---------------------------------------------------------------- mGBA: randomizer
+game_reset()
+load_mgba({ STREAM_FILE = "overlay/z4_stream.js" })
+math.randomseed(7)
+local S = Z4DD.state
+check(frame_cb ~= nil and stop_cb ~= nil, "mGBA: frame and shutdown callbacks registered")
+check(#Z4DD.pool == 54, "54 weapons in the pool")
+local p1 = S.pair
+check(p1[1].type ~= p1[2].type, "first pair: two different types")
+
+step(1)   -- first frame: IGT baseline ("jump"), nothing written
+check(r8(A.WTYPE) == 1, "first frame: no write yet")
+step(1)
+check(holding(p1[1]), "first play frame: weapon 1 written")
+check(r8(A.WSUB) == p1[1].type and r8(A.ATTACK) == 2 and r8(A.AMMO) == 0xFF, "sub = type, attack C, ammo full")
+check(r8(A.WDISP) == p1[1].type, "display set from bare hand")
+
+-- countdown: 30 s of play then a new pair; types differ; nothing of the old pair repeats
+seconds(29.9)
+check(same_pair(S.pair, p1), "no roll before 30 s")
+seconds(0.2)
+local p2 = S.pair
+check(not same_pair(p2, p1) and S.rolls == 1, "roll after 30 s")
+check(holding(p2[1]), "new weapon 1 written at once")
+local repeats, sametype = 0, 0
+local prev = p2
+for _ = 1, 60 do
+  seconds(30)
+  local p = S.pair
+  for _, w in ipairs(p) do if w == prev[1] or w == prev[2] then repeats = repeats + 1 end end
+  if p[1].type == p[2].type then sametype = sametype + 1 end
+  prev = p
+end
+check(repeats == 0, "60 rolls: no weapon from the previous pair (" .. repeats .. ")")
+check(sametype == 0, "60 rolls: always two types (" .. sametype .. ")")
+
+-- pause: IGT stops -> no roll, no writes
+local pp = S.pair
+local rem = S.remaining
+igt_running = false
+w8(A.WTYPE, 2); w8(A.WITEM, 0)       -- even a "lost" weapon is left alone while paused
+writes = {}
+seconds(60)
+check(same_pair(S.pair, pp) and S.remaining == rem, "pause (IGT stopped): countdown frozen")
+check(next(writes) == nil, "pause: no writes at all")
+check(S.scene == "stopped" and S.running == false, "pause: scene stopped, not running")
+igt_running = true
+step(1)
+check(holding(pp[S.slot]), "unpause: weapon put back at once")
+
+-- dialogue: IGT runs, game mode 00 04 02 01 -> no writes, countdown waits (PAUSE_IN_TALK)
+rem = S.remaining
+w32(A.GMODE, 0x01020400); writes = {}
+seconds(10)
+check(next(writes) == nil and S.remaining == rem, "dialogue: no writes, countdown waits")
+check(S.scene == "talk", "dialogue: scene talk")
+w32(A.GMODE, 0x00000400)
+-- dying (Zero mode byte 1 = 0x04): no writes
+w8(A.ZMODE + 1, 0x04); writes = {}
+seconds(2)
+check(next(writes) == nil, "dying: no writes")
+w8(A.ZMODE + 1, 0x00)
+step(2)
+
+-- the game drops the weapon (SELECT): back after BUFFER (0.5 s), not before
+local cur = S.pair[S.slot]
+w8(A.WTYPE, 2); w8(A.WITEM, 0)
+seconds(0.4)
+check(r8(A.WTYPE) == 2, "dropped: not back before 0.5 s")
+seconds(0.2)
+check(holding(cur), "dropped: back after 0.5 s")
+
+-- type C switch: R toggles 0x020366E0, followed after 0.1 s
+w8(A.TYPEC, 1)
+step(4)
+check(S.slot == 1, "switch: not followed before 0.1 s")
+step(4)
+check(S.slot == 2 and holding(S.pair[2]), "switch: weapon 2 after 0.1 s")
+w8(A.TYPEC, 0); step(8)
+check(S.slot == 1 and holding(S.pair[1]), "switch back: weapon 1")
+-- holding weapon 2 while slot 1 is active counts as a rolled weapon (no fight with the game)
+w8(A.WTYPE, S.pair[2].type); w8(A.WITEM, S.pair[2].item); seconds(1)
+check(holding(S.pair[2]), "the other rolled weapon is left alone")
+w8(A.WTYPE, S.pair[1].type); w8(A.WITEM, S.pair[1].item)
+
+-- savestate load: IGT jumps -> no roll, weapon re-applied on the next frame
+pp = S.pair
+w32(A.IGT, 100); w8(A.WTYPE, 1); w8(A.WITEM, 0)
+step(1)
+check(r8(A.WTYPE) == 1, "jump frame: nothing written")
+step(1)
+check(holding(pp[S.slot]) and same_pair(S.pair, pp), "after a savestate load: same pair, re-applied")
+
+-- extras
+check(r8(A.TANKS + 3) == 0x00, "Ice Wolf sub-tank given (0xFF -> 0x00)")
+check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20, "no refill outside the base")
+w8(A.TANKS + 2, 0x05); w8(A.TANKS + 3, 0x00); w8(A.STAGE, 0x11); step(1)
+check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x20,
+  "base: owned sub-tanks filled, not-owned kept")
+check(r8(A.RECIPES) == 0x4F and r8(A.RECIPES + 6) == 0x4F and r8(A.RECIPES + 7) == 0,
+  "recipes: low nibble set on 7 bytes")
+w8(A.BOSS_INV, 90); step(1)
+check(r8(A.BOSS_INV) == 60, "boss invincibility 90 -> 60")
+w8(A.BOSS_INV, 200); step(1)
+check(r8(A.BOSS_INV) == 200, "boss slot: a value above 90 is left alone")
+
+-- outputs
+local js = read_out("overlay/z4_stream.js")
+check(js and js:match('^window%.rmState={"active":true,"weapons":%[{"id":"%x%x%x%x"') ~= nil,
+  "stream file: " .. tostring(js and js:sub(1, 80)))
+check(js and js:find('"interval":30000') ~= nil, "stream: interval 30000 ms")
+-- throttle: same second -> no rewrite; next second -> rewritten
+os.remove(tmp .. "/overlay/z4_stream.js"); step(1)
+check(read_out("overlay/z4_stream.js") == nil, "stream file not rewritten within the same second")
+step(60)
+check(read_out("overlay/z4_stream.js") ~= nil, "stream file rewritten when the seconds change")
+check(read_out("Z4R_Output.txt") == nil, "no other output file")
+stop_cb()
+check(read_out("overlay/z4_stream.js") == 'window.rmState={"active":false};', "stop: stream inactive")
+
+-- JSON escaping
+check(Z4DD.stream_text(true):find('\\"') == nil, "no stray quotes")
+
+---------------------------------------------------------------- settings variants
+game_reset()
+load_mgba({ PAUSE_IN_TALK = false, STREAM_FILE = "", PERIOD = 2 })
+S = Z4DD.state
+step(2)
+w32(A.GMODE, 0x01020400); writes = {}
+seconds(2.5)
+check(S.rolls == 1, "PAUSE_IN_TALK=false: countdown runs in dialogue")
+check(next(writes) == nil, "...but the roll is not written during dialogue")
+w32(A.GMODE, 0x00000400); step(1)
+check(holding(S.pair[S.slot]), "...it is written on the next play frame")
+
+game_reset()
+load_mgba({ RANDOMIZE = false, FREE_PART = true, FREE_RECIPE = false, BOSS_INVINCIBILITY = 0,
+            SUBTANK_REFILL = false, FREE_ICEWOLF_SUBTANK = false, STREAM_FILE = "" })
+step(3); w8(A.BOSS_INV, 90); seconds(1)
+check(r8(A.WTYPE) == 1, "RANDOMIZE=false: weapon untouched")
+check(r8(A.RECIPES) == 0xF0 | 0x40, "FREE_PART only: high nibble set")
+check(r8(A.BOSS_INV) == 90 and r8(A.TANKS + 3) == 0xFF, "boss clamp and free tank off")
+
+-- cooldown boost: shot type, ready1 == 2 -> reset to 3
+game_reset()
+load_mgba({ COOLDOWN_BOOST = true, STREAM_FILE = "" })
+S = Z4DD.state
+step(2)
+-- force a shot weapon active
+for _, w in ipairs(Z4DD.pool) do if w.type == 3 then S.pair[1] = w; break end end
+w8(A.TYPEC, 0); S.slot = 1
+w8(A.WTYPE, S.pair[1].type); w8(A.WITEM, S.pair[1].item)
+w8(A.READY + 1, 0x02); step(6)
+check(r8(A.READY + 1) == 0x03, "cooldown boost: shot ready1 2 -> 3")
+
+---------------------------------------------------------------- BizHawk host
+game_reset()
+load_bizhawk({ STREAM_FILE = "" })
+S = Z4DD.state
+check(frame_cb ~= nil and stop_cb ~= nil, "BizHawk: onframeend and onexit registered")
+step(2)
+check(holding(S.pair[1]), "BizHawk: weapon written over the System Bus")
+check(screen_lines == 0, "BizHawk: nothing drawn on the game screen")
+check(Z4DD.dir == "lua", "BizHawk: script folder from debug.getinfo (" .. tostring(Z4DD.dir) .. ")")
+
+---------------------------------------------------------------- other ROMs
+game_reset()
+set_game("BZ4E")                                 -- e.g. the US Mega Man Zero 4
+load_mgba({ STREAM_FILE = "" })
+writes = {}
+step(10)
+check(next(writes) == nil, "other game code: nothing written")
+set_game("B4ZJ"); step(2)
+check(holding(Z4DD.state.pair[Z4DD.state.slot]), "right game code again: randomizer runs")
+
+print(string.format("%d passed, %d failed", passes, fails))
+print(fails == 0 and "ALL PASS" or "FAILED")
+os.exit(fails == 0 and 0 or 1)

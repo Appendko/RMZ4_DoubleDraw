@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Z4DD — weapons and countdown</title>
+<!--
+  OBS: Browser Source, "Local file" = this file, size 900 x 72.
+  The countdown bar (keep it on screen): both rolled weapons (picture + name), the active one
+  lit (R switches), and the countdown filling the background; greyed with "paused" while the
+  countdown waits (pause menu, dialogue, death, loading). The cards (cards.html) are optional.
+  URL options: ?lang=zh|ja|en (default zh), ?anim=1 (animated pictures).
+  Data: z4_stream.js (lua/z4dd.lua), weapons.js, img/weapons/TTII.webp|png.
+-->
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 900px; height: 72px; overflow: hidden; background: transparent;
+  font-family: 'Microsoft JhengHei UI', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
+}
+#bar {
+  position: relative; height: 72px; border-radius: 8px; overflow: hidden;
+  background: #0d1424; border: 2px solid #3a4a70;
+  transition: opacity .5s;
+}
+#bar.off { opacity: 0; }
+#fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  background: linear-gradient(90deg, #15325f 0%, #1f4f93 60%, #2b67bd 100%);
+  transition: filter .3s;
+}
+#fill.frozen { filter: grayscale(.8) brightness(.6); }
+#row { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px 0 4px; }
+.slot {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: 100%;
+  transition: opacity .25s, filter .25s;
+}
+.slot.idle { opacity: .5; filter: saturate(.6); }
+.pic { position: relative; width: 108px; height: 68px; overflow: hidden; flex-shrink: 0; }
+.pic img {                      /* the 104 x 66 capture at 1.5x, Zero and his weapon in view */
+  position: absolute; width: 156px; height: 99px; left: 0; top: -27px;
+  image-rendering: pixelated;
+}
+.txt { min-width: 0; display: flex; flex-direction: column; margin-left: 4px; }
+.type { font-size: 12px; font-weight: 600; color: var(--tc); letter-spacing: .04em;
+        display: flex; align-items: center; gap: 4px; }
+.type img { width: 16px; height: 16px; image-rendering: pixelated; }
+.type img[src=""] { display: none; }
+.name {
+  font-size: 22px; font-weight: 700; color: #f2f6ff; text-shadow: 0 1px 4px rgba(0,0,0,.95);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.t3 { --tc: #ffd04d; } .t4 { --tc: #74d6ff; } .t5 { --tc: #ff9a52; }
+.t6 { --tc: #b99bff; } .t7 { --tc: #ff6b86; }
+.sep { width: 1px; height: 40px; background: #ffffff2a; margin: 0 10px; flex-shrink: 0; }
+#secs {
+  font: 700 26px/1 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums;
+  color: #eaf2ff; text-shadow: 0 1px 4px rgba(0,0,0,.9);
+  min-width: 3.2em; text-align: right; flex-shrink: 0; white-space: nowrap;
+}
+</style>
+</head>
+<body>
+<div id="bar" class="off">
+  <div id="fill"></div>
+  <div id="row">
+    <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""></span><span class="name"></span></div></div>
+    <div class="sep"></div>
+    <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""></span><span class="name"></span></div></div>
+    <div class="sep"></div>
+    <span id="secs"></span>
+  </div>
+</div>
+<script src="weapons.js"></script>
+<script src="z4_common.js"></script>
+<script>
+var ANIM = Z4.flag('anim', false);
+var bar = document.getElementById('bar'), fill = document.getElementById('fill');
+var secs = document.getElementById('secs');
+var slots = [].slice.call(document.querySelectorAll('.slot'));
+var shown = [null, null];
+
+function fillSlot(el, w) {
+  el.className = el.className.replace(/\bt\d\b/g, '').trim() + ' t' + w.type;
+  var img = el.querySelector('.pic img');
+  img.onerror = function () { img.onerror = null; img.src = Z4.picture(w, false); };
+  img.src = Z4.picture(w, ANIM);
+  el.querySelector('.type span').textContent = Z4.typeName(w.type);
+  var icon = el.querySelector('.type img');
+  icon.src = Z4.elementIcon(w);
+  icon.alt = icon.title = Z4.element(w);
+  el.querySelector('.name').textContent = Z4.weaponName(w);
+}
+
+function frame() {
+  var s = Z4.state;
+  if (!s.active || !s.weapons || s.weapons.length < 2) {
+    bar.classList.add('off'); shown = [null, null];
+  } else {
+    bar.classList.remove('off');
+    s.weapons.forEach(function (w, i) {
+      if (shown[i] !== w.id) { shown[i] = w.id; fillSlot(slots[i], w); }
+      slots[i].classList.toggle('idle', s.slot !== i + 1);
+    });
+    var left = Z4.remaining(), max = s.interval || 30000;
+    fill.style.width = (left / max * 100).toFixed(2) + '%';
+    fill.classList.toggle('frozen', !s.running);
+    secs.textContent = (s.running ? '' : Z4.ui('paused') + '  ') + Math.ceil(left / 1000) + ' s';
+  }
+  requestAnimationFrame(frame);
+}
+Z4.start();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

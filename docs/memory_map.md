@@ -1,0 +1,131 @@
+# Memory map: Rockman Zero 4 (J)
+
+- ROM: `ROCKMANZERO4`, game code `B4ZJ`, revision 0, save type `EEPROM_V124` (8 KiB).
+- Addresses are GBA bus addresses:
+  - `0x02xxxxxx` = EWRAM (256 KiB, `0x02000000–0x0203FFFF`);
+  - `0x03xxxxxx` = IWRAM.
+
+**Status:**
+- **Provenance:** every address, value and meaning below was found by the user through play and
+  memory searching, without decompiling or reverse engineering the game. They work well enough
+  for a playthrough, but any of them may be a copy, a coincidence, or only right in some
+  situations. The meanings are guesses, and so are the "ready" values.
+- Every address below comes from the original script (Ver. 20250607) and is **UNVERIFIED**:
+  phase 2 checks each one with a savestate, a memory read and a screenshot, and finds which
+  copy of a value the game actually reads.
+- When an entry is confirmed, move it to "Confirmed", with how it was checked.
+- Experiments go in [findings.md](findings.md).
+
+Second opinions from outside (EU CodeBreaker codes, Zero 3 decomp): [sources.md](sources.md).
+They agree with the script on the sub-tanks (`0x020366BC`) and the recipe base (`0x02035900`),
+and add new candidates: HP `0x020366A4`, lives `0x02035910`, invincibility `0x02036694`.
+
+## Confirmed
+
+| Address | Size | Meaning | How verified |
+|---|---|---|---|
+| `0x02035918` | u32 | **In-game time (IGT)**, frames (60 per second) | 2026-12-21: value 208919 = 58:01.98 matches the save slot's 00:58'00; bus-write watch: one writer (PC `0x0811310A`), +1 per frame (findings.md) |
+| `0x02035918` (cont.) | | IGT **stops** in the pause menu, during death/respawn, the teleport/stage load and at the title (soft reset); **keeps counting** in dialogue and on the area map | Timelines, findings.md entries 3–6 |
+| `0x02035910` | u8 | **Lives** | 2 → 1 after a death (HP written to 0), findings.md entry 4 |
+| `0x02036600` | entity | **Zero's entity** (Zero 3 decomp layout: +0x0C mode[4], +0x54 pos x/y Q8, +0x5C velocity) | pos x grew while walking right; header links/onUpdate match the Z3 layout (findings.md entry 3) |
+| `0x0203660C` | u8 ×4 | **Zero's mode** (entity +0x0C): `01 00 00 01` free; `01 09 01 00` dialogue; `01 0A 02/03/04 xx` teleport in/out; `01 04 02 03` dying | Timelines |
+| `0x020366A4` | u8 | **HP** (entity +0xA4); 0x10 = full in this save | Writing 0 kills Zero; respawn sets it back to 0x10 |
+| `0x0202F610` | u8 ×4 | **GameState mode** (Z3 layout). `00 04 00 00` = free play (stage or base); `01 01 01 00`/`01 02 01 00` pause menu; `00 06 00 01` unpausing; `00 04 02 01` dialogue; `00 04 02 04` operator; `00 04 02 05` area map; `03 02 01 00`/`03 02 03 00` map menus; `03 03 00 00` transfer; `00 04 02 07/08` teleport; `00 03 00 00` respawn reload | Timelines. **Stale** at the title: not reset by a soft reset, so it must be combined with the IGT rule |
+| `0x0202E914` | u8 | `0x08` while paused, `0x20` briefly during the teleport | Timelines |
+| `0x0202E910` | u8 | **Stage ID**: 0x11 = base, 0x08 = Cold Sleep Facility (凍眠設施) | Changed 0x11 → 0x08 on entering that stage |
+| `0x020366C0` | u8 | **Weapon type** (entity +0xC0): 1 = Z-Saber, 2 = bare Z-Knuckle, 3–7 = stolen weapon types | Writing 3/3/item 1 (+E6 FF, FA 3, DF 2) gave a working shot weapon; SELECT discarded it and the game wrote 2 back (findings.md entry 5) |
+| `0x020366C3` | u8 | **Weapon item**; the game writes 0 when the weapon is discarded | Same |
+| `0x020366DF` | u8 | **Attack type** (was 1 in this save; 2 = type C) | With 2, R toggles `0x020366E0` |
+| `0x020366E0` | u8 | **Type C switch**, toggled by R | 0 → 1 on R |
+| `0x020366FA` | u8 | **Weapon display**: 2 after a discard, = type while a weapon is held | Same |
+| `0x02036700` | u8 | Was "weapon ready 0": it is part of Zero's mode mirror (`0x020366FC–0x02036700` follow the mode bytes); 01 free, 00 in dialogue, 03 while firing | Timelines + shot test |
+
+## TODO: from the original script, unverified
+
+"Use in script" says how the old script uses the address.
+Size: `u8` unless noted (the script reads and writes bytes, except the timer).
+
+### Zero's weapon (runtime, around `0x020366C0`)
+
+| Address | Size | Meaning (script comment / inferred) | Use in script |
+|---|---|---|---|
+| `0x020366C0` | u8 | **Main weapon type**: 3–7 = Z-Knuckle weapon types ([weapons.md](weapons.md)); 2 = bare Z-Knuckle? 1 = Z-Saber? | Written with the rolled type on each roll / switch / when the game changes it |
+| `0x020366C1` | u8 | **Sub weapon** ("always zero knuckles") | Written = current main type every frame ("sync main/sub") |
+| `0x020366C3` | u8 | **Weapon item** within the type | Written with the rolled item |
+| `0x020366DF` | u8 | **Attack type**: 0 = A, 1 = B, 2 = C | Forced to 2 (type C) every frame |
+| `0x020366E0` | u8 | **Type C switch**: 0 / 1, chooses which of the two rolled weapons is active | Read; a change that lasts > 0.1 s re-applies the weapon |
+| `0x020366E6` | u8 | **Ammo / uses left** of the stolen weapon | Forced to `0xFF` every frame |
+| `0x020366FA` | u8 | **Weapon display** (HUD icon type?) | If it shows 2 (bare hand) while a weapon is set, written with the weapon type |
+| `0x02036700` | u8 | **Weapon ready 0**: part of the weapon's action state | Reset per type after a throw / for cooldown (table below) |
+| `0x02036701` | u8 | **Weapon ready 1** | Same |
+| `0x02036702` | u8 | **Weapon ready 2** | Same |
+
+`reset_weapon(type)` writes these values to ready0/1/2. `--` = not written.
+
+| Type | ready0 | ready1 | ready2 | Cooldown trigger (when `Cooldown_Boost`) |
+|---|---|---|---|---|
+| 0x03 shot | -- | 03 | -- | ready1 == 02 |
+| 0x04 shield | 01 | 02 | 01 | (none) |
+| 0x05 throw | 01 | -- | -- | ready0 == 03 |
+| 0x06 thrust | 01 | 04 | 00 | ready1 == 02, then reset after 10 frames |
+| 0x07 slash | -- | 03 | -- | ready1 == 02 |
+
+The script keeps commented-out older variants, for example shot `01 03 00` and thrust `01 04 01`.
+So these values were found by trial; their meaning is unknown.
+
+### Save / progress data (around `0x020358xx` and `0x020366BC`)
+
+| Address | Size | Meaning (script comment / inferred) | Use in script |
+|---|---|---|---|
+| `0x02035900` | u8 ×7 | **Recipes / parts**: low nibble = recipes (`0x0F` = all), high nibble = parts (`0xF0` = all) | `Free_Recipe` ORs `0x0F` and `Free_Part` ORs `0xF0` into all 7, every frame |
+| `0x020366BC` | u8 | **Sub-tank 1** ("兩個S水晶E罐": one of the two bought with S-crystals?) `0xFF` = not owned, `0x20` = full | Refilled to 0x20 in the base |
+| `0x020366BD` | u8 | **Sub-tank 2** (the other S-crystal tank?) | Same |
+| `0x020366BE` | u8 | **Sub-tank 3** ("地下樹海E": the sub-tank from the 地下樹海 (underground forest) stage?) | Same |
+| `0x020366BF` | u8 | **Sub-tank 4** ("凍眠設施E": Hibernation Chamber, normally from a card / Ice Wolf) | `Free_IceWolf_Subtank`: `0xFF` → `0x00` (owned, empty); refilled in the base |
+
+Questions:
+- Which of these are save copies and which are runtime copies? Does the game read them live?
+- `0x02035900`/`0x02035918` look like part of one save struct. Find its start and size.
+
+### Stage / scene
+
+| Address | Size | Meaning (script comment / inferred) | Use in script |
+|---|---|---|---|
+| `0x0202E910` | u8 | **Stage ID** ("Stage_modifier"); `0x11` = base (Resistance base / trailer) | Sub-tank refill when == 0x11 |
+| `0x0202E8E8` | u32? | **Stage timer** (alternative to IGT, from a comment) | Not used |
+
+### Boss
+
+| Address | Size | Meaning (script comment / inferred) | Use in script |
+|---|---|---|---|
+| `0x0203A4D4` | u8 | **Boss invincibility timer** after a hit, frames, normally 90 | Clamped to `invinci_limit` (60) every 5 frames |
+
+Question: is this a fixed address for every boss, or one slot of an enemy/object table (so it is
+only right while the boss sits in that slot)?
+
+## Suspend rule (draft from phase 2)
+
+Write (weapon, ammo, mode bytes) only on a frame where:
+1. IGT `0x02035918` advanced by exactly 1 since the last frame (rules out title, pause, death,
+   teleport/load, and a savestate/save load, which jumps it), **and**
+2. GameState mode `0x0202F610` = `00 04 00 00` (rules out dialogue, operator, area map, menus;
+   IGT runs during those), **and**
+3. Zero's mode `0x0203660C` byte 1 is not `0x04` (dying), `0x09` (dialogue) or `0x0A` (teleport).
+
+The countdown can count frames where IGT advanced (decide in phase 3 whether dialogue counts).
+Still unchecked: boss intro/defeat, the results screen, doors, cutscenes inside stages.
+
+## Needed, not found yet (phase 2: when every-frame writes must stop)
+
+| What | Why |
+|---|---|
+| Game mode / scene: title, menus, in stage, base | Gate all writes; the old script only checks `IGT ~= 0` |
+| Pause menu open | Stop the countdown, don't fight menu code |
+| Cutscene / dialogue active | Suspend writes |
+| Stage transition / loading | Suspend writes |
+| Player HP / death / respawn | Suspend during death; decide what a respawn does to the weapon |
+| Boss intro / defeat | Suspend (MM11 lesson: writes during the boss-defeat scene broke it) |
+| Results screen | Suspend |
+| Mission select / base vs. stage | Out-of-stage housekeeping (sub-tank refill) |
+| Weapon pickup in progress | The old script waits `buffer` s after the weapon changes |
+| Enemy weapon table in ROM (names, item counts) | Check that the weapon list is complete |

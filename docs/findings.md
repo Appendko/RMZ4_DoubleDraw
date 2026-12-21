@@ -1,0 +1,192 @@
+# Findings log
+
+Experiments in date order: action, expectation, result, conclusion. Addresses confirmed here
+move to [memory_map.md](memory_map.md) "Confirmed".
+
+## 2026-12-21: the user's save loads in mGBA
+
+- **Action:**
+  - Copied `emu/rom/Rockman Zero 4(J).zip` and `.sav` to `emu/test/` (MD5 of the save copy =
+    original, `b3e3434e...`).
+  - Opened the copy in the mGBA dev build, pressed Start, then A on "つづきから".
+- **Expectation:** the save is a valid 8 KiB EEPROM image in mGBA's format.
+- **Result:**
+  - The title menu showed "つづきから" (Continue) preselected, and "ミニゲーム" unlocked.
+  - The load screen: slot 1 Level B 00:58'00, slot 2 Level S 00:01'41, slot 3 Level A
+    00:01'25, slots 4–5 empty.
+  - No slot was loaded. The original save is unchanged (same MD5, date 2026-08-23).
+- **Conclusion:**
+  - The save works in mGBA.
+  - The raw file stores the text "INTI" byte-reversed ("ITNI", 8 copies). mGBA reads this byte
+    order correctly; how other emulators store it was not checked.
+  - For BizHawk, a `.SaveRAM` would have to be made (not done).
+
+## 2026-12-21: BizHawk bridge, save slot 1 in the base, first address checks
+
+- **Action:**
+  - Built the BizHawk SaveRAM from the test `.sav` (padded to 128 KiB + footer).
+  - Launched EmuHawk with the bridge, then pressed Start, A (Continue), A (slot 1), A (はい).
+  - Saved `work/bizhawk/State/cc_base_slot1.State`: Zero in the base next to Ciel.
+- **Expectation:** the save loads; the script's base/IGT addresses show matching values.
+- **Result:**
+  - The save loads in BizHawk.
+  - In the base:
+    - `0x0202E910` = `0x11`;
+    - IGT `0x02035918` = `0x33017` = 208919 frames = 58:01.98 (the slot shows 00:58'00);
+    - HP `0x020366A4` = 16;
+    - lives `0x02035910` = 2;
+    - sub-tanks `0x020366BC..BF` = `ff ff 20 20`;
+    - recipes `0x02035900..07` = `44 44 00 88 00 22 00 00`;
+    - main weapon `0x020366C0` = 1, item `0x020366C3` = 0.
+  - A bus-write watch on the IGT:
+    - exactly one writer, PC `0x0811310A` (called from `0x0801DA47`);
+    - the value goes +1 every frame.
+- **Conclusion:**
+  - **IGT `0x02035918` confirmed**: the value matches the save screen, there is one writer, and
+    it counts frames.
+  - Stage `0x11` in the base matches the script, but it is only one sample: the other stages
+    are still to check.
+  - The other values are plausible, not yet confirmed.
+
+## 2026-12-21: entering a stage from the base (timeline)
+
+- **Action:** `tools/timeline.py` prints every change of a set of state bytes. From
+  `cc_base_slot1`: walk to the transfer pad, UP (talk), A (operator), A (area map), LEFT, A, A.
+  Saved `cc_stage08_start2.State` at the start of the Cold Sleep Facility.
+- **Expectation:** a game-mode byte that separates free play, dialogue, menus and the teleport.
+- **Result:**
+  - GameState mode `0x0202F610` (Zero 3 decomp layout) went `00 04 00 00` (free) → `00 04 02 01`
+    (dialogue) → `00 04 02 04` (operator) → `00 04 02 05` (area map) → `03 02 01 00` /
+    `03 02 03 00` (map menus) → `03 03 00 00` (transfer) → `00 04 02 07` / `00 04 02 08`
+    (teleport) → `00 04 00 00` in the stage.
+  - Stage `0x0202E910`: 0x11 → 0x08. Music `0x0203D520`: b0fb → b442 → 5080.
+  - IGT counted during dialogue and the area map, and stopped during the teleport and load.
+  - Zero's entity is at `0x02036600` (mode `0x0203660C`: `01 00 00 01` free, `01 09 01 00`
+    dialogue, `01 0A xx xx` teleport). `0x020366FC–0x02036700` mirror the mode bytes.
+  - `0x0202ED98` and `0x0202DBF8` are 1 in dialogue; ED98 also stays 1 for ~180 frames after
+    entering the stage.
+- **Conclusion:** `0x0202F610` = `00 04 00 00` marks free play. The old "ready0" byte
+  `0x02036700` belongs to Zero's mode mirror, not to the weapon.
+
+## 2026-12-21: death and respawn, pause
+
+- **Action:** from `cc_stage08_start2`, wrote HP `0x020366A4` = 0 and recorded. Then pressed
+  START twice (pause, unpause).
+- **Expectation:** Zero dies, a life is used, IGT stops.
+- **Result:**
+  - Zero mode → `01 04 02 03` (dying); GameState → `00 03 00 00` for ~20 frames (reload), then
+    `00 04 00 00`; HP back to 0x10; respawn at the stage start (screenshot); lives
+    `0x02035910` 2 → 1; IGT stopped ~380 frames, from the death until the respawn.
+  - Pause: GameState `01 01 01 00` → `01 02 01 00`, `0x0202E914` = 0x08 and `0x0202F614` =
+    0x08/0x10, IGT stopped. Unpause: `00 06 00 01` for ~17 frames, then `00 04 00 00`.
+- **Conclusion:** lives confirmed. Death and pause both stop IGT and leave free play.
+
+## 2026-12-21: weapon bytes by memory write, Type C, discard
+
+- **Action:** from `cc_stage08_start2` (Z-Saber equipped: `0x020366C0` = 1), wrote type
+  `0x020366C0` = 3, sub `C1` = 3, item `C3` = 1, ammo `E6` = 0xFF, display `FA` = 3, attack type
+  `DF` = 2. Pressed B, then (from a fresh load) L, R, SELECT.
+- **Expectation:** Zero holds the shot weapon 0x0301 and fires it.
+- **Result:**
+  - B fired a shot (screenshots `work/shots/wep_fire1/2.png`). During the shot `0x02036700` =
+    3 and `0x02036701` = 3; `0x02036700` went back to 1, `0x02036701` stayed 3.
+  - L: no change. R: `0x020366E0` 0 → 1 (Type C switch).
+  - SELECT: the weapon was discarded (falls and explodes); the game wrote type 2, item 0,
+    display 2.
+- **Conclusion:** type/item/display/attack type/Type C switch behave as the script assumes.
+  SELECT-discard is one of the "game drops the weapon" cases the randomizer must undo.
+
+## 2026-12-21: soft reset to the title
+
+- **Action:** from `cc_stage08_start2`, held A+B+START+SELECT.
+- **Result:** the game reset to the intro (screenshot `work/shots/title.png`). IGT stopped.
+  GameState `0x0202F610`, Zero's mode, HP and weapon bytes all kept their old values (stale).
+  An IWRAM diff (title vs stage vs base) found no clean scene byte, only sprite/OAM tables.
+- **Conclusion:** at the title, the stale GameState still says free play, so the IGT rule is
+  needed (memory_map.md "Suspend rule").
+
+## 2026-12-21: TASVideos JP movie played back in BizHawk (desync)
+
+- **Action:** downloaded Iriasu's JP Hard Mode TAS (tasvideos.org/652S, `rmz4_hardmode.vbm`,
+  VBA-rr, 233751 frames) into `work/tas/` (not in git). The movie starts from SRAM: a gzip block
+  at 0x100; the 8 KiB EEPROM sits at offset 8761 in it (same layout as the user's `.sav`).
+  Input data at 0x3AA, u16 per frame (bit 0 A … bit 9 L). Built the BizHawk SaveRAM from that
+  EEPROM (`emu.launch(..., sav=...)`) and fed the inputs with the new bridge command
+  `play <file> reboot [offset]`.
+- **Expectation:** the run stays in sync at least to the first boss.
+- **Result:** offset 0 loads the wrong slot (BizHawk shows the load screen later than VBA).
+  Offsets 4–60 all start the Hard Mode new game correctly, and all give identical states,
+  because the whole tape shifts together. In the intro stage it falls out of sync within
+  ~1000 frames: Zero dies repeatedly ("MISSION FAILED").
+- **Conclusion:** VBA-rr and BizHawk's GBA core differ in lag frames/timing, so the movie
+  can't reach a boss without per-section resync work. Not worth it; boss savestates need to
+  come from play. The `play` command stays (useful for replaying our own recorded inputs).
+
+## 2026-12-21: phase 3 rewrite (lua/z4dd.lua) live in BizHawk and mGBA
+
+- **Action:** offline tests `lua tests/test_z4dd.lua` (50 checks, fake mGBA + BizHawk, fake
+  memory; a deliberately broken copy fails 21). BizHawk: from `cc_stage08_start2`, `dofile`
+  of the script inside the bridge, PERIOD = 5; pressed B, waited 5 s, R, SELECT. mGBA: loaded
+  at the title, then faked free play (game mode `00 04 00 00`, IGT +1 per frame by a callback).
+- **Expectation:** weapons written only in free play; roll every PERIOD; R and SELECT handled.
+- **Result:**
+  - BizHawk: first pair 0306/060A, weapon 1 written on the first play frame (type/sub 03, item 06), then rolled
+    to 0303/0507 after 5 s); the shot fired; R → slot 2 after 0.1 s (type 05 item 07); SELECT →
+    the game wrote 02/00, the script put the weapon back ~0.5 s later. Stream and text files
+    correct.
+  - mGBA: at the title (IGT stopped) nothing written, scene "stopped"; in faked play the
+    weapon was written, attack type 2, roll after 3 s. `script.dir`, `console:log` and the
+    "shutdown" callback name were accepted.
+  - BizHawk on-screen text (`gui.text` from `event.onframeend`): not visible in
+    `client.screenshot` output. Unverified whether it shows in the window.
+- **Conclusion:** the rewrite works in both emulators. Still unverified: boss invincibility
+  (needs the user's boss savestates), on-screen text in BizHawk.
+
+## 2026-12-21: weapon pictures captured; IDs and names checked against two wikis
+
+- **Action:**
+  - Made `cc_red_stage08.State` (plain red Zero, no chip effects, Cold Sleep Facility start)
+    from the cleared slot 1 of the TAS movie's save.
+  - `tools/capture_weapons.py`: BizHawk with a config that hides BG0-3 (mGBA core settings
+    DisplayBG0-3; writing DISPCNT or palette RAM from Lua had no effect, the game rewrites
+    them), weapon written by memory, B held 16 frames, 48 screenshots per weapon.
+  - Pause menu with each weapon equipped: read the game's Japanese name of all 54.
+  - Downloaded the weapon pictures of MMKB and Ainamk Wiki (work/wiki/, not in git) and
+    compared them with our captures, by ID.
+- **Expectation:** each ID shows the weapon of its name.
+- **Result:**
+  - All 54 IDs match both wikis' pictures (work/wiki/compare0-2.png).
+  - Item 0x0C of type 5 is ミニクラバーンR (red), 0x0D is ミニクラバーンB (blue). The old
+    script had the English names of these two swapped (its GIFs for both were the same
+    picture).
+  - The black backdrop is safe to key out: no object palette in the capture state contains
+    pure black (index 1-15).
+  - The user's own save has Zero in gold with a ring. The user explained (2026-12-21): the
+    gold colour is the chip "strongest" (最強); the ring is the cyber-elf, which goes away
+    when all 3 cyber-elf levels are set to zero. Writing 0 to `0x020366F0` or `0x020366F5`
+    (EU CodeBreaker "elves") and respawning did not remove it, so the elf levels are
+    elsewhere (not searched).
+- **Conclusion:** weapon IDs, Japanese names and pictures are verified; names fixed in
+  lua/z4dd.lua and data/weapons.tsv.
+
+## 2026-12-21: still frame per weapon picture (phase 4)
+- **Action:** chose by eye the still frame for all 54 weapons (review sheets, even frames),
+  then matched every capture frame against the MMKB and Ainamk pictures
+  (tools/match_wiki_frames.py: silhouette offset by FFT, then colour score).
+- **Result:**
+  - MMKB pictures show Zero facing left: they only match when mirrored.
+  - Both wikis' pictures match a game frame closely (scores mostly 0.8-1.0), but they are
+    edited: the shot or bomb is moved out to the edge of the crop, so the closest frame often
+    has the shot far away. The hand picks keep it near the muzzle/hand, better on a card.
+  - Ainamk's Iron Pipe shows a full swing arc that our capture never draws (only a small slash).
+- **Conclusion:** data/picture_frames.tsv (hand picks; 0600, 0605, 0606, 0607, 0609 taken
+  from the wiki match) overrides data/picture_frames_wiki.tsv, which is the default for
+  weapons without a hand pick. Comparison sheets: work/wiki/frames_0-3.png.
+
+## 2026-12-21: game code check (phase 5)
+- **Action:** read the ROM header game code at `0x080000AC` (4 bytes) in mGBA (`emu:read8`) and
+  BizHawk (`memory.read_u8`, "System Bus"), test ROM loaded.
+- **Expectation:** `B4ZJ`.
+- **Result:** both read `42 34 5A 4A` = `B4ZJ`.
+- **Conclusion:** lua/z4dd.lua now checks the code every frame and writes nothing with any
+  other game (logs once); offline test added.

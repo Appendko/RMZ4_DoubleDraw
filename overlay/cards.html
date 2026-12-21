@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Z4DD — weapon cards</title>
+<!--
+  OBS: Browser Source, "Local file" = this file, size 280 x 270 (scale freely in OBS; put it
+  anywhere, e.g. over the chat). The two rolled weapons as overlapping cards, like a dealt
+  hand (as in the IHX overlay). On every roll the old cards fly off and the new ones are dealt,
+  one after the other. The card of the weapon the game is using lies on top and is lit; the
+  other one peeks out behind it, dimmed. When the game switches weapons (type C switch, read
+  by lua/z4dd.lua), that card lifts and comes to the front. The countdown is in
+  overlay.html (keep that one on screen).
+  URL options (combine with &):
+    ?lang=zh|ja|en   names (default zh)
+    ?anim=1          animated pictures (Zero uses the weapon in a loop) instead of stills
+    ?deal=0.6        seconds between the two cards when dealing (default 0.6)
+    ?power=0         hide the power
+    ?source=0        hide the enemy the weapon comes from
+  Data: z4_stream.js (lua/z4dd.lua), weapons.js (tools/make_weapon_data.py),
+  pictures img/weapons/TTII.webp|png (tools/capture_weapons.py + tools/make_pictures.py).
+-->
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 280px; height: 270px; overflow: hidden;
+  background: transparent;
+  font-family: 'Microsoft JhengHei UI', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
+}
+#table { position: relative; width: 280px; height: 270px; transition: opacity .5s; }
+#table.off { opacity: 0; }
+
+.card {
+  position: absolute; width: 214px; height: 232px;
+  border-radius: 12px; overflow: hidden;
+  background: #0d1424;
+  border: 3px solid var(--tc);
+  box-shadow: 0 6px 18px rgba(0,0,0,.6);
+  display: flex; flex-direction: column;
+  opacity: 0;
+  transform: translate(420px, -340px) rotate(28deg);
+  transition: opacity .15s linear, transform .45s cubic-bezier(.2,.8,.3,1), filter .25s;
+}
+/* the top card covers about 90% of the other (as in the IHX overlay) */
+.card.c0 { left: 14px; top: 22px; --rest: rotate(-5deg); }
+.card.c1 { left: 44px; top: 14px; --rest: rotate(3deg); }
+.card.c0.active { z-index: 2; }       /* the active card lies on top */
+/* swap: the card that becomes active lifts in place (no room needed around the cards), comes
+   to the front and settles */
+.card.c0.pull { transform: rotate(-2deg) translateY(-8px) scale(1.04); }
+.card.c1.pull { transform: rotate(1deg) translateY(-8px) scale(1.04); }
+.card.pull { transition: transform .18s ease-out, filter .18s; }
+.card.dealt { opacity: 1; transform: var(--rest); }
+.card.away { opacity: 0; transform: translate(-80px, 360px) rotate(-20deg); }
+.card.idle { filter: brightness(.55) saturate(.7); }
+.card.active { box-shadow: 0 0 0 2px #fff8, 0 0 22px var(--tc), 0 6px 18px rgba(0,0,0,.6); }
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: opacity .2s linear; transform: var(--rest); }
+}
+
+/* type colours */
+.t3 { --tc: #ffd04d; --t1: #6b5310; --t2: #a88119; }   /* shot   */
+.t4 { --tc: #74d6ff; --t1: #164c66; --t2: #23739a; }   /* shield */
+.t5 { --tc: #ff9a52; --t1: #6e3410; --t2: #a8501b; }   /* throw  */
+.t6 { --tc: #b99bff; --t1: #3d2a73; --t2: #5c40a8; }   /* thrust */
+.t7 { --tc: #ff6b86; --t1: #6e1528; --t2: #a3233d; }   /* slash  */
+
+.pic {
+  height: 132px; flex-shrink: 0; position: relative;
+  background: radial-gradient(ellipse at 30% 75%, #2a3a5c 0%, #121a2e 70%);
+}
+.pic img {
+  position: absolute; left: 0; top: 0;
+  width: 208px; height: 132px;        /* the 104 x 66 capture, 2x */
+  image-rendering: pixelated;
+}
+.pic .el {                     /* element icon (16x16 pixel art, 2x), top-right of the picture */
+  position: absolute; top: 8px; right: 10px; left: auto; width: 32px; height: 32px;
+  image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0,0,0,.9));
+}
+.pic .el[src=""] { display: none; }
+.label {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  padding: 6px 12px 8px; gap: 5px;          /* room between the three lines */
+  background: linear-gradient(160deg, var(--t1) 0%, var(--t2) 100%);
+  border-top: 2px solid var(--tc);
+  color: #fff;
+}
+.type { font-size: 13px; font-weight: 600; opacity: .9; letter-spacing: .04em; }
+.name {
+  font-size: 22px; font-weight: 700; line-height: 1.15;
+  text-shadow: 0 1px 4px rgba(0,0,0,.9);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.power { font-size: 13px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+</style>
+</head>
+<body>
+<div id="table" class="off">
+  <div class="card c0"><div class="pic"><img alt=""><img class="el" src="" alt=""></div>
+    <div class="label"><span class="type"></span><span class="name"></span><span class="power"></span></div></div>
+  <div class="card c1"><div class="pic"><img alt=""><img class="el" src="" alt=""></div>
+    <div class="label"><span class="type"></span><span class="name"></span><span class="power"></span></div></div>
+</div>
+<script src="weapons.js"></script>
+<script src="z4_common.js"></script>
+<script>
+var ANIM = Z4.flag('anim', false);
+var SHOW_POWER = Z4.flag('power', true);
+var SHOW_SOURCE = Z4.flag('source', true);
+var DEAL_MS = (parseFloat(Z4.params.get('deal')) >= 0 ? parseFloat(Z4.params.get('deal')) : 0.6) * 1000;
+var table = document.getElementById('table');
+var cards = [].slice.call(document.querySelectorAll('.card'));
+var shownKey = null, timers = [];
+
+function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+
+function fillCard(c, w) {
+  c.className = c.className.replace(/\bt\d\b/g, '').trim() + ' t' + w.type;
+  var img = c.querySelector('.pic img:not(.el)');
+  img.onerror = function () { img.onerror = null; img.src = Z4.picture(w, false); };
+  img.src = Z4.picture(w, ANIM);
+  var icon = c.querySelector('.pic .el');
+  icon.src = Z4.elementIcon(w);
+  icon.alt = icon.title = Z4.element(w);
+  c.querySelector('.type').textContent = Z4.typeName(w.type);
+  c.querySelector('.name').textContent = Z4.weaponName(w);
+  var bits = [];
+  if (SHOW_POWER && Z4.weaponPower(w) !== '') bits.push(Z4.ui('power') + ' ' + Z4.weaponPower(w));
+  if (SHOW_SOURCE && Z4.source(w)) bits.push('◂ ' + Z4.source(w));
+  c.querySelector('.power').textContent = bits.join('   ');
+}
+
+function deal(ws) {
+  timers.forEach(clearTimeout); timers = [];
+  var had = cards.some(function (c) { return c.classList.contains('dealt'); });
+  cards.forEach(function (c) { if (c.classList.contains('dealt')) c.classList.add('away'); });
+  later(had ? 350 : 0, function () {
+    cards.forEach(function (c, i) {
+      c.classList.remove('dealt', 'away');
+      c.style.transition = 'none';          // jump back to the dealer's hand
+      fillCard(c, ws[i]);
+      void c.offsetWidth;
+      c.style.transition = '';
+    });
+    cards.forEach(function (c, i) { later(30 + i * DEAL_MS, function () { c.classList.add('dealt'); }); });
+  });
+}
+
+var shownSlot = null, swapTimer = null;
+function setActive(slot) {
+  shownSlot = slot;
+  cards.forEach(function (c, i) {
+    c.classList.toggle('active', slot === i + 1);
+    c.classList.toggle('idle', slot !== i + 1);
+  });
+}
+// The game switched weapons: the new active card slides out, comes to the front, settles.
+function swap(slot) {
+  var c = cards[slot - 1];
+  if (!c.classList.contains('dealt')) { setActive(slot); return; }
+  c.classList.add('pull');
+  c.classList.remove('idle');
+  swapTimer = setTimeout(function () {
+    setActive(slot);
+    c.classList.remove('pull');
+    swapTimer = null;
+  }, 180);
+}
+
+function frame() {
+  var s = Z4.state;
+  if (!s.active || !s.weapons || s.weapons.length < 2) {
+    table.classList.add('off');
+    shownKey = null;
+  } else {
+    table.classList.remove('off');
+    var key = s.weapons[0].id + ',' + s.weapons[1].id + ',' + s.rolls;
+    if (key !== shownKey) {
+      shownKey = key; deal(s.weapons);
+      setActive(s.slot);
+    } else if (s.slot !== shownSlot && swapTimer === null) {
+      swap(s.slot);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+Z4.start();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
