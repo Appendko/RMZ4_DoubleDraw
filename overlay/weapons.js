@@ -223,7 +223,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Water pumps in the Human Settlement",
    "source_zh": "人類的聚落的灑水幫浦",
-   "source_ja": ""
+   "source_ja": "人間の集落の散水ポンプ"
   },
   "0311": {
    "en": "Cannon Buster",
@@ -243,7 +243,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Lamps in the Hibernation Chamber",
    "source_zh": "冷凍睡眠設施天花板的電燈",
-   "source_ja": ""
+   "source_ja": "コールドスリープ施設の電灯"
   },
   "0400": {
    "en": "Met Shield",
@@ -333,7 +333,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Fire Renant's Egg Bombs",
    "source_zh": "火后蟻的蛋型炸彈",
-   "source_ja": ""
+   "source_ja": "ファイア・レイナントの卵型爆弾"
   },
   "0504": {
    "en": "Balloon Bomb",
@@ -403,7 +403,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Boxes in the first mission",
    "source_zh": "荒野的旅行車隊的貨櫃",
-   "source_ja": ""
+   "source_ja": "荒野のキャラバンのコンテナ"
   },
   "050B": {
    "en": "3-Way Bomb",
@@ -593,7 +593,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Dr. Weil (1st form)",
    "source_zh": "拜魯第一型態的死亡穿刺",
-   "source_ja": ""
+   "source_ja": "ドクター・バイル（第一形態）"
   },
   "0704": {
    "en": "Iron Pipe",
@@ -603,7 +603,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Iron pipe in the Hibernation Chamber",
    "source_zh": "冷凍睡眠設施的瓦礫堆",
-   "source_ja": ""
+   "source_ja": "コールドスリープ施設のがれき"
   }
  }
 };

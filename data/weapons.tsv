@@ -5,7 +5,9 @@
 # zh, source_zh = Ainamk Wiki (洛克人中文維基), page シージングウエポン (CC BY-SA), matched by ja name.
 # source_ja = a Japanese enemy list by stage (from the user, 2026-12-21), matched by name;
 #   （本体）/（盾）/（殻） follow source_zh (kept by the user); アプネット, グラシャール, ヒキャルニコスＣ confirmed by the user;
-#   empty = not in that list (the overlay shows source_en).
+#   0310, 0312, 0503, 050A, 0703, 0704: worded from the Japanese names on Ainamk Wiki pages
+#   (ファイア・レイナント, ドクター・バイル, 荒野のキャラバン, 人間の集落, コールドスリープ施設),
+#   following source_zh, approved by the user; empty = the overlay shows source_en.
 # power, element, ammo: MMKB numbers, unverified in game (the randomizer keeps ammo full anyway).
 id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
 0301	Spread Shot	スプレッドショット	散彈射擊	2x4	加農躍炮	None	∞	Cannon Hopper	キャノンホッパー
@@ -23,9 +25,9 @@ id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
 030D	Wide Buster	ワイドバスター	寬廣飛彈	5/4	變異兵・飛彈	None	x4	Variant Missile	バリアント・ミシル
 030E	Bend Laser	ベンドレーザー	彎曲雷射	6	消雷射	None	x8	E-Laser	イー・レーザー
 030F	Reflect Laser	リフレーザー	反折雷射	4	折光槍	None	∞	RefleBeemer	リフビーマー
-0310	Water Gun	ウォータガン	水槍	1	人類的聚落的灑水幫浦	None	x8	Water pumps in the Human Settlement	
+0310	Water Gun	ウォータガン	水槍	1	人類的聚落的灑水幫浦	None	x8	Water pumps in the Human Settlement	人間の集落の散水ポンプ
 0311	Cannon Buster	キャノンバスター	加農飛彈	8	RB加農炮	None	x6	RBCannon	Ｒ・Ｂキャノン
-0312	Lamp	でんとう	電燈	0	冷凍睡眠設施天花板的電燈	None	∞	Lamps in the Hibernation Chamber	
+0312	Lamp	でんとう	電燈	0	冷凍睡眠設施天花板的電燈	None	∞	Lamps in the Hibernation Chamber	コールドスリープ施設の電灯
 0400	Met Shield	メットシールド	鋼盔盾	0	小矮兵	None	∞	Mettaur	メットール
 0401	Lamp Shield	ランプシールド	噴燈盾	0	噴燈球X（盾側）	None	∞	Lamplort X's shield	ランプロートＸ（盾）
 0402	Ice Shield	アイスシールド	冰凍盾	1	六角冰晶	Ice	∞	Hechrysta	ヘックリスタ
@@ -34,14 +36,14 @@ id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
 0500	Bound Tire	バウンドタイヤ	彈跳輪胎	16	刻耳珀洛斯	None	x1	Kerberos	ケルベロス
 0501	Joint Bomb	ジョイントボム	關節炸彈	8/8	爆昆蟲	None	x4	Bonsect	ボンセクト
 0502	Rising Bomb	ライジングボム	揚升炸彈	8/8	爆彈蛛	Fire	x2	Bombadeer	ボマイダー
-0503	Egg Bomb	エッグボム	蛋型炸彈	12x12	火后蟻的蛋型炸彈	None	x1	Fire Renant's Egg Bombs	
+0503	Egg Bomb	エッグボム	蛋型炸彈	12x12	火后蟻的蛋型炸彈	None	x1	Fire Renant's Egg Bombs	ファイア・レイナントの卵型爆弾
 0504	Balloon Bomb	バルーンボム	氣球炸彈	8/4	針氣球	None	x1	NeedBalloon	ニドバルーン
 0505	Gear Bomb	ギアボム	齒輪炸彈	14	長蛇齒輪	None	x1	Serpent Gear	サーペント・ギア
 0506	Hive Bomb	ハイブボム	蜂巢炸彈	2	蜂狙草	None	x1	Beeneran	ビーネラン
 0507	Neon Bomb	ネオンボム	霓虹炸彈	5x3	霓虹海仙	Thunder	x2	CryoNeon	クリオネオン
 0508	Gyro Boomerang	ジャイロブーメラン	旋翼回力鏢	10	旋翼攻擊手	None	x1	Gyrator	ジャイロアタッカー
 0509	Wave Bomb	ウェーブボム	波浪炸彈	8/8x8	篝火機	Fire	x1	Bongal	ボンガル
-050A	Burst Bomb	バーストボム	爆破炸彈	4/6x4	荒野的旅行車隊的貨櫃	None	x3	Boxes in the first mission	
+050A	Burst Bomb	バーストボム	爆破炸彈	4/6x4	荒野的旅行車隊的貨櫃	None	x3	Boxes in the first mission	荒野のキャラバンのコンテナ
 050B	3-Way Bomb	3WAYボム	3向炸彈	9/2	飛腳擬蟹B	None	x1	NicosCrabB	ヒキャルニコスＢ
 050C	Mini Craban R	ミニクラバーンR	迷你蟹爆R	12	小擊蟹R	None	x1	Mini Craban R	ミニクラバンＲ
 050D	Mini Craban B	ミニクラバーンB	迷你蟹爆B	12	小擊蟹B	None	x1	Mini Craban B	ミニクラバンＢ
@@ -60,5 +62,5 @@ id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
 0700	Mega Axe	メガアックス	百萬巨斧	16	戰斧機體	None	∞	Axeloid	アクスロイド
 0701	Flame Sword	フレイムソード	烈焰劍	10	火踏桶	Fire	∞	Faital	ファイタル
 0702	Mega Hammer	メガハンマー	百萬巨鎚	10	戰鎚機體	None	∞	Moloid	モールロイド
-0703	Death Pierce	デスピアス	死亡穿刺	20	拜魯第一型態的死亡穿刺	None	x1	Dr. Weil (1st form)	
-0704	Iron Pipe	てつパイプ	鐵管	12	冷凍睡眠設施的瓦礫堆	None	x6	Iron pipe in the Hibernation Chamber	
+0703	Death Pierce	デスピアス	死亡穿刺	20	拜魯第一型態的死亡穿刺	None	x1	Dr. Weil (1st form)	ドクター・バイル（第一形態）
+0704	Iron Pipe	てつパイプ	鐵管	12	冷凍睡眠設施的瓦礫堆	None	x6	Iron pipe in the Hibernation Chamber	コールドスリープ施設のがれき
