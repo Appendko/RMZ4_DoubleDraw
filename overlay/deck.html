@@ -22,6 +22,8 @@ body {
   font-family: 'Microsoft JhengHei UI', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
   color: #fff;
 }
+/* Japanese: a Japanese font first (the Chinese font spaces kana widely) */
+html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', system-ui, sans-serif; }
 h1 { font-size: 16px; font-weight: 600; margin-bottom: 12px; opacity: .85; }
 #deck { display: grid; gap: 12px; grid-template-columns: repeat(var(--cols), var(--cw)); }
 .card {

@@ -72,7 +72,8 @@ window.z4Data = {
    "power": "2x4",
    "element": "None",
    "source_en": "Cannon Hopper",
-   "source_zh": "加農躍炮"
+   "source_zh": "加農躍炮",
+   "source_ja": "キャノンホッパー"
   },
   "0302": {
    "en": "Drill Shot",
@@ -81,7 +82,8 @@ window.z4Data = {
    "power": "5x4",
    "element": "None",
    "source_en": "Molegule",
-   "source_zh": "地鼹鼠"
+   "source_zh": "地鼹鼠",
+   "source_ja": "モルグール"
   },
   "0303": {
    "en": "Cross Shot",
@@ -90,7 +92,8 @@ window.z4Data = {
    "power": "4/2",
    "element": "None",
    "source_en": "Crossbyne",
-   "source_zh": "十字骨"
+   "source_zh": "十字骨",
+   "source_ja": "クロスバイン"
   },
   "0304": {
    "en": "Lamp Burner",
@@ -99,7 +102,8 @@ window.z4Data = {
    "power": "3x16",
    "element": "Fire",
    "source_en": "Lamplort X",
-   "source_zh": "噴燈球X（本體）"
+   "source_zh": "噴燈球X（本體）",
+   "source_ja": "ランプロートＸ（本体）"
   },
   "0305": {
    "en": "2-Way Shot",
@@ -108,7 +112,8 @@ window.z4Data = {
    "power": "2",
    "element": "None",
    "source_en": "Gyro Cannon H",
-   "source_zh": "旋翼加農炮H"
+   "source_zh": "旋翼加農炮H",
+   "source_ja": "ジャイロキャノンＨ"
   },
   "0306": {
    "en": "IM Shot",
@@ -117,7 +122,8 @@ window.z4Data = {
    "power": "2",
    "element": "None",
    "source_en": "Yadokroid",
-   "source_zh": "寄居蟹機體（本體）"
+   "source_zh": "寄居蟹機體（本體）",
+   "source_ja": "ヤドカロイド（本体）"
   },
   "0307": {
    "en": "Ice Buster",
@@ -126,7 +132,8 @@ window.z4Data = {
    "power": "6",
    "element": "Ice",
    "source_en": "Glacial",
-   "source_zh": "冰河炮"
+   "source_zh": "冰河炮",
+   "source_ja": "グラシャール"
   },
   "0308": {
    "en": "Beam Shot",
@@ -135,7 +142,8 @@ window.z4Data = {
    "power": "6",
    "element": "None",
    "source_en": "BeamWalker",
-   "source_zh": "光線走路"
+   "source_zh": "光線走路",
+   "source_ja": "ビームウォーカー"
   },
   "0309": {
    "en": "Search Shot",
@@ -144,7 +152,8 @@ window.z4Data = {
    "power": "2",
    "element": "None",
    "source_en": "ArcCannon",
-   "source_zh": "圓弧加農炮"
+   "source_zh": "圓弧加農炮",
+   "source_ja": "アークキャノン"
   },
   "030A": {
    "en": "Blaze Shot",
@@ -153,7 +162,8 @@ window.z4Data = {
    "power": "4/7",
    "element": "Fire",
    "source_en": "Variant Fire",
-   "source_zh": "變異兵・火焰"
+   "source_zh": "變異兵・火焰",
+   "source_ja": "バリアント・ファイア"
   },
   "030B": {
    "en": "Tri Shot",
@@ -162,7 +172,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "Triaformer",
-   "source_zh": "三角陣"
+   "source_zh": "三角陣",
+   "source_ja": "トリアフォルマ"
   },
   "030C": {
    "en": "Vertical Shot",
@@ -171,7 +182,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "MeduHopper",
-   "source_zh": "躍核炮"
+   "source_zh": "躍核炮",
+   "source_ja": "メデュホッパー"
   },
   "030D": {
    "en": "Wide Buster",
@@ -180,7 +192,8 @@ window.z4Data = {
    "power": "5/4",
    "element": "None",
    "source_en": "Variant Missile",
-   "source_zh": "變異兵・飛彈"
+   "source_zh": "變異兵・飛彈",
+   "source_ja": "バリアント・ミシル"
   },
   "030E": {
    "en": "Bend Laser",
@@ -189,7 +202,8 @@ window.z4Data = {
    "power": "6",
    "element": "None",
    "source_en": "E-Laser",
-   "source_zh": "消雷射"
+   "source_zh": "消雷射",
+   "source_ja": "イー・レーザー"
   },
   "030F": {
    "en": "Reflect Laser",
@@ -198,7 +212,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "RefleBeemer",
-   "source_zh": "折光槍"
+   "source_zh": "折光槍",
+   "source_ja": "リフビーマー"
   },
   "0310": {
    "en": "Water Gun",
@@ -207,7 +222,8 @@ window.z4Data = {
    "power": "1",
    "element": "None",
    "source_en": "Water pumps in the Human Settlement",
-   "source_zh": "人類的聚落的灑水幫浦"
+   "source_zh": "人類的聚落的灑水幫浦",
+   "source_ja": ""
   },
   "0311": {
    "en": "Cannon Buster",
@@ -216,7 +232,8 @@ window.z4Data = {
    "power": "8",
    "element": "None",
    "source_en": "RBCannon",
-   "source_zh": "RB加農炮"
+   "source_zh": "RB加農炮",
+   "source_ja": "Ｒ・Ｂキャノン"
   },
   "0312": {
    "en": "Lamp",
@@ -225,7 +242,8 @@ window.z4Data = {
    "power": "0",
    "element": "None",
    "source_en": "Lamps in the Hibernation Chamber",
-   "source_zh": "冷凍睡眠設施天花板的電燈"
+   "source_zh": "冷凍睡眠設施天花板的電燈",
+   "source_ja": ""
   },
   "0400": {
    "en": "Met Shield",
@@ -234,7 +252,8 @@ window.z4Data = {
    "power": "0",
    "element": "None",
    "source_en": "Mettaur",
-   "source_zh": "小矮兵"
+   "source_zh": "小矮兵",
+   "source_ja": "メットール"
   },
   "0401": {
    "en": "Lamp Shield",
@@ -243,7 +262,8 @@ window.z4Data = {
    "power": "0",
    "element": "None",
    "source_en": "Lamplort X's shield",
-   "source_zh": "噴燈球X（盾側）"
+   "source_zh": "噴燈球X（盾側）",
+   "source_ja": "ランプロートＸ（盾）"
   },
   "0402": {
    "en": "Ice Shield",
@@ -252,7 +272,8 @@ window.z4Data = {
    "power": "1",
    "element": "Ice",
    "source_en": "Hechrysta",
-   "source_zh": "六角冰晶"
+   "source_zh": "六角冰晶",
+   "source_ja": "ヘックリスタ"
   },
   "0403": {
    "en": "Blade Shield",
@@ -261,7 +282,8 @@ window.z4Data = {
    "power": "1",
    "element": "None",
    "source_en": "SandDozer",
-   "source_zh": "推砂機"
+   "source_zh": "推砂機",
+   "source_ja": "サンドーザー"
   },
   "0404": {
    "en": "Sharp Shield",
@@ -270,7 +292,8 @@ window.z4Data = {
    "power": "1",
    "element": "None",
    "source_en": "Yadokroid's shell",
-   "source_zh": "寄居蟹機體（殼）"
+   "source_zh": "寄居蟹機體（殼）",
+   "source_ja": "ヤドカロイド（殻）"
   },
   "0500": {
    "en": "Bound Tire",
@@ -279,7 +302,8 @@ window.z4Data = {
    "power": "16",
    "element": "None",
    "source_en": "Kerberos",
-   "source_zh": "刻耳珀洛斯"
+   "source_zh": "刻耳珀洛斯",
+   "source_ja": "ケルベロス"
   },
   "0501": {
    "en": "Joint Bomb",
@@ -288,7 +312,8 @@ window.z4Data = {
    "power": "8/8",
    "element": "None",
    "source_en": "Bonsect",
-   "source_zh": "爆昆蟲"
+   "source_zh": "爆昆蟲",
+   "source_ja": "ボンセクト"
   },
   "0502": {
    "en": "Rising Bomb",
@@ -297,7 +322,8 @@ window.z4Data = {
    "power": "8/8",
    "element": "Fire",
    "source_en": "Bombadeer",
-   "source_zh": "爆彈蛛"
+   "source_zh": "爆彈蛛",
+   "source_ja": "ボマイダー"
   },
   "0503": {
    "en": "Egg Bomb",
@@ -306,7 +332,8 @@ window.z4Data = {
    "power": "12x12",
    "element": "None",
    "source_en": "Fire Renant's Egg Bombs",
-   "source_zh": "火后蟻的蛋型炸彈"
+   "source_zh": "火后蟻的蛋型炸彈",
+   "source_ja": ""
   },
   "0504": {
    "en": "Balloon Bomb",
@@ -315,7 +342,8 @@ window.z4Data = {
    "power": "8/4",
    "element": "None",
    "source_en": "NeedBalloon",
-   "source_zh": "針氣球"
+   "source_zh": "針氣球",
+   "source_ja": "ニドバルーン"
   },
   "0505": {
    "en": "Gear Bomb",
@@ -324,7 +352,8 @@ window.z4Data = {
    "power": "14",
    "element": "None",
    "source_en": "Serpent Gear",
-   "source_zh": "長蛇齒輪"
+   "source_zh": "長蛇齒輪",
+   "source_ja": "サーペント・ギア"
   },
   "0506": {
    "en": "Hive Bomb",
@@ -333,7 +362,8 @@ window.z4Data = {
    "power": "2",
    "element": "None",
    "source_en": "Beeneran",
-   "source_zh": "蜂狙草"
+   "source_zh": "蜂狙草",
+   "source_ja": "ビーネラン"
   },
   "0507": {
    "en": "Neon Bomb",
@@ -342,7 +372,8 @@ window.z4Data = {
    "power": "5x3",
    "element": "Thunder",
    "source_en": "CryoNeon",
-   "source_zh": "霓虹海仙"
+   "source_zh": "霓虹海仙",
+   "source_ja": "クリオネオン"
   },
   "0508": {
    "en": "Gyro Boomerang",
@@ -351,7 +382,8 @@ window.z4Data = {
    "power": "10",
    "element": "None",
    "source_en": "Gyrator",
-   "source_zh": "旋翼攻擊手"
+   "source_zh": "旋翼攻擊手",
+   "source_ja": "ジャイロアタッカー"
   },
   "0509": {
    "en": "Wave Bomb",
@@ -360,7 +392,8 @@ window.z4Data = {
    "power": "8/8x8",
    "element": "Fire",
    "source_en": "Bongal",
-   "source_zh": "篝火機"
+   "source_zh": "篝火機",
+   "source_ja": "ボンガル"
   },
   "050A": {
    "en": "Burst Bomb",
@@ -369,7 +402,8 @@ window.z4Data = {
    "power": "4/6x4",
    "element": "None",
    "source_en": "Boxes in the first mission",
-   "source_zh": "荒野的旅行車隊的貨櫃"
+   "source_zh": "荒野的旅行車隊的貨櫃",
+   "source_ja": ""
   },
   "050B": {
    "en": "3-Way Bomb",
@@ -378,7 +412,8 @@ window.z4Data = {
    "power": "9/2",
    "element": "None",
    "source_en": "NicosCrabB",
-   "source_zh": "飛腳擬蟹B"
+   "source_zh": "飛腳擬蟹B",
+   "source_ja": "ヒキャルニコスＢ"
   },
   "050C": {
    "en": "Mini Craban R",
@@ -387,7 +422,8 @@ window.z4Data = {
    "power": "12",
    "element": "None",
    "source_en": "Mini Craban R",
-   "source_zh": "小擊蟹R"
+   "source_zh": "小擊蟹R",
+   "source_ja": "ミニクラバンＲ"
   },
   "050D": {
    "en": "Mini Craban B",
@@ -396,7 +432,8 @@ window.z4Data = {
    "power": "12",
    "element": "None",
    "source_en": "Mini Craban B",
-   "source_zh": "小擊蟹B"
+   "source_zh": "小擊蟹B",
+   "source_ja": "ミニクラバンＢ"
   },
   "0600": {
    "en": "Long Snapper",
@@ -405,7 +442,8 @@ window.z4Data = {
    "power": "2x5",
    "element": "None",
    "source_en": "Poplan",
-   "source_zh": "竄植草"
+   "source_zh": "竄植草",
+   "source_ja": "ポップラン"
   },
   "0601": {
    "en": "Electric Rod",
@@ -414,7 +452,8 @@ window.z4Data = {
    "power": "10/4",
    "element": "Thunder",
    "source_en": "Raiken",
-   "source_zh": "雷見球"
+   "source_zh": "雷見球",
+   "source_ja": "ライケン"
   },
   "0602": {
    "en": "Tang Rod",
@@ -423,7 +462,8 @@ window.z4Data = {
    "power": "4x2",
    "element": "None",
    "source_en": "Kerosh",
-   "source_zh": "呱泳蛙"
+   "source_zh": "呱泳蛙",
+   "source_ja": "ケロッシュ"
   },
   "0603": {
    "en": "Bee Rod",
@@ -432,7 +472,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "Appnet",
-   "source_zh": "近誘蜂"
+   "source_zh": "近誘蜂",
+   "source_ja": ""
   },
   "0604": {
    "en": "Electric Nail",
@@ -441,7 +482,8 @@ window.z4Data = {
    "power": "5/5",
    "element": "Thunder",
    "source_en": "EleDeserter",
-   "source_zh": "電逃兵"
+   "source_zh": "電逃兵",
+   "source_ja": "エレデザーター"
   },
   "0605": {
    "en": "MagPunch N",
@@ -450,7 +492,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "MagnePaN",
-   "source_zh": "磁躍蝗N"
+   "source_zh": "磁躍蝗N",
+   "source_ja": "マグネッパーＮ"
   },
   "0606": {
    "en": "MagPunch S",
@@ -459,7 +502,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "MagnePaS",
-   "source_zh": "磁躍蝗S"
+   "source_zh": "磁躍蝗S",
+   "source_ja": "マグネッパーＳ"
   },
   "0607": {
    "en": "Drill Rod",
@@ -468,7 +512,8 @@ window.z4Data = {
    "power": "3x9",
    "element": "None",
    "source_en": "GangaGun",
-   "source_zh": "岩破槍"
+   "source_zh": "岩破槍",
+   "source_ja": "ガン・ガ・ガーン"
   },
   "0608": {
    "en": "Card Key",
@@ -477,7 +522,8 @@ window.z4Data = {
    "power": "4",
    "element": "None",
    "source_en": "NicosCrabC",
-   "source_zh": "飛腳擬蟹C"
+   "source_zh": "飛腳擬蟹C",
+   "source_ja": "ヒキャルニコスＣ"
   },
   "0609": {
    "en": "Electric Arm",
@@ -486,7 +532,8 @@ window.z4Data = {
    "power": "6",
    "element": "Thunder",
    "source_en": "Pantheon Corpse",
-   "source_zh": "帕德嫩・屍骸"
+   "source_zh": "帕德嫩・屍骸",
+   "source_ja": "パンテオン・コープス"
   },
   "060A": {
    "en": "Heat Sabre",
@@ -495,7 +542,8 @@ window.z4Data = {
    "power": "12",
    "element": "Fire",
    "source_en": "Variant Fencer",
-   "source_zh": "變異兵・擊劍"
+   "source_zh": "變異兵・擊劍",
+   "source_ja": "バリアント・フェンサー"
   },
   "060B": {
    "en": "Steel Claw",
@@ -504,7 +552,8 @@ window.z4Data = {
    "power": "10",
    "element": "None",
    "source_en": "Variant Claw",
-   "source_zh": "變異兵・銳爪"
+   "source_zh": "變異兵・銳爪",
+   "source_ja": "バリアント・クロウ"
   },
   "0700": {
    "en": "Mega Axe",
@@ -513,7 +562,8 @@ window.z4Data = {
    "power": "16",
    "element": "None",
    "source_en": "Axeloid",
-   "source_zh": "戰斧機體"
+   "source_zh": "戰斧機體",
+   "source_ja": "アクスロイド"
   },
   "0701": {
    "en": "Flame Sword",
@@ -522,7 +572,8 @@ window.z4Data = {
    "power": "10",
    "element": "Fire",
    "source_en": "Faital",
-   "source_zh": "火踏桶"
+   "source_zh": "火踏桶",
+   "source_ja": "ファイタル"
   },
   "0702": {
    "en": "Mega Hammer",
@@ -531,7 +582,8 @@ window.z4Data = {
    "power": "10",
    "element": "None",
    "source_en": "Moloid",
-   "source_zh": "戰鎚機體"
+   "source_zh": "戰鎚機體",
+   "source_ja": "モールロイド"
   },
   "0703": {
    "en": "Death Pierce",
@@ -540,7 +592,8 @@ window.z4Data = {
    "power": "20",
    "element": "None",
    "source_en": "Dr. Weil (1st form)",
-   "source_zh": "拜魯第一型態的死亡穿刺"
+   "source_zh": "拜魯第一型態的死亡穿刺",
+   "source_ja": ""
   },
   "0704": {
    "en": "Iron Pipe",
@@ -549,7 +602,8 @@ window.z4Data = {
    "power": "12",
    "element": "None",
    "source_en": "Iron pipe in the Hibernation Chamber",
-   "source_zh": "冷凍睡眠設施的瓦礫堆"
+   "source_zh": "冷凍睡眠設施的瓦礫堆",
+   "source_ja": ""
   }
  }
 };

@@ -40,7 +40,7 @@
     source: function (w) {                     // the enemy/object the weapon comes from
       var d = data.weapons[w.id];
       if (!d) return '';
-      return (lang === 'zh' ? d.source_zh : d.source_en) || d.source_en || '';
+      return d['source_' + lang] || d.source_en || '';   // ja/zh, else English
     },
     typeName: function (t) {
       var d = data.types[String(t)];

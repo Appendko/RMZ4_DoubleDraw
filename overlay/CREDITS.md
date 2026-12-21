@@ -22,4 +22,6 @@ weapon ID shows the right weapon and to help choose each still frame (2026-12-21
 - **Chinese names and source enemy (Chinese):**
   [Ainamk Wiki 洛克人中文維基](https://ainamk.fandom.com/wiki/%E3%82%B7%E3%83%BC%E3%82%B8%E3%83%B3%E3%82%B0%E3%82%A6%E3%82%A8%E3%83%9D%E3%83%B3),
   page "シージングウエポン", CC BY-SA.
+- **Japanese source enemy names:** a Japanese enemy-by-stage list supplied by the project
+  owner, matched by name (2026-12-21); where it has no entry, the English name is shown.
 - **Chinese type labels** (射擊類 …): the original Z4DD script by Append Huang.

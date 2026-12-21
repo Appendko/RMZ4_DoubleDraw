@@ -27,6 +27,8 @@ body {
   background: transparent;
   font-family: 'Microsoft JhengHei UI', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
 }
+/* Japanese: a Japanese font first (the Chinese font spaces kana widely) */
+html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', system-ui, sans-serif; }
 #table { position: relative; width: 280px; height: 270px; transition: opacity .5s; }
 #table.off { opacity: 0; }
 
