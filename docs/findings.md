@@ -190,3 +190,27 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Result:** both read `42 34 5A 4A` = `B4ZJ`.
 - **Conclusion:** lua/z4dd.lua now checks the code every frame and writes nothing with any
   other game (logs once); offline test added.
+
+## 2026-12-21: boss intro, defeat, results screen and boss invincibility
+- **Action:** mGBA with the user's savestates `boss_door` (before the boss door of the first
+  stage, stage byte 0x01) and `boss_low` (same boss, boss HP 1). The randomizer ran inside the
+  bridge (PERIOD 30). Keys were sent to the mGBA window by `PostMessage` (scripts can't press
+  keys in this mGBA build; work/boss/winkeys.py). A frame callback logged IGT, game mode, Zero's
+  mode, stage, weapon and the script's scene every frame, and copied `0x02030000-0x0203FFFF`
+  every frame for the searches.
+- **Expectation:** IGT stops during the boss intro and defeat; `0x0203A4D4` is the boss's
+  invincibility timer.
+- **Result:**
+  - Boss door + WARNING intro: IGT stopped for 323 frames, game mode stayed `00 04 00 00`;
+    scene "stopped", nothing written, countdown paused. Play resumed after the intro.
+  - Killing hit (`boss_low`): IGT stopped on that frame and stayed stopped through the explosion,
+    the white screen, the results screen (リザルト) and the cutscene after it (Zero's mode 09).
+    The defeat and results ran normally with the script on.
+  - Boss HP is `0x0203A4E4` (64 full, 1 in `boss_low`, 0 on the kill), 0x10 after `0x0203A4D4`.
+  - `0x0203A4D4` = 90 on each hit, counting down to 0; no hit lands while it is not 0. With the
+    boss HP written back to 64, B every 10 frames for 6 s: limit off → 4 hits (timer runs 94-137
+    frames, it pauses in some boss moves), 60 → 6 hits, 30 → 8 hits (the boss died).
+  - After walking in from `boss_door`, Zero's shots did not damage the boss (HP stayed 64), so
+    the invincibility test used `boss_low` instead.
+- **Conclusion:** the suspend rule needs nothing more for bosses; BOSS_INVINCIBILITY works.
+  Only the first stage's boss was tested: other bosses may sit in another entity slot.

@@ -119,7 +119,7 @@ local A = {
   READY    = 0x02036700, -- u8 x3 weapon action state ("ready" bytes)
   TANKS    = 0x020366BC, -- u8 x4 sub-tanks; 0xFF = not owned, 0x20 = full
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
-  BOSS_INV = 0x0203A4D4, -- u8 invincibility timer of the entity in the boss slot (UNVERIFIED)
+  BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
 }
 local GAME_CODE = "B4ZJ"
 local GMODE_PLAY = 0x00000400   -- bytes 00 04 00 00, read as a little-endian u32

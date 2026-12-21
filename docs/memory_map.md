@@ -39,6 +39,8 @@ and add new candidates: HP `0x020366A4`, lives `0x02035910`, invincibility `0x02
 | `0x020366E0` | u8 | **Type C switch**, toggled by R | 0 → 1 on R |
 | `0x020366FA` | u8 | **Weapon display**: 2 after a discard, = type while a weapon is held | Same |
 | `0x02036700` | u8 | Was "weapon ready 0": it is part of Zero's mode mirror (`0x020366FC–0x02036700` follow the mode bytes); 01 free, 00 in dialogue, 03 while firing | Timelines + shot test |
+| `0x0203A4D4` | u8 | **Boss invincibility timer** (boss entity, 0x10 before its HP): the game sets 90 on each hit and counts it down (it pauses during some boss moves); the boss can't be hit while it is not 0 | 2026-12-21, user's `boss_low` state, the first stage's boss (HP written back to 64), B pressed every 10 frames for 6 s: limit off → 4 hits, 60 → 6, 30 → 8 (findings.md) |
+| `0x0203A4E4` | u8 | **Boss HP**: 64 = full (first stage's boss), 1 in `boss_low`; 0 starts the defeat | Same; 1 → 0 on the killing hit |
 
 ## TODO: from the original script, unverified
 
@@ -100,8 +102,8 @@ Questions:
 |---|---|---|---|
 | `0x0203A4D4` | u8 | **Boss invincibility timer** after a hit, frames, normally 90 | Clamped to `invinci_limit` (60) every 5 frames |
 
-Question: is this a fixed address for every boss, or one slot of an enemy/object table (so it is
-only right while the boss sits in that slot)?
+Confirmed for the first stage's boss (moved to "Confirmed"). Still open: whether every boss uses
+this slot. In that stage, before the boss door, the byte stayed 0.
 
 ## Suspend rule (draft from phase 2)
 
@@ -113,7 +115,9 @@ Write (weapon, ammo, mode bytes) only on a frame where:
 3. Zero's mode `0x0203660C` byte 1 is not `0x04` (dying), `0x09` (dialogue) or `0x0A` (teleport).
 
 The countdown can count frames where IGT advanced (decide in phase 3 whether dialogue counts).
-Still unchecked: boss intro/defeat, the results screen, doors, cutscenes inside stages.
+Checked 2026-12-21 (first stage's boss, findings.md): IGT stops through the boss door, the WARNING
+intro, the killing hit, the explosion, the results screen and the cutscene after it, so rule 1
+already suspends all writes there. Still unchecked: cutscenes inside other stages.
 
 ## Needed, not found yet (phase 2: when every-frame writes must stop)
 
@@ -124,7 +128,7 @@ Still unchecked: boss intro/defeat, the results screen, doors, cutscenes inside 
 | Cutscene / dialogue active | Suspend writes |
 | Stage transition / loading | Suspend writes |
 | Player HP / death / respawn | Suspend during death; decide what a respawn does to the weapon |
-| Boss intro / defeat | Suspend (MM11 lesson: writes during the boss-defeat scene broke it) |
+| Boss intro / defeat | Suspend (MM11 lesson: writes during the boss-defeat scene broke it). **Done:** IGT stops there (findings.md) |
 | Results screen | Suspend |
 | Mission select / base vs. stage | Out-of-stage housekeeping (sub-tank refill) |
 | Weapon pickup in progress | The old script waits `buffer` s after the weapon changes |
