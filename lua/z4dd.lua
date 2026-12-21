@@ -1,6 +1,6 @@
 -- ##################################################################
 -- #  Rockman Zero 4 Double Draw (Z4DD 1.0)                         #
--- #  Z-Knuckle weapon randomizer for Rockman Zero 4 (J)            #
+-- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
 -- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
 -- #  mGBA 0.10.5, mGBA 0.11 (dev build 2026-12-13), BizHawk 2.11.1 #
@@ -102,9 +102,10 @@ if type(Z4DD_OVERRIDES) == "table" then
   for k, v in pairs(Z4DD_OVERRIDES) do SETTINGS[k] = v end
 end
 
--- Rockman Zero 4 (J), B4ZJ. Verified addresses and values: docs/memory_map.md.
+-- Rockman Zero 4 (J) B4ZJ and Mega Man Zero 4 (US) B4ZE share these addresses.
+-- Verified addresses and values: docs/memory_map.md.
 local A = {
-  GAME     = 0x080000AC, -- 4 bytes game code in the ROM header: "B4ZJ" = Rockman Zero 4 (J)
+  GAME     = 0x080000AC, -- 4 bytes game code in the ROM header (GAMES below)
   IGT      = 0x02035918, -- u32 in-game time, frames; stops at title, pause, death, loading
   GMODE    = 0x0202F610, -- u8 x4 game mode; 00 04 00 00 = free play (stage or base)
   ZMODE1   = 0x0203660D, -- Zero's mode byte 1: 0x04 dying, 0x09 talking, 0x0A teleporting
@@ -121,7 +122,7 @@ local A = {
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
 }
-local GAME_CODE = "B4ZJ"
+local GAMES = { B4ZJ = "Rockman Zero 4 (J)", B4ZE = "Mega Man Zero 4 (US)" }
 local GMODE_PLAY = 0x00000400   -- bytes 00 04 00 00, read as a little-endian u32
 local ZMODE_BUSY = { [0x04] = true, [0x09] = true, [0x0A] = true }
 local BASE_STAGE = 0x11
@@ -406,14 +407,14 @@ end
 
 local function frame()
   local code = game_code()
-  if code ~= GAME_CODE then
+  if not GAMES[code] then
     if warned.game ~= code then
       warned.game = code
-      log("not Rockman Zero 4 (J) (game code " .. code .. ", need " .. GAME_CODE .. "): doing nothing")
+      log("game code " .. code .. " is not Rockman Zero 4 (J) B4ZJ or Mega Man Zero 4 (US) B4ZE: doing nothing")
     end
     return
   end
-  if warned.game then warned.game = nil; log("Rockman Zero 4 (J) found: running") end
+  if warned.found ~= code then warned.found = code; warned.game = nil; log(GAMES[code] .. " found: running") end
   local scene = read_scene()
   if scene ~= "jump" then S.scene = scene end
   if scene == "jump" then was_play = false end   -- next play frame re-applies at once

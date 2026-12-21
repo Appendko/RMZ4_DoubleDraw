@@ -1,6 +1,7 @@
 # Memory map: Rockman Zero 4 (J)
 
 - ROM: `ROCKMANZERO4`, game code `B4ZJ`, revision 0, save type `EEPROM_V124` (8 KiB).
+- The US ROM (`MEGAMANZERO4`, `B4ZE`) uses the same addresses (checked 2026-12-22, findings.md).
 - Addresses are GBA bus addresses:
   - `0x02xxxxxx` = EWRAM (256 KiB, `0x02000000–0x0203FFFF`);
   - `0x03xxxxxx` = IWRAM.

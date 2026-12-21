@@ -264,13 +264,19 @@ check(Z4DD.dir == "lua", "BizHawk: script folder from debug.getinfo (" .. tostri
 
 ---------------------------------------------------------------- other ROMs
 game_reset()
-set_game("BZ4E")                                 -- e.g. the US Mega Man Zero 4
+set_game("B4ZP")                                 -- e.g. the European Mega Man Zero 4
 load_mgba({ STREAM_FILE = "" })
 writes = {}
 step(10)
 check(next(writes) == nil, "other game code: nothing written")
 set_game("B4ZJ"); step(2)
 check(holding(Z4DD.state.pair[Z4DD.state.slot]), "right game code again: randomizer runs")
+
+game_reset()
+set_game("B4ZE")                                 -- US Mega Man Zero 4: same addresses
+load_mgba({ STREAM_FILE = "" })
+step(3)
+check(holding(Z4DD.state.pair[Z4DD.state.slot]), "US game code B4ZE: randomizer runs")
 
 print(string.format("%d passed, %d failed", passes, fails))
 print(fails == 0 and "ALL PASS" or "FAILED")

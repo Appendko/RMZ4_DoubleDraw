@@ -14,8 +14,10 @@ captured from the game. It is one Lua script: no Python or other installs needed
 
 Tested with mGBA 0.10.5, mGBA 0.11 (development build 2026-12-13) and BizHawk 2.11.1, all on
 Windows 11.
-Only the Japanese ROM is supported (game code `B4ZJ`, *Rockman Zero 4*): with any other game,
-including the US *Mega Man Zero 4* and the Legacy Collection, the script writes nothing.
+Supported ROMs: the Japanese *Rockman Zero 4* (game code `B4ZJ`) and the US *Mega Man Zero 4*
+(`B4ZE`); both use the same memory addresses. With any other game, including the European
+release and the Legacy Collection, the script writes nothing. The weapon names in the overlay
+come from the wikis, so on the US game they can differ from the in-game English names.
 
 ## What it does
 

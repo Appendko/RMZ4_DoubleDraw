@@ -236,3 +236,20 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   (0x08 = START, as in the pause menu), not a demo flag.
 - **Conclusion:** no demo flag found yet. Harmless (nothing reaches the save), listed as a known
   issue.
+
+## 2026-12-22: US Mega Man Zero 4 (B4ZE)
+- **Action:** mGBA 0.10.5, US ROM (`MEGAMANZERO4`, `B4ZE`, from the user's ROM folder) with the
+  user's US save (2021). The user loaded a slot (base). Read the Japanese addresses through the
+  bridge. Then z4dd.lua accepted `B4ZE` too; the user loaded the release copy, fired both
+  weapons, pressed R, waited for rolls and went into a stage.
+- **Expectation:** the user said the original script already worked on the US ROM.
+- **Result:**
+  - Same values at the same addresses: IGT `0x02035918` +1 per frame, game mode `00 04 00 00`,
+    stage `0x11` in the base, HP `0x020366A4` = 0x10, weapon type `0x020366C0` = 1 (saber),
+    attack type 1, sub-tanks and recipe bytes plausible.
+  - Before the change the script logged "game code B4ZE ...: doing nothing" and wrote nothing.
+  - After it: "Mega Man Zero 4 (US) found: running"; 5 rolls, R switched to slot 2 and the game
+    held slot 2's weapon (0603), in the base and in stage 02; both weapons fired normally (user);
+    overlay file correct.
+- **Conclusion:** US supported with the same address table. Not checked on US: boss
+  invincibility, death/teleport/dialogue timelines (assumed the same, as all other addresses are).
