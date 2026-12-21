@@ -24,6 +24,8 @@ This license covers the code and documentation in this repository. It does not
 cover:
 - the weapon pictures in overlay/img/weapons/ and docs/media/: captured from the
   game, its sprites are © CAPCOM;
+- the element icons in overlay/img/elements/ and data/element_chips_z3.png: captured
+  from Rockman Zero 3, © CAPCOM;
 - the weapon names, power, element and source-enemy data in data/weapons.tsv and
   overlay/weapons.js, which come from the Mega Man Knowledge Base and Ainamk Wiki
   under CC BY-SA (see overlay/CREDITS.md);

@@ -127,9 +127,10 @@ Docs:
 Code and docs: [zlib License](LICENSE). Original Z4DD idea and script: Append Huang.
 
 - Weapon pictures: captured from the game by this project (sprites © CAPCOM).
+- Element icons: the element chips of *Rockman Zero 3*, captured by this project (© CAPCOM).
 - Weapon names, power, element and source enemies: the
   [Mega Man Knowledge Base](https://megaman.fandom.com/wiki/Zero_Knuckle) and
   [Ainamk Wiki](https://ainamk.fandom.com/) (CC BY-SA); Japanese names from the game.
   Details in [overlay/CREDITS.md](overlay/CREDITS.md).
-- *Rockman Zero 4* © CAPCOM. This is an unofficial fan project, not affiliated with CAPCOM.
+- *Rockman Zero 3* and *Rockman Zero 4* © CAPCOM. This is an unofficial fan project, not affiliated with CAPCOM.
   No game files are included: you need your own copy.

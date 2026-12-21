@@ -13,6 +13,12 @@ Scripts: `tools/capture_weapons.py`, `tools/make_pictures.py`. The game's sprite
 No wiki images are included. Both wikis' weapon pictures were used only to check that every
 weapon ID shows the right weapon and to help choose each still frame (2026-12-21, docs/findings.md).
 
+## Element icons (`img/elements/`)
+
+The fire, ice and thunder body chips of *Rockman Zero 3* (Capcom, 2004), captured by this
+project from the game's equipment menu (Rockman Zero 4 has no element icons of its own).
+Script: `tools/make_element_icons.py`. © Capcom.
+
 ## Weapon data (`weapons.js`, from `data/weapons.tsv`)
 
 - **Japanese names:** read from the game's own pause menu.

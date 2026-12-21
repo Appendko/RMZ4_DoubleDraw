@@ -254,3 +254,14 @@ move to [memory_map.md](memory_map.md) "Confirmed".
     overlay file correct.
 - **Conclusion:** US supported with the same address table. Not checked on US: boss
   invincibility, death/teleport/dialogue timelines (assumed the same, as all other addresses are).
+
+## 2026-12-22: element icons from Rockman Zero 3
+- **Action:** the user's Rockman Zero 3 (J) savestates 1-3 (equipment menu, cursor on the
+  thunder, ice and fire body chips) loaded in mGBA from copies (`emu/test/z3/`); native
+  240x160 screenshots; the three 16x16 chip cells cut at x 124/140/156, y 96
+  (tools/make_element_icons.py --capture).
+- **Result:** the cursor draws green marks on the borders of the cells next to the selected
+  one; the selected cell itself is clean. Thunder and fire taken from state 1, ice from state 2:
+  no green pixels left. The chip interiors are the same in all states.
+- **Conclusion:** data/element_chips_z3.png is the source; overlay/img/elements/ replaced (were
+  drawn placeholders). Checked on cards.html, overlay.html and deck.html.
