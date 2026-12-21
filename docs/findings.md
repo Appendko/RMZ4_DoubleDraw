@@ -226,7 +226,7 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   slot 2 and the game held slot 2's weapon; both weapons fired normally (user).
 - **Conclusion:** mGBA 0.10.5 is supported; added to the tested versions.
 
-## 2026-12-22: the title-screen demo counts as play (known issue)
+## 2026-12-22: the title-screen demo counts as play (kept as a feature)
 - **Action:** left mGBA 0.10.5 at the title; a frame callback tallied IGT, game mode, stage and
   `0x0202E914` for 7 minutes of intro → title → demo loops; RAM of one demo frame compared with
   15 real-play frames (BizHawk states).
@@ -234,8 +234,9 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   sees "play": it writes the weapons into the demo and the countdown runs. `0x0202E914` takes
   many values in the demo (00, 01, 02, 10, 20, ...): it looks like the held keys
   (0x08 = START, as in the pause menu), not a demo flag.
-- **Conclusion:** no demo flag found yet. Harmless (nothing reaches the save), listed as a known
-  issue.
+- **Conclusion:** no demo flag found yet. Harmless (nothing reaches the save). The user decided
+  (2026-12-22) to keep it as a feature: the demo plays with random weapons, which viewers notice.
+  Not listed in the README.
 
 ## 2026-12-22: US Mega Man Zero 4 (B4ZE)
 - **Action:** mGBA 0.10.5, US ROM (`MEGAMANZERO4`, `B4ZE`, from the user's ROM folder) with the

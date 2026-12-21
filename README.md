@@ -102,12 +102,6 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 Below the settings is the **weapon pool**: put `--` in front of a line to take that weapon out
 of the draw. If the pool has only one type left, both weapons are of that type.
 
-## Known issues
-
-- **Title-screen demo:** if the script is already running when the game shows its demo
-  (left alone at the title), the demo counts as play: Zero gets the drawn weapons and the
-  countdown runs. Nothing reaches your save.
-
 ## For developers
 
 - `lua/z4dd.lua` is the script. `lua tests/test_z4dd.lua` runs it against a simulated game
