@@ -4,7 +4,7 @@
 #   (050C/050D: the old script had the two names swapped; fixed to match the game).
 # zh, source_zh = Ainamk Wiki (洛克人中文維基), page シージングウエポン (CC BY-SA), matched by ja name.
 # source_ja = a Japanese enemy list by stage (from the user, 2026-12-21), matched by name;
-#   （本体）/（盾）/（殻） follow source_zh; アプネット, グラシャール, ヒキャルニコスＣ confirmed by the user;
+#   （本体）/（盾）/（殻） follow source_zh (kept by the user); アプネット, グラシャール, ヒキャルニコスＣ confirmed by the user;
 #   empty = not in that list (the overlay shows source_en).
 # power, element, ammo: MMKB numbers, unverified in game (the randomizer keeps ammo full anyway).
 id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
