@@ -473,7 +473,7 @@ window.z4Data = {
    "element": "None",
    "source_en": "Appnet",
    "source_zh": "近誘蜂",
-   "source_ja": ""
+   "source_ja": "アプネット"
   },
   "0604": {
    "en": "Electric Nail",

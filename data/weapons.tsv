@@ -4,7 +4,7 @@
 #   (050C/050D: the old script had the two names swapped; fixed to match the game).
 # zh, source_zh = Ainamk Wiki (洛克人中文維基), page シージングウエポン (CC BY-SA), matched by ja name.
 # source_ja = a Japanese enemy list by stage (from the user, 2026-12-21), matched by name;
-#   （本体）/（盾）/（殻） follow source_zh; ヒキャルニコスＣ inferred from ヒキャルニコスＢ;
+#   （本体）/（盾）/（殻） follow source_zh; アプネット, グラシャール, ヒキャルニコスＣ confirmed by the user;
 #   empty = not in that list (the overlay shows source_en).
 # power, element, ammo: MMKB numbers, unverified in game (the randomizer keeps ammo full anyway).
 id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
@@ -48,7 +48,7 @@ id	en	ja	zh	power	source_zh	element	ammo	source_en	source_ja
 0600	Long Snapper	ロングスナッパー	長柄夾	2x5	竄植草	None	∞	Poplan	ポップラン
 0601	Electric Rod	エレキロッド	電氣杖	10/4	雷見球	Thunder	x6	Raiken	ライケン
 0602	Tang Rod	タングロッド	長舌杖	4x2	呱泳蛙	None	∞	Kerosh	ケロッシュ
-0603	Bee Rod	ビーロッド	蜂杖	4	近誘蜂	None	∞	Appnet	
+0603	Bee Rod	ビーロッド	蜂杖	4	近誘蜂	None	∞	Appnet	アプネット
 0604	Electric Nail	エレキネイル	電氣爪	5/5	電逃兵	Thunder	∞	EleDeserter	エレデザーター
 0605	MagPunch N	マグネパンチN	磁拳N	4	磁躍蝗N	None	∞	MagnePaN	マグネッパーＮ
 0606	MagPunch S	マグネパンチS	磁拳S	4	磁躍蝗S	None	∞	MagnePaS	マグネッパーＳ
