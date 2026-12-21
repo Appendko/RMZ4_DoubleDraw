@@ -214,3 +214,25 @@ move to [memory_map.md](memory_map.md) "Confirmed".
     the invincibility test used `boss_low` instead.
 - **Conclusion:** the suspend rule needs nothing more for bosses; BOSS_INVINCIBILITY works.
   Only the first stage's boss was tested: other bosses may sit in another entity slot.
+
+## 2026-12-22: z4dd.lua in mGBA 0.10.5
+- **Action:** mGBA 0.10.5 (release build), test copy of the Japanese ROM and save. The user loaded
+  slot 1 (base), then loaded the unpacked release copy `work/release/Z4DD-1.0/z4dd.lua` with
+  Tools → Scripting → File → Load script. The user pressed R, fired both weapons and waited
+  several 30 s periods. State read through the bridge (started by `dofile` in the same window).
+- **Expectation:** same behaviour as in the 0.11 dev build.
+- **Result:** the script found its folder without `script.dir`; the overlay file was written
+  next to it and updated; weapons written (attack type C, ammo FF); 4 rolls; R switched to
+  slot 2 and the game held slot 2's weapon; both weapons fired normally (user).
+- **Conclusion:** mGBA 0.10.5 is supported; added to the tested versions.
+
+## 2026-12-22: the title-screen demo counts as play (known issue)
+- **Action:** left mGBA 0.10.5 at the title; a frame callback tallied IGT, game mode, stage and
+  `0x0202E914` for 7 minutes of intro → title → demo loops; RAM of one demo frame compared with
+  15 real-play frames (BizHawk states).
+- **Result:** in the attract demo IGT counts and the game mode is `00 04 00 00`, so the script
+  sees "play": it writes the weapons into the demo and the countdown runs. `0x0202E914` takes
+  many values in the demo (00, 01, 02, 10, 20, ...): it looks like the held keys
+  (0x08 = START, as in the pause menu), not a demo flag.
+- **Conclusion:** no demo flag found yet. Harmless (nothing reaches the save), listed as a known
+  issue.

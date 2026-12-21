@@ -12,7 +12,8 @@ Z4DD 1.0 is the first numbered release. It rewrites the original Z4DD script (Ve
 shared before without a release): same idea, checked game addresses, a countdown that only runs while you play, and a browser-source overlay with pictures
 captured from the game. It is one Lua script: no Python or other installs needed.
 
-Tested with mGBA 0.11 (development build 2026-12-13) and BizHawk 2.11.1, both on Windows 11.
+Tested with mGBA 0.10.5, mGBA 0.11 (development build 2026-12-13) and BizHawk 2.11.1, all on
+Windows 11.
 Only the Japanese ROM is supported (game code `B4ZJ`, *Rockman Zero 4*): with any other game,
 including the US *Mega Man Zero 4* and the Legacy Collection, the script writes nothing.
 
@@ -98,6 +99,12 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 
 Below the settings is the **weapon pool**: put `--` in front of a line to take that weapon out
 of the draw. If the pool has only one type left, both weapons are of that type.
+
+## Known issues
+
+- **Title-screen demo:** if the script is already running when the game shows its demo
+  (left alone at the title), the demo counts as play: Zero gets the drawn weapons and the
+  countdown runs. Nothing reaches your save.
 
 ## For developers
 

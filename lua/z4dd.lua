@@ -3,7 +3,7 @@
 -- #  Z-Knuckle weapon randomizer for Rockman Zero 4 (J)            #
 -- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
 -- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
--- #  mGBA 0.11 (dev build 2026-12-13) and BizHawk 2.11.1           #
+-- #  mGBA 0.10.5, mGBA 0.11 (dev build 2026-12-13), BizHawk 2.11.1 #
 -- ##################################################################
 --
 -- Every PERIOD seconds of play, Zero gets two new Z-Knuckle weapons of different types.

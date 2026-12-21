@@ -84,8 +84,9 @@ local function record_hit(kind, id, t)
     (t.newValue or 0) & 0xFFFFFFFF, t.width or 0, t.accessType or 0)
 end
 
-local WATCH_TYPES = { w = C.WATCHPOINT_TYPE.WRITE, r = C.WATCHPOINT_TYPE.READ,
-                      rw = C.WATCHPOINT_TYPE.RW, wc = C.WATCHPOINT_TYPE.WRITE_CHANGE }
+-- mGBA 0.10.5 has no watchpoints (no C.WATCHPOINT_TYPE): watch then answers "err type"
+local WT = C.WATCHPOINT_TYPE or {}
+local WATCH_TYPES = { w = WT.WRITE, r = WT.READ, rw = WT.RW, wc = WT.WRITE_CHANGE }
 
 local commands = {}
 
@@ -327,7 +328,10 @@ while not server and port < BRIDGE_PORT + 20 do
 end
 
 if server then
-  local f = io.open(script.dir .. "/mgba_bridge.port", "w")
+  -- mGBA 0.10.5 has no `script` global: fall back to this file's own path
+  local dir = (script and script.dir) or
+    (debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)[/\\][^/\\]*$")) or "."
+  local f = io.open(dir .. "/mgba_bridge.port", "w")
   if f then f:write(tostring(port)); f:close() end
   log("listening on 127.0.0.1:" .. port)
 end

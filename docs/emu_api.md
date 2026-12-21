@@ -92,3 +92,15 @@ Tested there in December 2026 on the same emulators.
 
 Note: the Core-method failure seen here ("invoking failed") is **not** recorded in protea_renew;
 that project never called Core methods (only adapter read/write).
+
+## mGBA 0.10.5 (release build), checked 2026-12-22
+
+| Fact | How checked |
+|---|---|
+| No `--script` command-line option: scripts are loaded from Tools → Scripting (File → Load script, or `dofile(...)` typed in the input line + Run) | `mGBA.exe --help`; loaded both ways |
+| No `script` global (`script.dir` missing): find the script's folder with `debug.getinfo(1, "S").source`. Loaded through File → Load script, z4dd.lua got its own folder this way | z4dd.lua `Z4DD.dir` = the release folder; overlay file written there |
+| No `C.WATCHPOINT_TYPE` (no watchpoints) | bridge load error, now guarded |
+| Core methods work here (`emu:currentFrame()`, `emu:getGameCode()` = `AGB-B4ZJ`), unlike the 0.11 dev build | bridge `lua` command |
+| `keysRead` callbacks fire, but keys added with `emu:addKeys` from them did not open the title menu (not investigated) | title screen test |
+| Savestates from the 0.11 dev build (`.ss0`) do not load | `emu:loadStateFile` returned false |
+| Relative paths in `io.open` resolve against the process's working directory, not the script's folder | why z4dd.lua builds full paths |
