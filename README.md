@@ -6,7 +6,7 @@ R switches between the two. An OBS overlay shows both weapons and the time to th
 
 ![Countdown bar](docs/media/bar.png)
 
-![Cards: the game switches weapons (R), the active card comes to the front](docs/media/cards_switch.webp)
+![Cards (?lang=en): R switches weapons and that card comes to the front; a new draw deals a new pair](docs/media/cards_en.webp)
 
 Z4DD 1.0 is the first numbered release. It rewrites the original Z4DD script (Ver. 20250607,
 shared before without a release): same idea, checked game addresses, a countdown that only runs while you play, and a browser-source overlay with pictures
