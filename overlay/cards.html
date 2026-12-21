@@ -7,7 +7,7 @@
   OBS: Browser Source, "Local file" = this file, size 280 x 270 (scale freely in OBS; put it
   anywhere, e.g. over the chat). The two rolled weapons as overlapping cards, like a dealt
   hand (as in the IHX overlay). On every roll the old cards fly off and the new ones are dealt,
-  one after the other. The card of the weapon the game is using lies on top and is lit; the
+  one after the other: the one that will lie behind first, then the active one. The card of the weapon the game is using lies on top and is lit; the
   other one peeks out behind it, dimmed. When the game switches weapons (type C switch, read
   by lua/z4dd.lua), that card lifts and comes to the front. The countdown is in
   overlay.html (keep that one on screen).
@@ -132,7 +132,8 @@ function fillCard(c, w) {
   c.querySelector('.power').textContent = bits.join('   ');
 }
 
-function deal(ws) {
+// The card that will lie behind is dealt first, the active one last (on top).
+function deal(ws, slot) {
   timers.forEach(clearTimeout); timers = [];
   var had = cards.some(function (c) { return c.classList.contains('dealt'); });
   cards.forEach(function (c) { if (c.classList.contains('dealt')) c.classList.add('away'); });
@@ -144,7 +145,8 @@ function deal(ws) {
       void c.offsetWidth;
       c.style.transition = '';
     });
-    cards.forEach(function (c, i) { later(30 + i * DEAL_MS, function () { c.classList.add('dealt'); }); });
+    var order = slot === 1 ? [1, 0] : [0, 1];
+    order.forEach(function (i, k) { later(30 + k * DEAL_MS, function () { cards[i].classList.add('dealt'); }); });
   });
 }
 
@@ -178,7 +180,7 @@ function frame() {
     table.classList.remove('off');
     var key = s.weapons[0].id + ',' + s.weapons[1].id + ',' + s.rolls;
     if (key !== shownKey) {
-      shownKey = key; deal(s.weapons);
+      shownKey = key; deal(s.weapons, s.slot);
       setActive(s.slot);
     } else if (s.slot !== shownSlot && swapTimer === null) {
       swap(s.slot);
