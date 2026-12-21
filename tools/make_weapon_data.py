@@ -28,7 +28,7 @@ ELEMENTS = {   # MMKB element names -> labels (None = no element)
     "Thunder": {"en": "Thunder", "ja": "雷", "zh": "雷", "icon": "thunder"},
 }
 UI = {
-    "en": {"power": "Power", "off": "randomizer off", "paused": "paused"},
+    "en": {"power": "Power", "off": "Randomizer off", "paused": "Paused"},
     "ja": {"power": "攻撃力", "off": "ランダマイザー停止中", "paused": "一時停止"},
     "zh": {"power": "攻擊力", "off": "隨機器未啟動", "paused": "暫停"},
 }

@@ -50,8 +50,8 @@ window.z4Data = {
  "ui": {
   "en": {
    "power": "Power",
-   "off": "randomizer off",
-   "paused": "paused"
+   "off": "Randomizer off",
+   "paused": "Paused"
   },
   "ja": {
    "power": "攻撃力",
