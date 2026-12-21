@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 1.0)                         #
+-- #  Rockman Zero 4 Double Draw (Z4DD 1.0.1)                       #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
 -- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
