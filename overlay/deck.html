@@ -14,6 +14,7 @@
                      narrower card would cut off.
     ?y0=4&y1=62      the same for the height (default 0..66)
     ?cols=9          cards per row
+    ?title=0         no title line (for preview pictures)
 -->
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -80,6 +81,7 @@ deck.style.setProperty('--ch', ((Y1 - Y0) * 2 + 100) + 'px');    // + label (100
 document.getElementById('title').textContent =
   'All weapons: picture window x ' + X0 + '-' + X1 + ', y ' + Y0 + '-' + Y1 + ' (' + (X1 - X0) +
   ' x ' + (Y1 - Y0) + ' game pixels, card ' + ((X1 - X0) * 2 + 6) + ' x ' + ((Y1 - Y0) * 2 + 100) + ' px)';
+if (P.get('title') === '0') document.getElementById('title').style.display = 'none';
 Object.keys(z4Data.weapons).sort().forEach(function (id) {
   var d = z4Data.weapons[id];
   var w = { id: id, type: parseInt(id.slice(0, 2), 16), item: parseInt(id.slice(2), 16),

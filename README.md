@@ -8,6 +8,9 @@ R switches between the two. An OBS overlay shows both weapons and the time to th
 
 ![Cards (?lang=en): R switches weapons and that card comes to the front; a new draw deals a new pair](docs/media/cards_en.webp)
 
+The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) and
+[Chinese](docs/media/cards_zh.webp)).
+
 Z4DD 1.0 is the first numbered release. It rewrites the original Z4DD script (Ver. 20250607,
 shared before without a release): same idea, checked game addresses, a countdown that only runs while you play, and a browser-source overlay with pictures
 captured from the game. It is one Lua script: no Python or other installs needed.
@@ -77,6 +80,10 @@ URL options (combine with `&`, e.g. `cards.html?lang=en&anim=1`):
 
 The small icon at the top right of a card is the weapon's element: fire, ice or thunder.
 `overlay/deck.html` (open it in a browser) shows all 54 weapons as cards.
+
+![All 54 weapons as cards (overlay/deck.html, English)](docs/media/deck_en.png)
+
+All weapons, also in [Japanese](docs/media/deck_ja.png) and [Chinese](docs/media/deck_zh.png).
 
 If OBS shows an old version after an update, use the Browser Source's
 *Refresh cache of current page*.
