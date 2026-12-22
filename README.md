@@ -98,6 +98,7 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 | `PERIOD` | `30` | Seconds of play per pair |
 | `BUFFER` | `0.5` | Seconds before a thrown-away or replaced weapon comes back |
 | `PAUSE_IN_TALK` | `true` | The countdown waits in dialogue and menus |
+| `TRAITS` | `false` | Weapon traits: each drawn weapon also gets a random trait (table below) |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
@@ -105,6 +106,19 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 | `COOLDOWN_BOOST` | `false` | Shorter weapon cooldown |
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |
 | `STREAM_FILE` | `"overlay/z4_stream.js"` | The overlay's data file, the script's only output; `""` = off |
+
+**Traits** (`TRAITS = true`): every draw also gives each weapon one of these, or none. The overlay shows it as a
+badge, with the changed power and element. Traits last until the next draw and are never saved.
+
+| Trait | Weapons | Effect |
+|---|---|---|
+| Heavy | all | Shots and throws: 2x damage, slower. Rods, sabers, shields (also Ice Buster, Water Gun): 1.5x damage |
+| Light | shots, throws | Half damage, faster |
+| Rapid | shots, throws, sabers | Much shorter cooldown; shots and throws do half damage, sabers 75% |
+| Piercing | all | Bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower) |
+| Fire / Ice / Thunder | shots, most throws | Changes the element |
+
+Lamp, Met Shield and Lamp Shield do no damage, so they get no trait. A changed hit never does less than 1 damage.
 
 Below the settings is the **weapon pool**: put `--` in front of a line to take that weapon out
 of the draw. If the pool has only one type left, both weapons are of that type.

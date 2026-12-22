@@ -89,6 +89,12 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
   color: #fff;
 }
 .type { font-size: 13px; font-weight: 600; opacity: .9; letter-spacing: .04em; }
+/* trait badge, after the type */
+.trait {
+  margin-left: 8px; font-size: 12px; line-height: 17px; padding: 0 7px; border-radius: 8px; background: #fff; color: #1a2136;
+  font-weight: 700; letter-spacing: 0;
+}
+.trait:empty { display: none; }
 .name {
   font-size: 22px; font-weight: 700; line-height: 1.15;
   text-shadow: 0 1px 4px rgba(0,0,0,.9);
@@ -101,9 +107,9 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
 <body>
 <div id="table" class="off">
   <div class="card c0"><div class="pic"><img alt=""><img class="el" src="" alt=""></div>
-    <div class="label"><span class="type"></span><span class="name"></span><span class="power"></span></div></div>
+    <div class="label"><span class="type"><span class="tn"></span><span class="trait"></span></span><span class="name"></span><span class="power"></span></div></div>
   <div class="card c1"><div class="pic"><img alt=""><img class="el" src="" alt=""></div>
-    <div class="label"><span class="type"></span><span class="name"></span><span class="power"></span></div></div>
+    <div class="label"><span class="type"><span class="tn"></span><span class="trait"></span></span><span class="name"></span><span class="power"></span></div></div>
 </div>
 <script src="weapons.js"></script>
 <script src="z4_common.js"></script>
@@ -126,7 +132,8 @@ function fillCard(c, w) {
   var icon = c.querySelector('.pic .el');
   icon.src = Z4.elementIcon(w);
   icon.alt = icon.title = Z4.element(w);
-  c.querySelector('.type').textContent = Z4.typeName(w.type);
+  c.querySelector('.tn').textContent = Z4.typeName(w.type);
+  c.querySelector('.trait').textContent = Z4.trait(w);
   c.querySelector('.name').textContent = Z4.weaponName(w);
   var bits = [];
   if (SHOW_POWER && Z4.weaponPower(w) !== '') bits.push(Z4.ui('power') + ' ' + Z4.weaponPower(w));

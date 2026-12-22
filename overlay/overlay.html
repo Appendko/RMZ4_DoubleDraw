@@ -47,6 +47,11 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
         display: flex; align-items: center; gap: 4px; }
 .type img { width: 16px; height: 16px; image-rendering: pixelated; }
 .type img[src=""] { display: none; }
+.type .trait {
+  font-size: 11px; line-height: 15px; padding: 0 7px; border-radius: 8px; background: #fff; color: #1a2136;
+  font-weight: 700; letter-spacing: 0;
+}
+.type .trait:empty { display: none; }
 .name {
   font-size: 22px; font-weight: 700; color: #f2f6ff; text-shadow: 0 1px 4px rgba(0,0,0,.95);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -65,9 +70,9 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
 <div id="bar" class="off">
   <div id="fill"></div>
   <div id="row">
-    <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""></span><span class="name"></span></div></div>
+    <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""><span class="trait"></span></span><span class="name"></span></div></div>
     <div class="sep"></div>
-    <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""></span><span class="name"></span></div></div>
+    <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""><span class="trait"></span></span><span class="name"></span></div></div>
     <div class="sep"></div>
     <span id="secs"></span>
   </div>
@@ -87,6 +92,7 @@ function fillSlot(el, w) {
   img.onerror = function () { img.onerror = null; img.src = Z4.picture(w, false); };
   img.src = Z4.picture(w, ANIM);
   el.querySelector('.type span').textContent = Z4.typeName(w.type);
+  el.querySelector('.trait').textContent = Z4.trait(w);
   var icon = el.querySelector('.type img');
   icon.src = Z4.elementIcon(w);
   icon.alt = icon.title = Z4.element(w);
@@ -100,7 +106,8 @@ function frame() {
   } else {
     bar.classList.remove('off');
     s.weapons.forEach(function (w, i) {
-      if (shown[i] !== w.id) { shown[i] = w.id; fillSlot(slots[i], w); }
+      var key = w.id + (w.trait || '');
+      if (shown[i] !== key) { shown[i] = key; fillSlot(slots[i], w); }
       slots[i].classList.toggle('idle', s.slot !== i + 1);
     });
     var left = Z4.remaining(), max = s.interval || 30000;

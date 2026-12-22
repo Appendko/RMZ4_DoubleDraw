@@ -1,7 +1,7 @@
 // Shared by cards.html and overlay.html: reads z4_stream.js (written by lua/z4dd.lua) every
 // 200 ms and keeps the last good state if a read fails. Names come from weapons.js (z4Data).
 //   window.rmState = {"active":true,"weapons":[{"id":"0301","type":3,"item":1,"name":..,
-//     "power":..},{..}],"slot":1,"interval":30000,"remaining":12345,"running":true,
+//     "power":..,"trait":"heavy"},{..}],"slot":1,"interval":30000,"remaining":12345,"running":true,
 //     "scene":"play","rolls":3}
 (function () {
   var params = new URLSearchParams(location.search);
@@ -11,6 +11,22 @@
 
   var data = window.z4Data || { types: {}, ui: {}, weapons: {} };
   var ui = data.ui[lang] || data.ui.en || {};
+
+  // Weapon traits (TRAITS in z4dd.lua); an element trait also replaces the element icon
+  var TRAITS = {
+    heavy:    { en: 'Heavy',    ja: 'ヘビー',     zh: '重型' },
+    light:    { en: 'Light',    ja: 'ライト',     zh: '輕型' },
+    rapid:    { en: 'Rapid',    ja: 'ラピッド',   zh: '快速' },
+    piercing: { en: 'Piercing', ja: '貫通',       zh: '貫通' },
+    fire:     { en: 'Fire',     ja: '炎属性',     zh: '火屬性', element: 'Fire' },
+    ice:      { en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
+    thunder:  { en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
+  };
+  function elementOf(w) {
+    var d = data.weapons[w.id], t = TRAITS[w.trait];
+    var name = (t && t.element) || (d && d.element);
+    return name && data.elements ? data.elements[name] : null;
+  }
 
   var Z4 = {
     params: params,
@@ -27,15 +43,19 @@
     },
     weaponPower: function (w) {
       var d = data.weapons[w.id];
-      return (d && d.power) || w.power || '';
+      return w.power || (d && d.power) || '';     // w.power includes the trait
     },
     element: function (w) {                    // '' when none
-      var d = data.weapons[w.id], e = d && data.elements && data.elements[d.element];
+      var e = elementOf(w);
       return e ? (e[lang] || e.en) : '';
     },
     elementIcon: function (w) {                // 'img/elements/fire.png' or ''
-      var d = data.weapons[w.id], e = d && data.elements && data.elements[d.element];
+      var e = elementOf(w);
       return e && e.icon ? 'img/elements/' + e.icon + '.png' : '';
+    },
+    trait: function (w) {                      // '' when none
+      var t = TRAITS[w.trait];
+      return t ? t[lang] : '';
     },
     source: function (w) {                     // the enemy/object the weapon comes from
       var d = data.weapons[w.id];

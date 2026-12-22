@@ -182,6 +182,34 @@ w8(A.WTYPE, S.pair[2].type); w8(A.WITEM, S.pair[2].item); seconds(1)
 check(holding(S.pair[2]), "the other rolled weapon is left alone")
 w8(A.WTYPE, S.pair[1].type); w8(A.WITEM, S.pair[1].item)
 
+-- switching in the middle of an attack (ready0 = 3) ends the attack for every type
+for _, w in ipairs(Z4DD.pool) do
+  if w.item == 1 then
+    local keep = S.pair
+    S.pair = { keep[1], w }
+    w8(A.TYPEC, 0); step(8); w8(A.READY, 3); w8(A.TYPEC, 1); step(8)
+    check(holding(w) and r8(A.READY) == 1, "switch mid-attack to type " .. w.type .. ": attack ended")
+    w8(A.TYPEC, 0); step(8); S.pair = keep
+  end
+end
+
+-- safety net: stuck in an attack
+do
+  local keep = S.pair
+  S.pair = { Z4DD.pool[1], keep[2].type ~= 3 and keep[2] or keep[1] }
+  w8(A.WTYPE, 3); w8(A.WITEM, S.pair[1].item); w8(A.TYPEC, 0); step(8)
+  w8(A.READY, 3); w8(A.READY + 1, 3); w8(A.READY + 2, 0)
+  step(100); check(r8(A.READY) == 3, "attack state: left alone for 100 frames")
+  step(30); check(r8(A.READY) == 1, "stuck for 2 s: released")
+  w8(A.READY, 3)
+  for i = 1, 40 do w8(A.READY + 1, i % 2); step(10) end
+  check(r8(A.READY) == 3, "a long attack that keeps changing is left alone")
+  local shield; for _, w in ipairs(Z4DD.pool) do if w.type == 4 then shield = w end end
+  S.pair = { shield, keep[2] }; w8(A.WTYPE, 4); w8(A.WITEM, shield.item)
+  w8(A.READY, 3); step(300); check(r8(A.READY) == 3, "a held shield is not released")
+  w8(A.READY, 1); S.pair = keep; w8(A.WTYPE, keep[1].type); w8(A.WITEM, keep[1].item); step(2)
+end
+
 -- savestate load: IGT jumps -> no roll, weapon re-applied on the next frame
 pp = S.pair
 w32(A.IGT, 100); w8(A.WTYPE, 1); w8(A.WITEM, 0)
@@ -251,6 +279,98 @@ w8(A.TYPEC, 0); S.slot = 1
 w8(A.WTYPE, S.pair[1].type); w8(A.WITEM, S.pair[1].item)
 w8(A.READY + 1, 0x02); step(6)
 check(r8(A.READY + 1) == 0x03, "cooldown boost: shot ready1 2 -> 3")
+
+---------------------------------------------------------------- traits
+game_reset()
+load_mgba({ STREAM_FILE = "" })
+S = Z4DD.state
+check(S.traits[1] == Z4DD.normal and S.traits[2] == Z4DD.normal, "TRAITS off (default): no traits")
+
+game_reset()
+load_mgba({ TRAITS = true, STREAM_FILE = "" })
+S = Z4DD.state
+local T = Z4DD.traits
+local function weapon(id) for _, w in ipairs(Z4DD.pool) do if w.id == id then return w end end end
+local function has(id, trait)
+  for _ = 1, 40 do for _, t in ipairs(Z4DD.trait_choices(weapon(id))) do if t.id == trait then return true end end end
+  return false
+end
+check(not has("0312", "heavy") and not has("0400", "piercing"), "no-damage weapons: no trait")
+check(has("0311", "fire") and has("0311", "light") and has("0311", "rapid"), "shots: element, light, rapid")
+check(not has("0304", "fire") and has("0304", "ice"), "a fire weapon does not roll fire")
+check(not has("0503", "fire") and has("0503", "heavy"), "Egg Bomb: no element trait")
+check(not has("0700", "ice") and has("0700", "heavy"), "blades: heavy, but no element trait")
+check(has("0700", "rapid") and not has("060B", "rapid") and not has("0403", "rapid"), "rapid: blades yes, rods and shields no")
+check(Z4DD.trait_choices(weapon("0307"))[2] == T.heavy2, "Ice Buster: heavy without the slower shot")
+check(Z4DD.shown_power(weapon("0302"), T.heavy) == "10x4", "power: hits per shot kept")
+check(Z4DD.shown_power(weapon("030A"), T.light) == "2/4", "power: both parts scaled")
+check(Z4DD.shown_power(weapon("0310"), T.light) == "1", "power: never below 1")
+local seen = {}
+for _ = 1, 200 do seconds(30); for i = 1, 2 do seen[S.traits[i].id] = true end end
+for _, id in ipairs({ "", "heavy", "light", "rapid", "piercing", "fire", "ice", "thunder" }) do
+  check(seen[id], "200 rolls: trait '" .. id .. "' seen")
+end
+
+local WOBJ, EOBJ, BOSSOBJ, DEFS = 0x02038110 + 3 * 0xEC, 0x03004B80 + 5 * 0xC4, 0x0203A440, 0x08855000
+local function use(id, trait)
+  game_reset()
+  S.pair = { weapon(id), weapon(id:sub(1, 2) == "07" and "0311" or "0700") }
+  S.traits = { trait, Z4DD.normal }
+  S.remaining, S.slot = 1800, 1
+  step(2)
+end
+local function shot(uid, dmg, over, vx)
+  w8(WOBJ + 0x08, 1); w8(WOBJ + 0x0A, 1); w8(WOBJ + 0x1C, uid); w32(WOBJ + 0x74, DEFS)
+  w8(DEFS, 0); w8(DEFS + 1, 0); w8(DEFS + 3, dmg)
+  w8(WOBJ + 0xAA, over or 0); w32(WOBJ + 0x5C, vx or 0); w32(WOBJ + 0x60, 0)
+end
+local function hp(o) return r8(o + 0xA4) | r8(o + 0xA5) << 8 end
+local function set_hp(o, v) w8(o + 0xA4, v & 0xFF); w8(o + 0xA5, v >> 8) end
+
+use("0311", T.heavy)
+shot(9, 8, 0, 1000); step(1)
+check(r8(WOBJ + 0xAB) == 16 and r8(WOBJ + 0xAA) == 1, "heavy: damage 8 -> 16, override flag set")
+check(r32(WOBJ + 0x5C) == 600, "heavy: speed x0.6")
+step(5)
+check(r8(WOBJ + 0xAB) == 16 and r32(WOBJ + 0x5C) == 600, "heavy: applied once, not again every frame")
+S.slot = 2; w8(A.TYPEC, 1); S.traits[2] = T.light; S.pair[2] = weapon("0508"); step(3)
+check(r8(WOBJ + 0xAB) == 16, "a shot in flight keeps its trait after a switch")
+use("0311", T.light)
+shot(10, 8, 0, 0x100000000 - 1000); step(1)
+check(r8(WOBJ + 0xAB) == 4 and r32(WOBJ + 0x5C) == 0x100000000 - 1600, "light: half damage, faster to the left")
+use("0302", T.heavy)
+shot(11, 1, 1); w8(WOBJ + 0xAB, 5); step(1)
+check(r8(WOBJ + 0xAB) == 10, "a damage the game set itself (Drill Shot 5) is the base")
+use("0311", T.ice)
+shot(12, 8); step(1)
+check(r8(WOBJ + 0xAC) == 3 and r8(WOBJ + 0xAA) == 2, "ice: element written, damage left alone")
+
+-- hits with the original damage: HP corrected; hits with ours: left alone
+use("0700", T.heavy2)
+set_hp(EOBJ, 300); set_hp(BOSSOBJ, 64); w32(EOBJ + 0x80, WOBJ + 0x74); w32(BOSSOBJ + 0x80, WOBJ + 0x74)
+shot(13, 16); step(2)
+w8(WOBJ + 0xAA, 0); set_hp(EOBJ, 284); set_hp(BOSSOBJ, 56); step(1)
+check(hp(EOBJ) == 276, "blade hit: enemy loses 24 instead of 16")
+check(hp(BOSSOBJ) == 52, "blade hit: boss (half damage) loses 12 instead of 8")
+step(3); check(hp(EOBJ) == 276, "a hit is corrected only once")
+set_hp(EOBJ, 276 - 24); step(1)
+check(hp(EOBJ) == 252, "a hit that used our damage is not corrected again")
+w8(WOBJ + 0xAA, 0); set_hp(BOSSOBJ, 2); step(1)
+check(hp(BOSSOBJ) == 1, "a correction never kills")
+w8(WOBJ + 0xAA, 0); set_hp(EOBJ, 0); step(1)
+check(hp(EOBJ) == 0, "a defeated enemy stays defeated")
+w32(EOBJ + 0x80, 0x02036674); set_hp(EOBJ, 100); step(1); set_hp(EOBJ, 90); step(1)
+check(hp(EOBJ) == 90, "HP lost to something else is left alone")
+
+use("0700", T.piercing); w8(A.BOSS_INV, 90); step(1)
+check(r8(A.BOSS_INV) == 30, "piercing: boss invincibility 30")
+w8(A.TYPEC, 1); step(9); w8(A.BOSS_INV, 90); step(1)
+check(r8(A.BOSS_INV) == 60, "...only while that weapon is in use")
+use("0311", T.rapid); w8(A.READY + 1, 2); step(6)
+check(r8(A.READY + 1) == 3, "rapid: cooldown ended early")
+check(Z4DD.stream_text(true):find('"power":"4","trait":"rapid"', 1, true) ~= nil, "stream: trait and changed power")
+shot(14, 8); igt_running = false; writes = {}; step(5); igt_running = true
+check(next(writes) == nil, "pause: traits write nothing")
 
 ---------------------------------------------------------------- BizHawk host
 game_reset()

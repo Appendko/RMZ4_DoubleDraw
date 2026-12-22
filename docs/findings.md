@@ -300,3 +300,23 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Uses `0x020366E6`:** shots and throws take 1 per use; 255 never goes down. At 0 a shot weapon stays in hand and a throw
   weapon is replaced by the bare hand. Rods, slashes and Met Shield did not use any when swung at nothing.
 - **ROM writes from Lua:** work in BizHawk 2.11.1, ignored by the mGBA dev build. Not usable for a script that runs on both.
+
+## 2026-12-22: weapon traits, and Zero stuck after a switch in the middle of an attack
+
+- **Objects:** weapon objects 0x02038110, 16 slots of 0xEC (first slot worked out from the end of the pool, slots seen from
+  0x020381FC); enemies 0x03004B80, 18 slots of 0xC4 (same address in the US ROM's code); boss 0x0203A440. +0x80 in an
+  object points to the body it last touched, +0x1C is an ID that changes with each new object.
+- **Which hits use the override (all 54 weapons on a normal enemy, BizHawk):** shots and most throws yes. Rods, sabers,
+  shields and any hit on an object's first frame use the ROM damage; some explosions too. For those, z4dd.lua scales the
+  HP the enemy just lost (never to 0). Their element can't be changed.
+- **Traits in the game:** damage right on every weapon that hit. Mashing B for 4 s: rapid gave Cannon Buster 28 hits instead
+  of 8, Mega Axe 10 instead of 6, Steel Claw 9 instead of 8 (so rods don't get it). Heavy's slower shot kept Ice Buster and
+  Water Gun from reaching the enemy, so they are not slowed.
+- **mGBA dev build, first boss** (Zero kept at full HP and invincible, the user's idea: gives regular results): Iron Pipe 6,
+  heavy 9; Cannon Buster 4, heavy 8; the script runs at full speed. Reading 0x04000130 through the bridge crashed this build.
+- **Stuck attack (bug, also in 1.0 and 1.0.1):** switching in the first 1-5 frames of a rod attack (frame 10 of a saber
+  attack) to a shot or saber left `0x02036700` at 3 and Zero could not attack. Fix: a switch during an attack writes 1 there.
+  Retest: 30 pairs of weapons x 4 moments, Zero attacks again in all.
+- **Safety net (the user's idea):** if the three "ready" bytes stay the same with the first at 3 for 120 frames, write 1.
+  Longest real attack: 82 frames, 69 unchanged (all 54 weapons, tap and hold); a held shield is longer, so shields are
+  skipped. Forced stuck state: released at frame 121, attacks work again.

@@ -19,6 +19,8 @@ local SETTINGS = {
   PERIOD         = 30,    -- 每組武器的秒數 / seconds of play per weapon pair
   BUFFER         = 0.5,   -- 武器被丟掉/換掉後幾秒補回 / seconds before a lost weapon comes back
   PAUSE_IN_TALK  = true,  -- 對話/選單中倒數暫停 / countdown waits during dialogue and menus
+  TRAITS         = false, -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
+                          -- a random trait: heavy, light, rapid, piercing, fire, ice, thunder or none
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
@@ -121,6 +123,19 @@ local A = {
   TANKS    = 0x020366BC, -- u8 x4 sub-tanks; 0xFF = not owned, 0x20 = full
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
+  -- Objects (Zero 3 decomp layout, checked in Zero 4: docs/findings.md)
+  WPOOL    = 0x02038110, -- weapon objects (shots, blades...), 16 slots
+  EPOOL    = 0x03004B80, -- enemy objects, 18 slots
+  BOSS     = 0x0203A440, -- boss object
+}
+local WPOOL_N, WPOOL_SIZE, EPOOL_N, EPOOL_SIZE = 16, 0xEC, 18, 0xC4
+local O = {              -- offsets in an object
+  KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, VX = 0x5C, VY = 0x60,
+  BODY = 0x74,           -- hit body; its first word points to the hit data in ROM
+  OPPONENT = 0x80,       -- body of the object it last touched
+  HP = 0xA4,
+  OVERRIDE = 0xAA,       -- 1 = use DAMAGE below, 2 = use ELEMENT, not the ROM values
+  DAMAGE = 0xAB, ELEMENT = 0xAC,
 }
 local GAMES = { B4ZJ = "Rockman Zero 4 (J)", B4ZE = "Mega Man Zero 4 (US)" }
 local GMODE_PLAY = 0x00000400   -- bytes 00 04 00 00, read as a little-endian u32
@@ -207,6 +222,64 @@ local function roll_pair(old)
   return { w1, c2[math.random(#c2)] }
 end
 
+---------------------------------------------------------------------- traits
+-- damage/speed: multipliers. rapid: shorter cooldown. boss_inv: boss invincibility frames.
+local NORMAL = { id = "" }
+local TRAITS = {
+  heavy    = { id = "heavy",    damage = 2,    speed = 0.6 },
+  heavy2   = { id = "heavy",    damage = 1.5 },              -- weapons without a shot to slow down
+  light    = { id = "light",    damage = 0.5,  speed = 1.6 },
+  rapid    = { id = "rapid",    damage = 0.5,  rapid = true },   -- about 3 times the shots
+  rapid2   = { id = "rapid",    damage = 0.75, rapid = true },   -- blades: about 1.6 times the swings
+  piercing = { id = "piercing", boss_inv = 30 },
+  thunder  = { id = "thunder",  element = 1 },
+  fire     = { id = "fire",     element = 2 },
+  ice      = { id = "ice",      element = 3 },
+}
+local SHORT_RANGE = { ["0307"] = true, ["0310"] = true }  -- a slower shot would not reach anything
+local NO_DAMAGE = { ["0312"] = true, ["0400"] = true, ["0401"] = true }  -- lamp, two shields
+-- The game's own element (no point in rolling it again)
+local OWN_ELEMENT = { ["0304"] = "fire", ["0307"] = "ice", ["030A"] = "fire", ["0502"] = "fire" }
+-- Their explosions keep the original element, so they get no element trait
+local FIXED_ELEMENT = { ["0501"] = true, ["0503"] = true, ["0507"] = true, ["0509"] = true, ["050A"] = true }
+
+local function trait_choices(w)
+  if NO_DAMAGE[w.id] then return { NORMAL } end
+  local flies = w.type == 3 or w.type == 5      -- shots and throws
+  local out = { NORMAL, flies and not SHORT_RANGE[w.id] and TRAITS.heavy or TRAITS.heavy2, TRAITS.piercing }
+  if w.type == 7 then out[#out + 1] = TRAITS.rapid2 end   -- no effect on shields and rods
+  if flies then
+    out[#out + 1] = TRAITS.rapid
+    out[#out + 1] = TRAITS.light
+    if not FIXED_ELEMENT[w.id] then
+      local el = filter({ TRAITS.thunder, TRAITS.fire, TRAITS.ice },
+        function(t) return t.id ~= OWN_ELEMENT[w.id] end)
+      out[#out + 1] = el[math.random(#el)]
+    end
+  end
+  return out
+end
+
+local function roll_traits(pair)
+  local out = {}
+  for i, w in ipairs(pair) do
+    local c = SETTINGS.TRAITS and trait_choices(w) or { NORMAL }
+    out[i] = c[math.random(#c)]
+  end
+  return out
+end
+
+local function scale(n, mult) return math.max(1, math.floor(n * mult + 0.5)) end
+
+-- "5x4" = 4 hits of 5, "4/7" = two parts: scale the damage, keep the number of hits
+local function shown_power(w, trait)
+  if not trait.damage then return w.power end
+  return (w.power:gsub("(x?)(%d+)", function(x, n)
+    n = tonumber(n)
+    return (x == "x" or n == 0) and x .. n or tostring(scale(n, trait.damage))
+  end))
+end
+
 ---------------------------------------------------------------------- state
 local PERIOD_F = math.max(1, math.floor(SETTINGS.PERIOD * 60 + 0.5))
 local BUFFER_F = math.max(0, math.floor(SETTINGS.BUFFER * 60 + 0.5))
@@ -214,6 +287,7 @@ local BUFFER_F = math.max(0, math.floor(SETTINGS.BUFFER * 60 + 0.5))
 -- The one state table; every output is a view of it.
 local S = {
   pair = nil,          -- { weapon1, weapon2 }
+  traits = nil,        -- { trait1, trait2 }, entries of TRAITS or NORMAL
   slot = 1,            -- active weapon (type C switch 0 -> 1, 1 -> 2)
   remaining = PERIOD_F,-- frames until the next roll
   rolls = 0,
@@ -251,7 +325,27 @@ local function apply_weapon()
   M.w8(A.WITEM, w.item)
   if M.r8(A.WDISP) == NO_WEAPON then M.w8(A.WDISP, w.type) end
   reset_ready(w.type)
+  -- Changed in the middle of an attack: end it, or Zero can stay stuck in it (rod -> shot/blade)
+  if M.r8(A.READY) == 0x03 then M.w8(A.READY, 0x01) end
   mismatch = 0
+end
+
+-- Safety net: Zero stuck in an attack. No real attack keeps these bytes unchanged for more than
+-- 69 frames (all 54 weapons measured), except a shield, which is held up as long as B is.
+local STUCK_FRAMES = 120
+local stuck_for, stuck_key = 0, nil
+local function release_stuck()
+  local key = M.r8(A.READY) | M.r8(A.READY + 1) << 8 | M.r8(A.READY + 2) << 16
+  if key & 0xFF ~= 0x03 or key ~= stuck_key or M.r8(A.WTYPE) == 4 then
+    stuck_for, stuck_key = 0, key
+    return
+  end
+  stuck_for = stuck_for + 1
+  if stuck_for >= STUCK_FRAMES then
+    M.w8(A.READY, 0x01)
+    stuck_for = 0
+    log("Zero was stuck in an attack: released")
+  end
 end
 
 local function holds_rolled_weapon()
@@ -276,6 +370,81 @@ local function cooldown_step()
   end
 end
 
+-- Traits work on the live objects. Each frame:
+-- 1. read every weapon object; a new one takes the trait of the weapon in use;
+-- 2. an enemy lost HP to a hit that used the original damage (first frame of a shot, blades and
+--    rods: the game sets their hit data again during the swing): correct its HP;
+-- 3. write damage, element and speed for the next frame.
+local shots, enemy_hp = {}, {}
+local function forget_objects() shots, enemy_hp = {}, {} end
+
+local function r16(a) return M.r8(a) | M.r8(a + 1) << 8 end
+local function scale_speed(a, mult)
+  local v = M.r32(a)
+  if v >= 0x80000000 then v = v - 0x100000000 end
+  v = math.floor(v * mult + 0.5)
+  for i = 0, 3 do M.w8(a + i, (v >> (8 * i)) & 0xFF) end
+end
+
+local function read_shots()
+  local active, wtype = S.traits[S.slot], S.pair[S.slot].type
+  local flies = wtype == 3 or wtype == 5
+  for i = 0, WPOOL_N - 1 do
+    local a = A.WPOOL + i * WPOOL_SIZE
+    local defs = M.r32(a + O.BODY)
+    if M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= 0x08 or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
+      shots[i] = nil                       -- not an attack of Zero's
+    else
+      local uid, s = M.r8(a + O.UID), shots[i]
+      if not s or s.uid ~= uid then s = { uid = uid, trait = active, wtype = wtype }; shots[i] = s end
+      if not flies then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
+      s.live = M.r8(a + O.FLAGS) & 1 == 1
+      s.over = M.r8(a + O.OVERRIDE)
+      local d = M.r8(a + O.DAMAGE)
+      s.ours = s.over & 1 == 1 and s.wrote == d and s.defs == defs
+      if not s.ours then s.natural = s.over & 1 == 1 and d or M.r8(defs + 3) end
+      s.defs = defs
+    end
+  end
+end
+
+local function correct_hit(key, a)
+  local hp, uid = r16(a + O.HP), M.r8(a + O.UID)
+  local old = enemy_hp[key]
+  if old and old.uid == uid and hp > 0 and hp < old.hp then
+    local off = M.r32(a + O.OPPONENT) - O.BODY - A.WPOOL
+    local s = off >= 0 and off % WPOOL_SIZE == 0 and shots[off // WPOOL_SIZE]
+    if s and s.trait.damage and not s.ours then
+      hp = math.max(1, old.hp - scale(old.hp - hp, s.trait.damage))
+      M.w8(a + O.HP, hp & 0xFF); M.w8(a + O.HP + 1, hp >> 8)
+    end
+  end
+  enemy_hp[key] = { uid = uid, hp = hp }
+end
+
+local function traits_step()
+  read_shots()
+  for i = 0, EPOOL_N - 1 do correct_hit(i, A.EPOOL + i * EPOOL_SIZE) end
+  correct_hit("boss", A.BOSS)
+  for i, s in pairs(shots) do
+    local a, t = A.WPOOL + i * WPOOL_SIZE, s.trait
+    if s.live then
+      local over = s.over
+      if t.damage and s.natural > 0 and s.natural < 0xFF then
+        s.wrote = math.min(0xFE, scale(s.natural, t.damage))
+        M.w8(a + O.DAMAGE, s.wrote); over = over | 1
+      end
+      if t.element then M.w8(a + O.ELEMENT, t.element); over = over | 2 end
+      if over ~= s.over then M.w8(a + O.OVERRIDE, over) end
+      if t.speed and not s.sped and M.r32(a + O.VX) ~= 0 then
+        s.sped = true                      -- once per shot
+        scale_speed(a + O.VX, t.speed)
+        if s.wtype == 3 then scale_speed(a + O.VY, t.speed) end   -- throws keep their arc
+      end
+    end
+  end
+end
+
 local function randomizer_step(scene)
   local counting = scene == "play" or (scene == "talk" and not SETTINGS.PAUSE_IN_TALK)
   S.running = counting
@@ -283,6 +452,7 @@ local function randomizer_step(scene)
     S.remaining = S.remaining - 1
     if S.remaining <= 0 then
       S.pair = roll_pair(S.pair)
+      S.traits = roll_traits(S.pair)
       S.rolls = S.rolls + 1
       S.remaining = PERIOD_F
       pending = true   -- written on the next free-play frame
@@ -290,6 +460,7 @@ local function randomizer_step(scene)
   end
   if scene ~= "play" then
     was_play = false
+    if scene == "jump" then forget_objects() end
     return
   end
   local resumed = not was_play
@@ -320,8 +491,10 @@ local function randomizer_step(scene)
     if resumed or mismatch > BUFFER_F then apply_weapon() end
   end
   M.w8(A.WSUB, M.r8(A.WTYPE))
+  release_stuck()
 
-  if SETTINGS.COOLDOWN_BOOST and tick % 5 == 0 then cooldown_step() end
+  if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
+  if SETTINGS.TRAITS then traits_step() end
 end
 
 local function extras_step(scene)
@@ -344,6 +517,8 @@ local function extras_step(scene)
     end
   end
   local limit = SETTINGS.BOSS_INVINCIBILITY
+  local short = S.traits and S.traits[S.slot].boss_inv
+  if short and not (limit and limit > 0 and limit < short) then limit = short end
   if limit and limit > 0 and limit < BOSS_INV_MAX then
     local v = M.r8(A.BOSS_INV)
     if v > limit and v <= BOSS_INV_MAX then M.w8(A.BOSS_INV, limit) end
@@ -362,8 +537,9 @@ local function stream_text(active)
   if not active then return 'window.rmState={"active":false};' end
   local ws = {}
   for i, w in ipairs(S.pair or {}) do
-    ws[i] = string.format('{"id":%s,"type":%d,"item":%d,"name":%s,"power":%s}',
-      json_str(w.id), w.type, w.item, json_str(w.name), json_str(w.power))
+    local t = S.traits[i]
+    ws[i] = string.format('{"id":%s,"type":%d,"item":%d,"name":%s,"power":%s,"trait":%s}',
+      json_str(w.id), w.type, w.item, json_str(w.name), json_str(shown_power(w, t)), json_str(t.id))
   end
   return string.format('window.rmState={"active":true,"weapons":[%s],"slot":%d,"interval":%d,'
     .. '"remaining":%d,"running":%s,"scene":%s,"rolls":%d};',
@@ -431,6 +607,7 @@ end
 math.randomseed(os.time(), math.floor(os.clock() * 1e6))
 if SETTINGS.RANDOMIZE then
   S.pair = roll_pair(nil)
+  S.traits = roll_traits(S.pair)
   log(string.format("ON (%s): %s / %s, %d s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
 else
   log("weapon randomizer OFF, extras only (" .. host .. ")")
@@ -452,4 +629,5 @@ end
 
 -- For the console and the offline tests.
 Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, stop = stop,
-         roll_pair = roll_pair, stream_text = stream_text, dir = DIR }
+         roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
+         trait_choices = trait_choices, shown_power = shown_power, stream_text = stream_text, dir = DIR }
