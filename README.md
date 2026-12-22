@@ -99,6 +99,7 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 | `BUFFER` | `0.5` | Seconds before a thrown-away or replaced weapon comes back |
 | `PAUSE_IN_TALK` | `true` | The countdown waits in dialogue and menus |
 | `TRAITS` | `false` | Weapon traits: each drawn weapon also gets a random trait (table below) |
+| `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
@@ -115,8 +116,11 @@ badge, with the changed power and element. Traits last until the next draw and a
 | Heavy | all | 2x damage; shots and throws fly at half speed (Ice Buster and Water Gun keep theirs) |
 | Swift | shots, throws | Shots fly twice as fast |
 | Rapid | shots, throws, sabers | Much shorter cooldown, and bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower); half damage, sabers 75% |
-| Wild | some shots, most throws | Every shot flies off at a random angle, up to 45 degrees |
+| Wild | shots, throws | Every shot flies off at a random angle, 15 to 45 degrees up or down |
 | Fire / Ice / Thunder | shots, most throws | Changes the element |
+
+In the game, the weapon and its shots take the color of the trait, the same as the badge: Heavy purple, Swift
+green, Rapid white, Wild pink, Fire red, Ice light blue, Thunder yellow (`TRAIT_COLOR = false` turns this off).
 
 Lamp, Met Shield and Lamp Shield do no damage, so they get no trait. A changed hit never does less than 1 damage.
 

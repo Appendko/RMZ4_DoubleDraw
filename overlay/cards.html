@@ -134,6 +134,7 @@ function fillCard(c, w) {
   icon.alt = icon.title = Z4.element(w);
   c.querySelector('.tn').textContent = Z4.typeName(w.type);
   c.querySelector('.trait').textContent = Z4.trait(w);
+  c.querySelector('.trait').style.background = Z4.traitColor(w);
   c.querySelector('.name').textContent = Z4.weaponName(w);
   var bits = [];
   if (SHOW_POWER && Z4.weaponPower(w) !== '') bits.push(Z4.ui('power') + ' ' + Z4.weaponPower(w));

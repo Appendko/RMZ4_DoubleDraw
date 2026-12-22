@@ -333,3 +333,18 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Damage on a normal enemy:** Heavy did exactly twice the normal damage for every hit. Half-speed Gear Bomb and Gyro
   Boomerang missed in this test only because they hit the enemy's own bullet first (seen through the shot's +0x80 pointer).
 - `tools/hit_log.lua` lists every hit with the HP lost (mGBA, reads only).
+
+## 2026-12-22: coloring Zero's weapon by trait; Wild on every shot
+
+- **Palette:** Zero's stolen weapon and its shots use sprite palette 2 (`0x05000240`). The game copies it from
+  a buffer at `0x03002D00` every frame, so only a write to the buffer stays. The game loads the weapon's own
+  colors there again when an attack starts (0-2 times per attack); `tint_step` colors those too.
+- **Result:** all 54 weapons take the color (BizHawk screenshots); Zero, the enemy and the ice/fire effects on
+  it keep theirs. The bullets of Spread Shot, 2-Way Shot and IM Shot use another palette: only the gun changes.
+  No other sprite used palette 2 while idle/walking in 6 states (base, stage 08). Also seen working in the mGBA dev build.
+- **Wild (user: "does not work in many cases"):** measured the paths of all 31 shots and throws with the widest
+  turn up and down. Vertical Shot lost its sideways part (only slower), 11 weapons were left out because the
+  game ignores their vertical speed, and a third of the random angles were under 15 degrees.
+- **Fix:** the ignored half of the speed is added to the position each frame; Lamp Burner and Bend Laser take
+  their height from a start height in the object (`+0xB8`, `+0xC0`), which is moved instead. Angles are now
+  15-45 degrees. All 31 turn. Tri Shot waits 13 frames before it flies: the turn is visible from then on.

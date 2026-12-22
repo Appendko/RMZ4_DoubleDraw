@@ -21,6 +21,7 @@ local SETTINGS = {
   PAUSE_IN_TALK  = true,  -- 對話/選單中倒數暫停 / countdown waits during dialogue and menus
   TRAITS         = false, -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
                           -- a random trait: heavy, swift, rapid, wild, fire, ice, thunder or none
+  TRAIT_COLOR    = true,  -- 有特性的武器會變色 / a weapon with a trait gets the trait's color in the game
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
@@ -127,10 +128,12 @@ local A = {
   WPOOL    = 0x02038110, -- weapon objects (shots, blades...), 16 slots
   EPOOL    = 0x03004B80, -- enemy objects, 18 slots
   BOSS     = 0x0203A440, -- boss object
+  WPALETTE = 0x03002D00, -- u16 x16 colors of Zero's weapon and its shots (sprite palette 2); the game
+                         -- copies this buffer to the palette every frame
 }
 local WPOOL_N, WPOOL_SIZE, EPOOL_N, EPOOL_SIZE = 16, 0xEC, 18, 0xC4
 local O = {              -- offsets in an object
-  KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, VX = 0x5C, VY = 0x60,
+  KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, X = 0x54, Y = 0x58, VX = 0x5C, VY = 0x60,
   BODY = 0x74,           -- hit body; its first word points to the hit data in ROM
   OPPONENT = 0x80,       -- body of the object it last touched
   HP = 0xA4,
@@ -224,18 +227,20 @@ end
 
 ---------------------------------------------------------------------- traits
 -- damage/speed: multipliers. rapid: shorter cooldown. boss_inv: boss invincibility frames.
--- wild: every shot turns by a random angle, up to this many degrees either way.
+-- wild: every shot turns by a random angle, WILD_MIN to this many degrees either way.
+-- color: red, green, blue (0-1) of the weapon in the game; the overlay's badge has the same color.
+local WILD_MIN = 15      -- less than this is hardly visible
 local NORMAL = { id = "" }
 local TRAITS = {
-  heavy    = { id = "heavy",    damage = 2,    speed = 0.5 },
-  heavy2   = { id = "heavy",    damage = 2 },                -- weapons without a shot to slow down
-  swift    = { id = "swift",    speed = 2 },
-  rapid    = { id = "rapid",    damage = 0.5,  rapid = true, boss_inv = 30 },  -- about 3 times the shots
-  rapid2   = { id = "rapid",    damage = 0.75, rapid = true, boss_inv = 30 },  -- blades: 1.6 times the swings
-  wild     = { id = "wild",     wild = 45 },
-  thunder  = { id = "thunder",  element = 1 },
-  fire     = { id = "fire",     element = 2 },
-  ice      = { id = "ice",      element = 3 },
+  heavy    = { id = "heavy",    color = { 0.70, 0.35, 1.00 }, damage = 2,    speed = 0.5 },
+  heavy2   = { id = "heavy",    color = { 0.70, 0.35, 1.00 }, damage = 2 },                -- weapons without a shot to slow down
+  swift    = { id = "swift",    color = { 0.30, 1.00, 0.45 }, speed = 2 },
+  rapid    = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.5,  rapid = true, boss_inv = 30 },  -- about 3 times the shots
+  rapid2   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- blades: 1.6 times the swings
+  wild     = { id = "wild",     color = { 1.00, 0.45, 0.80 }, wild = 45 },
+  thunder  = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1 },
+  fire     = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2 },
+  ice      = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3 },
 }
 local ARC = { ["0307"] = true, ["0310"] = true, ["0311"] = true }  -- shots that fly in an arc
 local SHORT_RANGE = { ["0307"] = true, ["0310"] = true }  -- a slower shot would not reach anything
@@ -245,16 +250,19 @@ local OWN_ELEMENT = { ["0304"] = "fire", ["0307"] = "ice", ["030A"] = "fire", ["
 -- Their explosions keep the original element, so they get no element trait
 local FIXED_ELEMENT = { ["0501"] = true, ["0503"] = true, ["0507"] = true, ["0509"] = true, ["050A"] = true }
 
--- Their shots only fly straight ahead (the game ignores their vertical speed): no wild trait
-local STRAIGHT = {}
+-- The game moves these shots only straight ahead (or only up: 030C) and ignores the other half of
+-- their speed: for a wild shot, that half is added to the position here (drift).
+local STRAIGHT = { ["030C"] = true }
 for id in ("0302 0303 0304 0308 030A 030D 030E 030F 0505 0507 0508"):gmatch("%x+") do STRAIGHT[id] = true end
+-- Lamp Burner and Bend Laser: the game sets the height every frame from a start height kept here
+local START_Y = { ["0304"] = 0xB8, ["030E"] = 0xC0 }
 
 local function trait_choices(w)
   if NO_DAMAGE[w.id] then return {} end
   if w.type == 7 then return { TRAITS.heavy2, TRAITS.rapid2 } end
   if w.type ~= 3 and w.type ~= 5 then return { TRAITS.heavy2 } end   -- shields, rods
-  local out = { SHORT_RANGE[w.id] and TRAITS.heavy2 or TRAITS.heavy, TRAITS.swift, TRAITS.rapid }
-  if not STRAIGHT[w.id] then out[#out + 1] = TRAITS.wild end
+  local out = { SHORT_RANGE[w.id] and TRAITS.heavy2 or TRAITS.heavy, TRAITS.swift, TRAITS.rapid,
+                TRAITS.wild }
   if not FIXED_ELEMENT[w.id] then
     local el = filter({ TRAITS.thunder, TRAITS.fire, TRAITS.ice },
       function(t) return t.id ~= OWN_ELEMENT[w.id] end)
@@ -399,6 +407,21 @@ local function turn(a, degrees)
   w32(a + O.VY, x * math.sin(r) + y * math.cos(r))
 end
 
+-- A wild shot the game moves along one axis only: move it along the other one too.
+local function drift(s, a)
+  -- the game changed the ignored half itself: a new direction, not ours
+  local keep_x, keep_y = r32s(a + O.VX) == s.vx, r32s(a + O.VY) == s.vy
+  local x, y = r32s(a + O.X), r32s(a + O.Y)
+  if s.start_y then
+    local y0 = r32s(a + s.start_y)
+    if s.x and x ~= s.x and keep_y and math.abs(y0 - y) < 0x1000 then w32(a + s.start_y, y0 + s.vy) end
+  elseif s.x then
+    if x ~= s.x and y == s.y and keep_y then y = y + s.vy; w32(a + O.Y, y)
+    elseif x == s.x and y ~= s.y and keep_x then x = x + s.vx; w32(a + O.X, x) end
+  end
+  s.x, s.y = x, y
+end
+
 local function read_shots()
   local active, wtype = S.traits[S.slot], S.pair[S.slot].type
   local flies = wtype == 3 or wtype == 5
@@ -409,7 +432,8 @@ local function read_shots()
       shots[i] = nil                       -- not an attack of Zero's
     else
       local uid, s = M.r8(a + O.UID), shots[i]
-      if not s or s.uid ~= uid then s = { uid = uid, trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id] }; shots[i] = s end
+      if not s or s.uid ~= uid then s = { uid = uid, trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id],
+        straight = STRAIGHT[S.pair[S.slot].id], start_y = START_Y[S.pair[S.slot].id] }; shots[i] = s end
       if not flies then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
       s.live = M.r8(a + O.FLAGS) & 1 == 1
       s.over = M.r8(a + O.OVERRIDE)
@@ -452,14 +476,49 @@ local function traits_step()
       if (t.speed or t.wild) and not s.sped
         and (M.r32(a + O.VX) ~= 0 or (s.wtype == 3 and M.r32(a + O.VY) ~= 0)) then
         s.sped = true                      -- once per shot
-        if t.wild then turn(a, (math.random() * 2 - 1) * t.wild) end
+        if t.wild then
+          local angle = WILD_MIN + math.random() * (t.wild - WILD_MIN)
+          turn(a, math.random() < 0.5 and -angle or angle)
+          if s.straight then s.vx, s.vy = r32s(a + O.VX), r32s(a + O.VY) end
+        end
         if t.speed then
           scale_speed(a + O.VX, t.speed)
           if s.wtype == 3 and not s.arc then scale_speed(a + O.VY, t.speed) end   -- arcs keep their height
         end
       end
+      if s.vx then drift(s, a) end
     end
   end
+end
+
+-- Give the weapon's palette the color of its trait: each color keeps its brightness. The game loads
+-- the weapon's own colors again now and then; anything that is not our color is one of those.
+local own_color, our_color = {}, {}
+local function tint_step(color)
+  for i = 1, 15 do
+    local a = A.WPALETTE + i * 2
+    local v = r16(a)
+    if v ~= our_color[i] then own_color[i] = v end
+    local want = own_color[i]
+    if color then
+      local light = math.min(31, ((want & 31) * 3 + (want >> 5 & 31) * 6 + (want >> 10 & 31)) / 8)
+      want = math.floor(light * color[1]) | math.floor(light * color[2]) << 5 | math.floor(light * color[3]) << 10
+      our_color[i] = want
+    else
+      our_color[i] = nil
+    end
+    if v ~= want then M.w8(a, want & 0xFF); M.w8(a + 1, want >> 8) end
+  end
+end
+local tinted = false
+local function tint(color)
+  if color or tinted then tint_step(color) end
+  tinted = color ~= nil
+end
+
+local function roll()
+  S.pair = roll_pair(S.pair)
+  S.traits = roll_traits(S.pair)
 end
 
 local function randomizer_step(scene)
@@ -468,8 +527,7 @@ local function randomizer_step(scene)
   if counting then
     S.remaining = S.remaining - 1
     if S.remaining <= 0 then
-      S.pair = roll_pair(S.pair)
-      S.traits = roll_traits(S.pair)
+      Z4DD.roll()
       S.rolls = S.rolls + 1
       S.remaining = PERIOD_F
       pending = true   -- written on the next free-play frame
@@ -478,6 +536,7 @@ local function randomizer_step(scene)
   if scene ~= "play" then
     was_play = false
     if scene == "jump" then forget_objects() end
+    if scene == "talk" then tint(nil) end
     return
   end
   local resumed = not was_play
@@ -511,7 +570,10 @@ local function randomizer_step(scene)
   release_stuck()
 
   if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
-  if SETTINGS.TRAITS then traits_step() end
+  if SETTINGS.TRAITS then
+    traits_step()
+    tint(SETTINGS.TRAIT_COLOR and S.traits[S.slot].color or nil)
+  end
 end
 
 local function extras_step(scene)
@@ -623,8 +685,7 @@ end
 
 math.randomseed(os.time(), math.floor(os.clock() * 1e6))
 if SETTINGS.RANDOMIZE then
-  S.pair = roll_pair(nil)
-  S.traits = roll_traits(S.pair)
+  roll()
   log(string.format("ON (%s): %s / %s, %d s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
 else
   log("weapon randomizer OFF, extras only (" .. host .. ")")
@@ -646,5 +707,5 @@ end
 
 -- For the console and the offline tests.
 Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, stop = stop,
-         roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
+         roll = roll, roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
          trait_choices = trait_choices, shown_power = shown_power, stream_text = stream_text, dir = DIR }

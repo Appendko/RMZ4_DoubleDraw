@@ -297,7 +297,7 @@ local function has(id, trait)
 end
 check(#Z4DD.trait_choices(weapon("0312")) == 0 and #Z4DD.trait_choices(weapon("0400")) == 0, "no-damage weapons: no trait")
 check(has("0311", "fire") and has("0311", "swift") and has("0311", "rapid") and has("0311", "wild"), "shots: element, swift, rapid, wild")
-check(not has("0308", "wild") and has("0308", "swift"), "Beam Shot flies straight only: no wild")
+check(has("0308", "wild") and has("030C", "wild") and has("0505", "wild"), "shots the game moves on one axis: wild too")
 check(not has("0304", "fire") and has("0304", "ice"), "a fire weapon does not roll fire")
 check(not has("0503", "fire") and has("0503", "heavy"), "Egg Bomb: no element trait")
 check(not has("0700", "ice") and has("0700", "heavy") and has("0700", "rapid"), "blades: heavy and rapid only")
@@ -352,10 +352,26 @@ for i = 1, 60 do
   local x, y = r32(WOBJ + 0x5C), r32(WOBJ + 0x60)
   if y >= 0x80000000 then y = y - 0x100000000 end
   if math.abs(math.sqrt(x * x + y * y) - 1000) > 2 or math.abs(y) > x + 2 then bad = bad + 1 end
-  if math.abs(y) > 100 then turned = turned + 1 end
+  if math.abs(y) > 250 then turned = turned + 1 end
   step(1); if r32(WOBJ + 0x5C) ~= x then bad = bad + 1 end
 end
-check(bad == 0 and turned > 30, "wild: turned once, at most 45 degrees, same speed")
+check(bad == 0 and turned == 60, "wild: turned once, 15 to 45 degrees, same speed")
+use("0308", T.wild)
+local function pos(o) return r32(WOBJ + 0x54 + o) end
+w32(WOBJ + 0x54, 50000); w32(WOBJ + 0x58, 30000); shot(90, 6, 0, 1536); step(1)
+local vx, vy = r32(WOBJ + 0x5C), r32(WOBJ + 0x60); if vy >= 0x80000000 then vy = vy - 0x100000000 end
+for i = 1, 5 do w32(WOBJ + 0x54, pos(0) + vx); step(1) end       -- the game moves x only
+check(pos(4) == 30000 + 5 * vy and pos(0) == 50000 + 5 * vx, "wild Beam Shot: the missing vertical part is added")
+step(5); check(pos(4) == 30000 + 5 * vy, "...not while the shot stands still")
+w32(WOBJ + 0x54, pos(0) + vx); w32(WOBJ + 0x58, pos(4) + 77); step(1)
+check(pos(4) == 30000 + 5 * vy + 77, "...and not when the game moves it itself")
+local y1 = pos(4); w32(WOBJ + 0x60, 0); w32(WOBJ + 0x54, pos(0) + vx); step(1)
+check(pos(4) == y1, "...and not after the game gave it a new direction")
+use("030E", T.wild)
+w32(WOBJ + 0x54, 50000); w32(WOBJ + 0x58, 30000); w32(WOBJ + 0xC0, 30000); shot(91, 6, 0, 1536); step(1)
+vx, vy = r32(WOBJ + 0x5C), r32(WOBJ + 0x60); if vy >= 0x80000000 then vy = vy - 0x100000000 end
+for i = 1, 5 do w32(WOBJ + 0x54, pos(0) + vx); w32(WOBJ + 0x58, r32(WOBJ + 0xC0)); step(1) end
+check(r32(WOBJ + 0xC0) == 30000 + 5 * vy, "wild Bend Laser: its start height moves")
 use("0302", T.heavy)
 shot(11, 1, 1); w8(WOBJ + 0xAB, 5); step(1)
 check(r8(WOBJ + 0xAB) == 10, "a damage the game set itself (Drill Shot 5) is the base")
@@ -389,6 +405,23 @@ check(r8(A.READY + 1) == 3, "rapid: cooldown ended early")
 check(Z4DD.stream_text(true):find('"power":"4","trait":"rapid"', 1, true) ~= nil, "stream: trait and changed power")
 shot(14, 8); igt_running = false; writes = {}; step(5); igt_running = true
 check(next(writes) == nil, "pause: traits write nothing")
+
+-- colors: the weapon's palette takes the trait's color, and gets its own back
+local PAL = 0x03002D00
+local function pal(i) return r8(PAL + i * 2) | r8(PAL + i * 2 + 1) << 8 end
+local function set_pal(i, v) w8(PAL + i * 2, v & 0xFF); w8(PAL + i * 2 + 1, v >> 8) end
+use("0311", T.swift); set_pal(0, 0x7FFF); set_pal(1, 0x7FFF); set_pal(2, 0x001F); set_pal(3, 0); step(1)
+local green = pal(1)
+check(green == (9 | 31 << 5 | 13 << 10), "swift: white becomes green")
+check(pal(2) > 0 and pal(2) < green and pal(3) == 0 and pal(0) == 0x7FFF, "darker colors stay darker, black and color 0 stay")
+step(10); check(pal(1) == green, "color written once, not darker every frame")
+set_pal(1, 0x1234); step(1); check(pal(1) ~= 0x1234 and pal(1) ~= green, "the game's new colors are tinted too")
+w8(A.TYPEC, 1); step(9)
+check(pal(1) == 0x1234 and pal(2) == 0x001F, "weapon without a trait: own colors back")
+w8(A.TYPEC, 0); step(9); check(pal(1) ~= 0x1234, "...and tinted again after the switch back")
+w8(A.ZMODE + 1, 0x09); step(1); check(pal(1) == 0x1234, "dialogue: own colors back")
+use("0311", T.swift); Z4DD.settings.TRAIT_COLOR = false; set_pal(1, 0x7FFF); step(3)
+check(pal(1) == 0x7FFF, "TRAIT_COLOR off: no color change")
 
 ---------------------------------------------------------------- BizHawk host
 game_reset()

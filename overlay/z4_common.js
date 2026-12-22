@@ -12,15 +12,16 @@
   var data = window.z4Data || { types: {}, ui: {}, weapons: {} };
   var ui = data.ui[lang] || data.ui.en || {};
 
-  // Weapon traits (TRAITS in z4dd.lua); an element trait also replaces the element icon
+  // Weapon traits (TRAITS in z4dd.lua): the badge has the weapon's color in the game; an element
+  // trait also replaces the element icon
   var TRAITS = {
-    heavy:    { en: 'Heavy',    ja: 'ヘビー',     zh: '重型' },
-    swift:    { en: 'Swift',    ja: '高速',       zh: '高速' },
-    rapid:    { en: 'Rapid',    ja: '連射',       zh: '連射' },
-    wild:     { en: 'Wild',     ja: '乱射',       zh: '亂射' },
-    fire:     { en: 'Fire',     ja: '炎属性',     zh: '火屬性', element: 'Fire' },
-    ice:      { en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
-    thunder:  { en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
+    heavy:    { color: '#c48bff', en: 'Heavy',    ja: 'ヘビー',     zh: '重型' },
+    swift:    { color: '#5cf07f', en: 'Swift',    ja: '高速',       zh: '高速' },
+    rapid:    { color: '#ffffff', en: 'Rapid',    ja: '連射',       zh: '連射' },
+    wild:     { color: '#ff86cf', en: 'Wild',     ja: '乱射',       zh: '亂射' },
+    fire:     { color: '#ff7a4d', en: 'Fire',     ja: '炎属性',     zh: '火屬性', element: 'Fire' },
+    ice:      { color: '#7fd4ff', en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
+    thunder:  { color: '#ffe23d', en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
   };
   function elementOf(w) {
     var d = data.weapons[w.id], t = TRAITS[w.trait];
@@ -58,6 +59,7 @@
       if (w.trait === 'rapid' && w.type === 7) return { en: 'Rapid', ja: '連撃', zh: '連擊' }[lang];  // blades
       return t ? t[lang] : '';
     },
+    traitColor: function (w) { var t = TRAITS[w.trait]; return t ? t.color : ''; },
     source: function (w) {                     // the enemy/object the weapon comes from
       var d = data.weapons[w.id];
       if (!d) return '';

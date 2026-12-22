@@ -93,6 +93,7 @@ function fillSlot(el, w) {
   img.src = Z4.picture(w, ANIM);
   el.querySelector('.type span').textContent = Z4.typeName(w.type);
   el.querySelector('.trait').textContent = Z4.trait(w);
+  el.querySelector('.trait').style.background = Z4.traitColor(w);
   var icon = el.querySelector('.type img');
   icon.src = Z4.elementIcon(w);
   icon.alt = icon.title = Z4.element(w);
