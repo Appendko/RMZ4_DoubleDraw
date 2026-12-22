@@ -226,6 +226,7 @@ check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x2
   "base: owned sub-tanks filled, not-owned kept")
 check(r8(A.RECIPES) == 0x4F and r8(A.RECIPES + 6) == 0x4F and r8(A.RECIPES + 7) == 0,
   "recipes: low nibble set on 7 bytes")
+S.traits = { Z4DD.normal, Z4DD.normal }   -- (a Rapid weapon makes it 30)
 w8(A.BOSS_INV, 90); step(1)
 check(r8(A.BOSS_INV) == 60, "boss invincibility 90 -> 60")
 w8(A.BOSS_INV, 200); step(1)
@@ -283,8 +284,21 @@ check(r8(A.READY + 1) == 0x03, "cooldown boost: shot ready1 2 -> 3")
 ---------------------------------------------------------------- traits
 game_reset()
 load_mgba({ STREAM_FILE = "" })
+check(Z4DD.settings.TRAITS == true and Z4DD.settings.TRAIT_COLOR == true, "traits and their colors are on by default")
+game_reset()
+load_mgba({ TRAITS = false, STREAM_FILE = "", PERIOD = 0.1 })
 S = Z4DD.state
-check(S.traits[1] == Z4DD.normal and S.traits[2] == Z4DD.normal, "TRAITS off (default): no traits")
+for _ = 1, 20 do seconds(0.1) end
+check(S.traits[1] == Z4DD.normal and S.traits[2] == Z4DD.normal, "TRAITS off: no traits")
+
+game_reset()
+load_mgba({ TRAITS = true, STREAM_FILE = "", PERIOD = 0.1 })
+S = Z4DD.state
+local seen = {}
+for _ = 1, 200 do seconds(0.1); for i = 1, 2 do seen[S.traits[i].id] = true end end
+for _, id in ipairs({ "", "heavy", "swift", "rapid", "wild", "fire", "ice", "thunder" }) do
+  check(seen[id], "200 rolls: trait '" .. id .. "' seen")
+end
 
 game_reset()
 load_mgba({ TRAITS = true, STREAM_FILE = "" })
@@ -310,12 +324,6 @@ check(Z4DD.trait_choices(weapon("0307"))[1] == T.heavy2, "Ice Buster: heavy with
 check(Z4DD.shown_power(weapon("0302"), T.heavy) == "10x4", "power: hits per shot kept")
 check(Z4DD.shown_power(weapon("030A"), T.rapid) == "2/4", "power: both parts scaled")
 check(Z4DD.shown_power(weapon("0310"), T.rapid) == "1", "power: never below 1")
-local seen = {}
-for _ = 1, 200 do seconds(30); for i = 1, 2 do seen[S.traits[i].id] = true end end
-for _, id in ipairs({ "", "heavy", "swift", "rapid", "wild", "fire", "ice", "thunder" }) do
-  check(seen[id], "200 rolls: trait '" .. id .. "' seen")
-end
-
 local WOBJ, EOBJ, BOSSOBJ, DEFS = 0x02038110 + 3 * 0xEC, 0x03004B80 + 5 * 0xC4, 0x0203A440, 0x08855000
 local function use(id, trait)
   game_reset()

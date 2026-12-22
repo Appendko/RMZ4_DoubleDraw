@@ -27,6 +27,8 @@ come from the wikis, so on the US game they can differ from the in-game English 
 - **Draws two weapons** of two **different types** from the 54 Z-Knuckle weapons (5 types:
   射擊類 Buster, 防禦類 Shield, 投擲類 Bomb, 突刺類 Rod, 劈斬類 Saber), owned or not. A new
   pair never repeats a weapon of the pair before.
+- **Each weapon gets a random trait** (new in 1.1): Heavy, Swift, Rapid, Wild, Fire, Ice or Thunder. The
+  weapon takes the color of its trait in the game; see [Traits](#settings). `TRAITS = false` turns them off.
 - **R switches** between the two (the game's attack type C is set for you).
 - **The countdown counts play time only.** It stops at the title screen, in the pause menu,
   while dying, during the teleport/stage loading, and (setting `PAUSE_IN_TALK`) in dialogue
@@ -98,7 +100,7 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 | `PERIOD` | `30` | Seconds of play per pair |
 | `BUFFER` | `0.5` | Seconds before a thrown-away or replaced weapon comes back |
 | `PAUSE_IN_TALK` | `true` | The countdown waits in dialogue and menus |
-| `TRAITS` | `false` | Weapon traits: each drawn weapon also gets a random trait (table below) |
+| `TRAITS` | `true` | Weapon traits: each drawn weapon also gets a random trait (table below); `false` = plain weapons, as in 1.0 |
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
@@ -108,7 +110,7 @@ Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings 
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |
 | `STREAM_FILE` | `"overlay/z4_stream.js"` | The overlay's data file, the script's only output; `""` = off |
 
-**Traits** (`TRAITS = true`): every draw also gives each weapon one of these, or none. The overlay shows it as a
+**Traits** (on by default): every draw also gives each weapon one of these, or none. The overlay shows it as a
 badge, with the changed power and element. Traits last until the next draw and are never saved.
 
 | Trait | Weapons | Effect |
@@ -122,7 +124,8 @@ badge, with the changed power and element. Traits last until the next draw and a
 In the game, the weapon and its shots take the color of the trait, the same as the badge: Heavy purple, Swift
 green, Rapid white, Wild pink, Fire red, Ice light blue, Thunder yellow (`TRAIT_COLOR = false` turns this off).
 
-Lamp, Met Shield and Lamp Shield do no damage, so they get no trait. A changed hit never does less than 1 damage.
+Lamp, Met Shield and Lamp Shield do no damage, so they get no trait. A changed hit never does less than 1 damage. At point-blank
+range a shot can still hit with its original element.
 
 Below the settings is the **weapon pool**: put `--` in front of a line to take that weapon out
 of the draw. If the pool has only one type left, both weapons are of that type.

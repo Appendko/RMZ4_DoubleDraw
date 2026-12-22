@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 1.0.1)                       #
+-- #  Rockman Zero 4 Double Draw (Z4DD 1.1)                         #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
 -- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
@@ -19,7 +19,7 @@ local SETTINGS = {
   PERIOD         = 30,    -- 每組武器的秒數 / seconds of play per weapon pair
   BUFFER         = 0.5,   -- 武器被丟掉/換掉後幾秒補回 / seconds before a lost weapon comes back
   PAUSE_IN_TALK  = true,  -- 對話/選單中倒數暫停 / countdown waits during dialogue and menus
-  TRAITS         = false, -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
+  TRAITS         = true,  -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
                           -- a random trait: heavy, swift, rapid, wild, fire, ice, thunder or none
   TRAIT_COLOR    = true,  -- 有特性的武器會變色 / a weapon with a trait gets the trait's color in the game
 
@@ -701,7 +701,7 @@ end
 math.randomseed(os.time(), math.floor(os.clock() * 1e6))
 if SETTINGS.RANDOMIZE then
   roll()
-  log(string.format("ON (%s): %s / %s, %d s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
+  log(string.format("ON (%s): %s / %s, %g s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
 else
   log("weapon randomizer OFF, extras only (" .. host .. ")")
 end
