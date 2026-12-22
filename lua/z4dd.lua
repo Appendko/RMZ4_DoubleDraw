@@ -422,20 +422,31 @@ local function drift(s, a)
   s.x, s.y = x, y
 end
 
+-- A shot whose speed we changed is gone: clear the speed, or the next shot in this slot inherits it
+-- (the game sets only the half it uses).
+local function clear_speed(s, a)
+  if s and s.sped and M.r8(a + O.FLAGS) & 1 == 0 then
+    s.sped = nil
+    w32(a + O.VX, 0); w32(a + O.VY, 0)
+  end
+end
+
 local function read_shots()
   local active, wtype = S.traits[S.slot], S.pair[S.slot].type
   local flies = wtype == 3 or wtype == 5
   for i = 0, WPOOL_N - 1 do
     local a = A.WPOOL + i * WPOOL_SIZE
     local defs = M.r32(a + O.BODY)
+    clear_speed(shots[i], a)
     if M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= 0x08 or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
       shots[i] = nil                       -- not an attack of Zero's
     else
-      local uid, s = M.r8(a + O.UID), shots[i]
-      if not s or s.uid ~= uid then s = { uid = uid, trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id],
+      -- The ID byte belongs to the slot, not to the shot: a slot that comes back to life is a new shot
+      local s, live = shots[i], M.r8(a + O.FLAGS) & 1 == 1
+      if not s or (live and not s.live) then s = { trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id],
         straight = STRAIGHT[S.pair[S.slot].id], start_y = START_Y[S.pair[S.slot].id] }; shots[i] = s end
       if not flies then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
-      s.live = M.r8(a + O.FLAGS) & 1 == 1
+      s.live = live
       s.over = M.r8(a + O.OVERRIDE)
       local d = M.r8(a + O.DAMAGE)
       s.ours = s.over & 1 == 1 and s.wrote == d and s.defs == defs

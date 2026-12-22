@@ -348,3 +348,15 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Fix:** the ignored half of the speed is added to the position each frame; Lamp Burner and Bend Laser take
   their height from a start height in the object (`+0xB8`, `+0xC0`), which is moved instead. Angles are now
   15-45 degrees. All 31 turn. Tri Shot waits 13 frames before it flies: the turn is visible from then on.
+
+## 2026-12-22: only the first shot got its trait (found by the user in real play)
+
+- **Report:** in mGBA, Wild, Swift, Heavy and the elements showed no effect; Rapid and the colors worked.
+- **Cause:** the byte at object `+0x1C` is **not** a new ID for every shot. It belongs to the slot (weapon slot
+  n always holds n + 9). The script took it for "same shot, already done", so a slot got its trait once and kept
+  it. The tests missed it because each one loaded a savestate before a single shot.
+- **Fix:** a slot whose live flag (`+0x0A` bit 0) comes back is a new shot. A finished shot's changed speed is
+  cleared, because the game sets only the half it uses and the next shot inherited the rest.
+- **Checked:** Beam Shot, 3 shots in a row, Swift: before 120/60/60, now 120/120/120 (60 = normal speed). mGBA dev build: 6 traits one after the other without a reload, every shot right. BizHawk: all 31
+  shots and throws fired repeatedly. Fire/ice/thunder Beam Shot: the enemy burns, freezes, gets shocked.
+- **Lesson:** test several attacks in a row, in the emulator the user plays on.

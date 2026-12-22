@@ -339,6 +339,10 @@ check(r8(WOBJ + 0xAB) == 16, "a shot in flight keeps its trait after a switch")
 use("0311", T.swift)
 shot(10, 8, 0, 0x100000000 - 1000); step(1)
 check(r8(WOBJ + 0xAA) == 0 and r32(WOBJ + 0x5C) == 0x100000000 - 2000, "swift: normal damage, twice as fast to the left")
+for i = 1, 3 do
+  w8(WOBJ + 0x0A, 0); step(1); shot(10, 8, 0, 1000); step(3)
+  check(r32(WOBJ + 0x5C) == 2000, "swift: shot " .. i + 1 .. " in the same slot is fast too")
+end
 use("030C", T.swift)
 shot(20, 4, 0, 0); w32(WOBJ + 0x60, 0x100000000 - 512); step(1)
 check(r32(WOBJ + 0x60) == 0x100000000 - 1024, "swift: Vertical Shot, up twice as fast")
@@ -348,13 +352,15 @@ check(r32(WOBJ + 0x5C) == 2000 and r32(WOBJ + 0x60) == 0x100000000 - 512, "swift
 use("0311", T.wild)
 local turned, bad = 0, 0
 for i = 1, 60 do
-  shot(20 + i, 8, 0, 1000); step(1)
+  w8(WOBJ + 0x0A, 0); step(1); shot(23, 8, 0, 1000); step(1)   -- the slot is used again, with the same ID
   local x, y = r32(WOBJ + 0x5C), r32(WOBJ + 0x60)
   if y >= 0x80000000 then y = y - 0x100000000 end
   if math.abs(math.sqrt(x * x + y * y) - 1000) > 2 or math.abs(y) > x + 2 then bad = bad + 1 end
   if math.abs(y) > 250 then turned = turned + 1 end
   step(1); if r32(WOBJ + 0x5C) ~= x then bad = bad + 1 end
 end
+w8(WOBJ + 0x0A, 0); step(1)
+check(r32(WOBJ + 0x5C) == 0 and r32(WOBJ + 0x60) == 0, "a finished wild shot leaves no speed behind")
 check(bad == 0 and turned == 60, "wild: turned once, 15 to 45 degrees, same speed")
 use("0308", T.wild)
 local function pos(o) return r32(WOBJ + 0x54 + o) end
