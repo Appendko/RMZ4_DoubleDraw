@@ -8,7 +8,7 @@ Names and power come from the Mega Man Knowledge Base page
 - Type/item IDs: **verified**, all 54. Each was equipped by memory write; the game's pause
   menu showed the Japanese name, and the captured picture matched both wikis' pictures
   (findings.md). Items 0x050C/0x050D: the script's English names were swapped (fixed).
-- Power, element, ammo: wiki numbers, not checked in game (wiki numbers can be wrong).
+- Power and element: 49 of 54 checked against the game's data (findings.md, 2026-12-22). Ammo: wiki numbers, not checked.
 - The full table (en/ja/zh names, power, element, ammo, source enemy) is now
   [data/weapons.tsv](../data/weapons.tsv); the overlay's weapons.js is made from it.
 

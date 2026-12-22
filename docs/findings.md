@@ -279,3 +279,24 @@ move to [memory_map.md](memory_map.md) "Confirmed".
     0x0203A0B0 (boss area).
   - Conclusion: J and US share the memory map, which agrees with the in-game US tests.
 - **EU (B4ZP):** not checked; needs the ROM. Run the same tool on it; if it matches, enable it in `GAMES` and test in game.
+
+## 2026-12-22: weapon attributes in RAM (damage, element, speed, uses)
+
+- **Action:** with the Zero 3 decomp's `HitboxBody` layout as a guide, fired all 54 weapons in BizHawk and read
+  the attack objects (scripts in `work/attr/`); then changed them on the first boss (`boss_low`, HP set to 64, mGBA dev build).
+- **Layout (matches Zero 3):** weapon objects sit in a pool, stride 0xEC, seen from `0x02038698` to `0x02038EE4`
+  (10 slots seen; the real ends are not known). Dead objects leave old data behind. Offsets in an object:
+  - +0x54 position x/y, +0x5C speed x/y (s32, 256 = 1 pixel per frame);
+  - +0x74 pointer to the hit data in ROM (damage at +3, element at +5);
+  - +0xAA override flags (1 damage, 2 element, 4 attack flags, 8 combo level), +0xAB damage, +0xAC element
+    (0 none, 1 thunder, 2 fire, 3 ice), +0xAD attack flags, +0xAE combo level. Flags 4 and 8 are not tested.
+- **Wiki check:** power and element agree with the game for 49 of 54. Not fully seen: Met/Lamp/Ice Shield, Electric Rod's
+  second hit (4). Different: Lamp has damage 255 in its data (wiki 0); its real effect on enemies is not checked.
+- **Damage/element override:** Cannon Buster (8) normally took 4 HP from the boss; set to 1 it took 1, set to 20 it took 10;
+  set to fire, the boss recorded a fire hit. A hit on the first frame of a shot still used the ROM values.
+- **Slashes:** Iron Pipe always did its normal damage. The game sets the hit data again at each stage of the
+  swing, which clears the flags before the hit is checked. Rods: no hit landed in the test, so unknown.
+- **Speed:** doubling +0x5C once doubled the speed of 0302, 0305, 0308, 0311, 0505.
+- **Uses `0x020366E6`:** shots and throws take 1 per use; 255 never goes down. At 0 a shot weapon stays in hand and a throw
+  weapon is replaced by the bare hand. Rods, slashes and Met Shield did not use any when swung at nothing.
+- **ROM writes from Lua:** work in BizHawk 2.11.1, ignored by the mGBA dev build. Not usable for a script that runs on both.
