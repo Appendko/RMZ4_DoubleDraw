@@ -320,3 +320,16 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Safety net (the user's idea):** if the three "ready" bytes stay the same with the first at 3 for 120 frames, write 1.
   Longest real attack: 82 frames, 69 unchanged (all 54 weapons, tap and hold); a held shield is longer, so shields are
   skipped. Forced stuck state: released at frame 121, attacks work again.
+
+## 2026-12-22: trait table revised after the user's play test
+
+- **Why:** normal enemies die in one or two hits, so a damage change alone can't be noticed (user). Light and Piercing are
+  dropped; Swift (2x speed) and Wild (random angle, up to 45 degrees) are new; Heavy is 2x damage at half speed; Rapid also
+  shortens the boss's invincibility to 30 frames, or its extra shots would be wasted on bosses.
+- **Speed and angle, all shots and throws (BizHawk, first 10 frames of flight):** speed changes work on all that were
+  measured (Vertical Shot flies straight up/down and was not measured). A changed vertical speed is ignored by 0302 0303 0304
+  0308 030A 030D 030E 0505 0507 0508, and 030F's result was unclear: these get no Wild. 0307, 0310, 0311 fly in an arc: only
+  their forward speed is scaled (scaled both ways, 0311 flew over the enemy).
+- **Damage on a normal enemy:** Heavy did exactly twice the normal damage for every hit. Half-speed Gear Bomb and Gyro
+  Boomerang missed in this test only because they hit the enemy's own bullet first (seen through the shot's +0x80 pointer).
+- `tools/hit_log.lua` lists every hit with the HP lost (mGBA, reads only).

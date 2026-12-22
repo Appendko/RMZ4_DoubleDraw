@@ -295,19 +295,20 @@ local function has(id, trait)
   for _ = 1, 40 do for _, t in ipairs(Z4DD.trait_choices(weapon(id))) do if t.id == trait then return true end end end
   return false
 end
-check(not has("0312", "heavy") and not has("0400", "piercing"), "no-damage weapons: no trait")
-check(has("0311", "fire") and has("0311", "light") and has("0311", "rapid"), "shots: element, light, rapid")
+check(#Z4DD.trait_choices(weapon("0312")) == 0 and #Z4DD.trait_choices(weapon("0400")) == 0, "no-damage weapons: no trait")
+check(has("0311", "fire") and has("0311", "swift") and has("0311", "rapid") and has("0311", "wild"), "shots: element, swift, rapid, wild")
+check(not has("0308", "wild") and has("0308", "swift"), "Beam Shot flies straight only: no wild")
 check(not has("0304", "fire") and has("0304", "ice"), "a fire weapon does not roll fire")
 check(not has("0503", "fire") and has("0503", "heavy"), "Egg Bomb: no element trait")
-check(not has("0700", "ice") and has("0700", "heavy"), "blades: heavy, but no element trait")
-check(has("0700", "rapid") and not has("060B", "rapid") and not has("0403", "rapid"), "rapid: blades yes, rods and shields no")
-check(Z4DD.trait_choices(weapon("0307"))[2] == T.heavy2, "Ice Buster: heavy without the slower shot")
+check(not has("0700", "ice") and has("0700", "heavy") and has("0700", "rapid"), "blades: heavy and rapid only")
+check(#Z4DD.trait_choices(weapon("060B")) == 1 and #Z4DD.trait_choices(weapon("0403")) == 1, "rods and shields: heavy only")
+check(Z4DD.trait_choices(weapon("0307"))[1] == T.heavy2, "Ice Buster: heavy without the slower shot")
 check(Z4DD.shown_power(weapon("0302"), T.heavy) == "10x4", "power: hits per shot kept")
-check(Z4DD.shown_power(weapon("030A"), T.light) == "2/4", "power: both parts scaled")
-check(Z4DD.shown_power(weapon("0310"), T.light) == "1", "power: never below 1")
+check(Z4DD.shown_power(weapon("030A"), T.rapid) == "2/4", "power: both parts scaled")
+check(Z4DD.shown_power(weapon("0310"), T.rapid) == "1", "power: never below 1")
 local seen = {}
 for _ = 1, 200 do seconds(30); for i = 1, 2 do seen[S.traits[i].id] = true end end
-for _, id in ipairs({ "", "heavy", "light", "rapid", "piercing", "fire", "ice", "thunder" }) do
+for _, id in ipairs({ "", "heavy", "swift", "rapid", "wild", "fire", "ice", "thunder" }) do
   check(seen[id], "200 rolls: trait '" .. id .. "' seen")
 end
 
@@ -330,14 +331,31 @@ local function set_hp(o, v) w8(o + 0xA4, v & 0xFF); w8(o + 0xA5, v >> 8) end
 use("0311", T.heavy)
 shot(9, 8, 0, 1000); step(1)
 check(r8(WOBJ + 0xAB) == 16 and r8(WOBJ + 0xAA) == 1, "heavy: damage 8 -> 16, override flag set")
-check(r32(WOBJ + 0x5C) == 600, "heavy: speed x0.6")
+check(r32(WOBJ + 0x5C) == 500, "heavy: speed x0.5")
 step(5)
-check(r8(WOBJ + 0xAB) == 16 and r32(WOBJ + 0x5C) == 600, "heavy: applied once, not again every frame")
-S.slot = 2; w8(A.TYPEC, 1); S.traits[2] = T.light; S.pair[2] = weapon("0508"); step(3)
+check(r8(WOBJ + 0xAB) == 16 and r32(WOBJ + 0x5C) == 500, "heavy: applied once, not again every frame")
+S.slot = 2; w8(A.TYPEC, 1); S.traits[2] = T.swift; S.pair[2] = weapon("0508"); step(3)
 check(r8(WOBJ + 0xAB) == 16, "a shot in flight keeps its trait after a switch")
-use("0311", T.light)
+use("0311", T.swift)
 shot(10, 8, 0, 0x100000000 - 1000); step(1)
-check(r8(WOBJ + 0xAB) == 4 and r32(WOBJ + 0x5C) == 0x100000000 - 1600, "light: half damage, faster to the left")
+check(r8(WOBJ + 0xAA) == 0 and r32(WOBJ + 0x5C) == 0x100000000 - 2000, "swift: normal damage, twice as fast to the left")
+use("030C", T.swift)
+shot(20, 4, 0, 0); w32(WOBJ + 0x60, 0x100000000 - 512); step(1)
+check(r32(WOBJ + 0x60) == 0x100000000 - 1024, "swift: Vertical Shot, up twice as fast")
+use("0311", T.swift)
+shot(21, 8, 0, 1000); w32(WOBJ + 0x60, 0x100000000 - 512); step(1)
+check(r32(WOBJ + 0x5C) == 2000 and r32(WOBJ + 0x60) == 0x100000000 - 512, "swift: Cannon Buster keeps the height of its arc")
+use("0311", T.wild)
+local turned, bad = 0, 0
+for i = 1, 60 do
+  shot(20 + i, 8, 0, 1000); step(1)
+  local x, y = r32(WOBJ + 0x5C), r32(WOBJ + 0x60)
+  if y >= 0x80000000 then y = y - 0x100000000 end
+  if math.abs(math.sqrt(x * x + y * y) - 1000) > 2 or math.abs(y) > x + 2 then bad = bad + 1 end
+  if math.abs(y) > 100 then turned = turned + 1 end
+  step(1); if r32(WOBJ + 0x5C) ~= x then bad = bad + 1 end
+end
+check(bad == 0 and turned > 30, "wild: turned once, at most 45 degrees, same speed")
 use("0302", T.heavy)
 shot(11, 1, 1); w8(WOBJ + 0xAB, 5); step(1)
 check(r8(WOBJ + 0xAB) == 10, "a damage the game set itself (Drill Shot 5) is the base")
@@ -350,11 +368,11 @@ use("0700", T.heavy2)
 set_hp(EOBJ, 300); set_hp(BOSSOBJ, 64); w32(EOBJ + 0x80, WOBJ + 0x74); w32(BOSSOBJ + 0x80, WOBJ + 0x74)
 shot(13, 16); step(2)
 w8(WOBJ + 0xAA, 0); set_hp(EOBJ, 284); set_hp(BOSSOBJ, 56); step(1)
-check(hp(EOBJ) == 276, "blade hit: enemy loses 24 instead of 16")
-check(hp(BOSSOBJ) == 52, "blade hit: boss (half damage) loses 12 instead of 8")
-step(3); check(hp(EOBJ) == 276, "a hit is corrected only once")
-set_hp(EOBJ, 276 - 24); step(1)
-check(hp(EOBJ) == 252, "a hit that used our damage is not corrected again")
+check(hp(EOBJ) == 268, "blade hit: enemy loses 32 instead of 16")
+check(hp(BOSSOBJ) == 48, "blade hit: boss (half damage) loses 16 instead of 8")
+step(3); check(hp(EOBJ) == 268, "a hit is corrected only once")
+set_hp(EOBJ, 268 - 32); step(1)
+check(hp(EOBJ) == 236, "a hit that used our damage is not corrected again")
 w8(WOBJ + 0xAA, 0); set_hp(BOSSOBJ, 2); step(1)
 check(hp(BOSSOBJ) == 1, "a correction never kills")
 w8(WOBJ + 0xAA, 0); set_hp(EOBJ, 0); step(1)
@@ -362,8 +380,8 @@ check(hp(EOBJ) == 0, "a defeated enemy stays defeated")
 w32(EOBJ + 0x80, 0x02036674); set_hp(EOBJ, 100); step(1); set_hp(EOBJ, 90); step(1)
 check(hp(EOBJ) == 90, "HP lost to something else is left alone")
 
-use("0700", T.piercing); w8(A.BOSS_INV, 90); step(1)
-check(r8(A.BOSS_INV) == 30, "piercing: boss invincibility 30")
+use("0700", T.rapid2); w8(A.BOSS_INV, 90); step(1)
+check(r8(A.BOSS_INV) == 30, "rapid: boss invincibility 30")
 w8(A.TYPEC, 1); step(9); w8(A.BOSS_INV, 90); step(1)
 check(r8(A.BOSS_INV) == 60, "...only while that weapon is in use")
 use("0311", T.rapid); w8(A.READY + 1, 2); step(6)

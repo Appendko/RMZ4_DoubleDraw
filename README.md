@@ -112,10 +112,10 @@ badge, with the changed power and element. Traits last until the next draw and a
 
 | Trait | Weapons | Effect |
 |---|---|---|
-| Heavy | all | Shots and throws: 2x damage, slower. Rods, sabers, shields (also Ice Buster, Water Gun): 1.5x damage |
-| Light | shots, throws | Half damage, faster |
-| Rapid | shots, throws, sabers | Much shorter cooldown; shots and throws do half damage, sabers 75% |
-| Piercing | all | Bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower) |
+| Heavy | all | 2x damage; shots and throws fly at half speed (Ice Buster and Water Gun keep theirs) |
+| Swift | shots, throws | Shots fly twice as fast |
+| Rapid | shots, throws, sabers | Much shorter cooldown, and bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower); half damage, sabers 75% |
+| Wild | some shots, most throws | Every shot flies off at a random angle, up to 45 degrees |
 | Fire / Ice / Thunder | shots, most throws | Changes the element |
 
 Lamp, Met Shield and Lamp Shield do no damage, so they get no trait. A changed hit never does less than 1 damage.

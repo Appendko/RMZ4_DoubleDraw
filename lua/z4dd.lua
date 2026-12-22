@@ -20,7 +20,7 @@ local SETTINGS = {
   BUFFER         = 0.5,   -- 武器被丟掉/換掉後幾秒補回 / seconds before a lost weapon comes back
   PAUSE_IN_TALK  = true,  -- 對話/選單中倒數暫停 / countdown waits during dialogue and menus
   TRAITS         = false, -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
-                          -- a random trait: heavy, light, rapid, piercing, fire, ice, thunder or none
+                          -- a random trait: heavy, swift, rapid, wild, fire, ice, thunder or none
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
@@ -224,18 +224,20 @@ end
 
 ---------------------------------------------------------------------- traits
 -- damage/speed: multipliers. rapid: shorter cooldown. boss_inv: boss invincibility frames.
+-- wild: every shot turns by a random angle, up to this many degrees either way.
 local NORMAL = { id = "" }
 local TRAITS = {
-  heavy    = { id = "heavy",    damage = 2,    speed = 0.6 },
-  heavy2   = { id = "heavy",    damage = 1.5 },              -- weapons without a shot to slow down
-  light    = { id = "light",    damage = 0.5,  speed = 1.6 },
-  rapid    = { id = "rapid",    damage = 0.5,  rapid = true },   -- about 3 times the shots
-  rapid2   = { id = "rapid",    damage = 0.75, rapid = true },   -- blades: about 1.6 times the swings
-  piercing = { id = "piercing", boss_inv = 30 },
+  heavy    = { id = "heavy",    damage = 2,    speed = 0.5 },
+  heavy2   = { id = "heavy",    damage = 2 },                -- weapons without a shot to slow down
+  swift    = { id = "swift",    speed = 2 },
+  rapid    = { id = "rapid",    damage = 0.5,  rapid = true, boss_inv = 30 },  -- about 3 times the shots
+  rapid2   = { id = "rapid",    damage = 0.75, rapid = true, boss_inv = 30 },  -- blades: 1.6 times the swings
+  wild     = { id = "wild",     wild = 45 },
   thunder  = { id = "thunder",  element = 1 },
   fire     = { id = "fire",     element = 2 },
   ice      = { id = "ice",      element = 3 },
 }
+local ARC = { ["0307"] = true, ["0310"] = true, ["0311"] = true }  -- shots that fly in an arc
 local SHORT_RANGE = { ["0307"] = true, ["0310"] = true }  -- a slower shot would not reach anything
 local NO_DAMAGE = { ["0312"] = true, ["0400"] = true, ["0401"] = true }  -- lamp, two shields
 -- The game's own element (no point in rolling it again)
@@ -243,28 +245,31 @@ local OWN_ELEMENT = { ["0304"] = "fire", ["0307"] = "ice", ["030A"] = "fire", ["
 -- Their explosions keep the original element, so they get no element trait
 local FIXED_ELEMENT = { ["0501"] = true, ["0503"] = true, ["0507"] = true, ["0509"] = true, ["050A"] = true }
 
+-- Their shots only fly straight ahead (the game ignores their vertical speed): no wild trait
+local STRAIGHT = {}
+for id in ("0302 0303 0304 0308 030A 030D 030E 030F 0505 0507 0508"):gmatch("%x+") do STRAIGHT[id] = true end
+
 local function trait_choices(w)
-  if NO_DAMAGE[w.id] then return { NORMAL } end
-  local flies = w.type == 3 or w.type == 5      -- shots and throws
-  local out = { NORMAL, flies and not SHORT_RANGE[w.id] and TRAITS.heavy or TRAITS.heavy2, TRAITS.piercing }
-  if w.type == 7 then out[#out + 1] = TRAITS.rapid2 end   -- no effect on shields and rods
-  if flies then
-    out[#out + 1] = TRAITS.rapid
-    out[#out + 1] = TRAITS.light
-    if not FIXED_ELEMENT[w.id] then
-      local el = filter({ TRAITS.thunder, TRAITS.fire, TRAITS.ice },
-        function(t) return t.id ~= OWN_ELEMENT[w.id] end)
-      out[#out + 1] = el[math.random(#el)]
-    end
+  if NO_DAMAGE[w.id] then return {} end
+  if w.type == 7 then return { TRAITS.heavy2, TRAITS.rapid2 } end
+  if w.type ~= 3 and w.type ~= 5 then return { TRAITS.heavy2 } end   -- shields, rods
+  local out = { SHORT_RANGE[w.id] and TRAITS.heavy2 or TRAITS.heavy, TRAITS.swift, TRAITS.rapid }
+  if not STRAIGHT[w.id] then out[#out + 1] = TRAITS.wild end
+  if not FIXED_ELEMENT[w.id] then
+    local el = filter({ TRAITS.thunder, TRAITS.fire, TRAITS.ice },
+      function(t) return t.id ~= OWN_ELEMENT[w.id] end)
+    out[#out + 1] = el[math.random(#el)]
   end
   return out
 end
 
+-- No trait: 1 in 10; 1 in 2 when there is only one trait to choose from
 local function roll_traits(pair)
   local out = {}
   for i, w in ipairs(pair) do
-    local c = SETTINGS.TRAITS and trait_choices(w) or { NORMAL }
-    out[i] = c[math.random(#c)]
+    local c = SETTINGS.TRAITS and trait_choices(w) or {}
+    local none = #c == 0 or math.random(#c == 1 and 2 or 10) == 1
+    out[i] = none and NORMAL or c[math.random(#c)]
   end
   return out
 end
@@ -379,11 +384,19 @@ local shots, enemy_hp = {}, {}
 local function forget_objects() shots, enemy_hp = {}, {} end
 
 local function r16(a) return M.r8(a) | M.r8(a + 1) << 8 end
-local function scale_speed(a, mult)
+local function r32s(a)
   local v = M.r32(a)
-  if v >= 0x80000000 then v = v - 0x100000000 end
-  v = math.floor(v * mult + 0.5)
+  return v >= 0x80000000 and v - 0x100000000 or v
+end
+local function w32(a, v)
+  v = math.floor(v + 0.5)
   for i = 0, 3 do M.w8(a + i, (v >> (8 * i)) & 0xFF) end
+end
+local function scale_speed(a, mult) w32(a, r32s(a) * mult) end
+local function turn(a, degrees)
+  local x, y, r = r32s(a + O.VX), r32s(a + O.VY), math.rad(degrees)
+  w32(a + O.VX, x * math.cos(r) - y * math.sin(r))
+  w32(a + O.VY, x * math.sin(r) + y * math.cos(r))
 end
 
 local function read_shots()
@@ -396,7 +409,7 @@ local function read_shots()
       shots[i] = nil                       -- not an attack of Zero's
     else
       local uid, s = M.r8(a + O.UID), shots[i]
-      if not s or s.uid ~= uid then s = { uid = uid, trait = active, wtype = wtype }; shots[i] = s end
+      if not s or s.uid ~= uid then s = { uid = uid, trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id] }; shots[i] = s end
       if not flies then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
       s.live = M.r8(a + O.FLAGS) & 1 == 1
       s.over = M.r8(a + O.OVERRIDE)
@@ -436,10 +449,14 @@ local function traits_step()
       end
       if t.element then M.w8(a + O.ELEMENT, t.element); over = over | 2 end
       if over ~= s.over then M.w8(a + O.OVERRIDE, over) end
-      if t.speed and not s.sped and M.r32(a + O.VX) ~= 0 then
+      if (t.speed or t.wild) and not s.sped
+        and (M.r32(a + O.VX) ~= 0 or (s.wtype == 3 and M.r32(a + O.VY) ~= 0)) then
         s.sped = true                      -- once per shot
-        scale_speed(a + O.VX, t.speed)
-        if s.wtype == 3 then scale_speed(a + O.VY, t.speed) end   -- throws keep their arc
+        if t.wild then turn(a, (math.random() * 2 - 1) * t.wild) end
+        if t.speed then
+          scale_speed(a + O.VX, t.speed)
+          if s.wtype == 3 and not s.arc then scale_speed(a + O.VY, t.speed) end   -- arcs keep their height
+        end
       end
     end
   end
