@@ -265,3 +265,17 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   no green pixels left. The chip interiors are the same in all states.
 - **Conclusion:** data/element_chips_z3.png is the source; overlay/img/elements/ replaced (were
   drawn placeholders). Checked on cards.html, overlay.html and deck.html.
+
+## 2026-12-22: Boss timer on other stages; J vs US memory map (static check)
+
+- **Boss invincibility timer (0x0203A4D4), other stages:** not tested by Claude. The user played the old script
+  (same address) through the whole game many times without problems: taken as confirmed.
+- **J vs US RAM map, checked without the emulator** (`tools/compare_rom_ram.py`): the game's code reaches RAM through
+  32-bit constants stored in the ROM, so the same constants in both ROMs mean the same memory map.
+  - 3954 distinct RAM-range constants; 3207 appear exactly as often in both ROMs. The differences are values like
+    0x0200FFFF / 0x0200F7FF (bit masks and data that happen to fall in the RAM range), not addresses.
+  - The script's directly used addresses: 0x0202F610 (gmode) 96/97 uses, 0x0202E910 (stage) 476/477.
+    The rest are reached as base + offset, with the same base in both: 0x02036600 (Zero), 0x02035910 (IGT),
+    0x0203A0B0 (boss area).
+  - Conclusion: J and US share the memory map, which agrees with the in-game US tests.
+- **EU (B4ZP):** not checked; needs the ROM. Run the same tool on it; if it matches, enable it in `GAMES` and test in game.
