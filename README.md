@@ -11,6 +11,11 @@ R switches between the two. An OBS overlay shows both weapons and the time to th
 The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) and
 [Chinese](docs/media/cards_zh.webp)).
 
+![The same weapon without a trait and with each of the seven traits](docs/media/traits_en.webp)
+
+New in 1.1: every drawn weapon gets a random **trait** and takes its color (also in
+[Japanese](docs/media/traits_ja.webp) and [Chinese](docs/media/traits_zh.webp)).
+
 Z4DD 1.0 is the first numbered release. It rewrites the original Z4DD script (Ver. 20250607,
 shared before without a release): same idea, checked game addresses, a countdown that only runs while you play, and a browser-source overlay with pictures
 captured from the game. It is one Lua script: no Python or other installs needed.

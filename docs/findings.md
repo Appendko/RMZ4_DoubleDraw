@@ -360,3 +360,10 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Checked:** Beam Shot, 3 shots in a row, Swift: before 120/60/60, now 120/120/120 (60 = normal speed). mGBA dev build: 6 traits one after the other without a reload, every shot right. BizHawk: all 31
   shots and throws fired repeatedly. Fire/ice/thunder Beam Shot: the enemy burns, freezes, gets shocked.
 - **Lesson:** test several attacks in a row, in the emulator the user plays on.
+
+## 2026-12-22: 1.1 on the US ROM in mGBA 0.10.5
+
+- **Action:** the user loaded the 1.1 release copy of z4dd.lua in mGBA 0.10.5 with the US ROM and played.
+- **Result:** "looks perfectly fine": traits and colors work there too. The US ROM's code also holds the same
+  palette buffer address (`0x03002AC0`, 109 uses in both ROMs).
+- **Known limit (user):** Ice on Water Gun sometimes has no effect: hits on a shot's first frame use the ROM's element.
