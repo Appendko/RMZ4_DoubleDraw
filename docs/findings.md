@@ -305,7 +305,7 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 
 - **Objects:** weapon objects 0x02038110, 16 slots of 0xEC (first slot worked out from the end of the pool, slots seen from
   0x020381FC); enemies 0x03004B80, 18 slots of 0xC4 (same address in the US ROM's code); boss 0x0203A440. +0x80 in an
-  object points to the body it last touched, +0x1C is an ID that changes with each new object.
+  object points to the body it last touched, +0x1C is an ID of the slot (not of the object: see 2026-12-22, "only the first shot").
 - **Which hits use the override (all 54 weapons on a normal enemy, BizHawk):** shots and most throws yes. Rods, sabers,
   shields and any hit on an object's first frame use the ROM damage; some explosions too. For those, z4dd.lua scales the
   HP the enemy just lost (never to 0). Their element can't be changed.
