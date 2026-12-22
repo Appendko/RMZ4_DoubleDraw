@@ -250,6 +250,10 @@ local OWN_ELEMENT = { ["0304"] = "fire", ["0307"] = "ice", ["030A"] = "fire", ["
 -- Their explosions keep the original element, so they get no element trait
 local FIXED_ELEMENT = { ["0501"] = true, ["0503"] = true, ["0507"] = true, ["0509"] = true, ["050A"] = true }
 
+-- A bomb this strong kills most enemies before they burn, freeze or get shocked: no element trait
+local STRONG_BOMB = 8
+local function strong_bomb(w) return w.type == 5 and (tonumber(w.power:match("%d+")) or 0) >= STRONG_BOMB end
+
 -- The game moves these shots only straight ahead (or only up: 030C) and ignores the other half of
 -- their speed: for a wild shot, that half is added to the position here (drift).
 local STRAIGHT = { ["030C"] = true }
@@ -263,7 +267,7 @@ local function trait_choices(w)
   if w.type ~= 3 and w.type ~= 5 then return { TRAITS.heavy2 } end   -- shields, rods
   local out = { SHORT_RANGE[w.id] and TRAITS.heavy2 or TRAITS.heavy, TRAITS.swift, TRAITS.rapid,
                 TRAITS.wild }
-  if not FIXED_ELEMENT[w.id] then
+  if not FIXED_ELEMENT[w.id] and not strong_bomb(w) then
     local el = filter({ TRAITS.thunder, TRAITS.fire, TRAITS.ice },
       function(t) return t.id ~= OWN_ELEMENT[w.id] end)
     out[#out + 1] = el[math.random(#el)]

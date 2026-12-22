@@ -117,7 +117,7 @@ badge, with the changed power and element. Traits last until the next draw and a
 | Swift | shots, throws | Shots fly twice as fast |
 | Rapid | shots, throws, sabers | Much shorter cooldown, and bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower); half damage, sabers 75% |
 | Wild | shots, throws | Every shot flies off at a random angle, 15 to 45 degrees up or down |
-| Fire / Ice / Thunder | shots, most throws | Changes the element |
+| Fire / Ice / Thunder | shots, Hive Bomb | Changes the element: enemies burn, freeze or get shocked. Bombs with power 8 or more do not get it: they kill most enemies at once |
 
 In the game, the weapon and its shots take the color of the trait, the same as the badge: Heavy purple, Swift
 green, Rapid white, Wild pink, Fire red, Ice light blue, Thunder yellow (`TRAIT_COLOR = false` turns this off).

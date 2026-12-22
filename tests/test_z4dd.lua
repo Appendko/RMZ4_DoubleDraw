@@ -300,6 +300,10 @@ check(has("0311", "fire") and has("0311", "swift") and has("0311", "rapid") and 
 check(has("0308", "wild") and has("030C", "wild") and has("0505", "wild"), "shots the game moves on one axis: wild too")
 check(not has("0304", "fire") and has("0304", "ice"), "a fire weapon does not roll fire")
 check(not has("0503", "fire") and has("0503", "heavy"), "Egg Bomb: no element trait")
+for _, id in ipairs({ "0500", "0502", "0504", "0505", "0508", "050B", "050C", "050D" }) do
+  check(not (has(id, "fire") or has(id, "ice") or has(id, "thunder")) and has(id, "wild"), id .. ": strong bomb, no element trait")
+end
+check(has("0506", "fire") and has("0311", "fire"), "Hive Bomb (weak) and shots: element traits")
 check(not has("0700", "ice") and has("0700", "heavy") and has("0700", "rapid"), "blades: heavy and rapid only")
 check(#Z4DD.trait_choices(weapon("060B")) == 1 and #Z4DD.trait_choices(weapon("0403")) == 1, "rods and shields: heavy only")
 check(Z4DD.trait_choices(weapon("0307"))[1] == T.heavy2, "Ice Buster: heavy without the slower shot")
