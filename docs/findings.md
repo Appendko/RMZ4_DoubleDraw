@@ -390,7 +390,7 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **All stages can be reached in tests:** write the stage number and the checkpoint (stage + 2), then 0x300 to the game mode (the state used after a death).
 - **Bosses (US):** stages 2-16, 21 fights (16 bosses, 5 mini-bosses), plus the first boss. All use the last boss slot.
   All 16 bosses take the 90-frame timer after a hit; it is cut to 60 by the default setting and to 30 by Rapid.
-  Four mini-bosses have no such timer. The fifth (stage 8, closed core, 8 HP) could not be hit in the test.
+  Four mini-bosses have no such timer. (The user confirms from play that most mini-bosses have none.) The fifth (stage 8, closed core, 8 HP) could not be hit in the test.
   Method: Zero is moved next to the boss each frame, so some runs ended with Zero pushed into a wall or pit; the script stopped at 0 HP each time.
 - **Bosses (J):** 4 sampled (stages 4, 11, 13, 16): same slot, same timers.
 - **Not checked:** Easy Mode, a normal playthrough, the European version.
