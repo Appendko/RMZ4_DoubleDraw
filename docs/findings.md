@@ -383,4 +383,14 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Random input, 5 s draws:** J 7000 frames, US 5000 + 1500 in the boss room: no error, a lost weapon back after 30 frames,
   no attack longer than 69 frames.
 - **GBA after the merge:** BizHawk, 5 weapons x 5 traits: same numbers as 1.1 (random Wild angles aside). mGBA dev build: draws in play.
-- **Not checked:** other bosses, Easy Mode, sub-tank refill in the DS base, a normal playthrough, the European version.
+- **Stage number (corrected):** first taken as 0x021464A0, which is wrong (it read 3 in the base), so the sub tanks were not refilled there.
+  The right address is 0x021452E8 (J) / 0x021435E8 (US), found by comparing memory between stages.
+- **Base refill (US, after the fix):** tanks 07 FF 00 FF become 20 FF 20 20 in the base (the last one is the Ice Wolf gift);
+  in a stage only the gift is added; with the settings off nothing changes.
+- **All stages can be reached in tests:** write the stage number and the checkpoint (stage + 2), then 0x300 to the game mode (the state used after a death).
+- **Bosses (US):** stages 2-16, 21 fights (16 bosses, 5 mini-bosses), plus the first boss. All use the last boss slot.
+  All 16 bosses take the 90-frame timer after a hit; it is cut to 60 by the default setting and to 30 by Rapid.
+  Four mini-bosses have no such timer. The fifth (stage 8, closed core, 8 HP) could not be hit in the test.
+  Method: Zero is moved next to the boss each frame, so some runs ended with Zero pushed into a wall or pit; the script stopped at 0 HP each time.
+- **Bosses (J):** 4 sampled (stages 4, 11, 13, 16): same slot, same timers.
+- **Not checked:** Easy Mode, a normal playthrough, the European version.

@@ -468,7 +468,7 @@ local function load_ds(code, d, overrides)
   for i = 1, 4 do w8(0x027FFE0C + i - 1, code:byte(i)) end
   local z = 0x0214E7C4 - d
   local D = { Z = z, IGT = 0x02149F44 - d, GMODE = 0x02147094 - d, W = 0x0215211C - d, E = 0x02149FF8 - d,
-    BOSS = 0x0214EE78 - d, STAGE = 0x021464A0 - d, RECIPES = 0x02149F2C - d, PAL = 0x020349F4 }
+    BOSS = 0x0214EE78 - d, STAGE = 0x021452E8 - d, RECIPES = 0x02149F2C - d, PAL = 0x020349F4 }
   D.zero4 = function(on)
     w8(D.W + 8, on and 1 or 7); w8(D.W + 0x20, 1); w8(D.E + 8, 3); w8(D.E + 0x20, 30)
     w8(D.BOSS + 8, 2); w8(D.BOSS + 0x20, 29)
@@ -515,6 +515,9 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   w8(D.PAL + 2, 0xFF); w8(D.PAL + 3, 0x7F); D.step(1)
   check((r8(D.PAL + 2) | r8(D.PAL + 3) << 8) ~= 0x7FFF, code .. ": weapon takes the trait's color")
   w8(D.BOSS + 0xA4, 90); D.step(1); check(r8(D.BOSS + 0xA4) == 60, code .. ": boss invincibility 60")
+  w8(Z + 0xCC, 5); D.step(3); check(r8(Z + 0xCC) == 5, code .. ": no sub-tank refill in a stage")
+  w8(D.STAGE, 0x11); D.step(3)
+  check(r8(Z + 0xCC) == 0x20 and r8(Z + 0xCD) == 0xFF, code .. ": base refills owned sub-tanks only")
   -- Zero 1-3 or the collection's menu: the same memory holds something else
   D.zero4(false); writes = {}; D.step(200)
   check(next(writes) == nil and S.scene == "waiting" and not S.running, code .. ": nothing written while Zero 4 isn't running")

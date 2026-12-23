@@ -54,7 +54,7 @@ Zero 1-4 share one game code, so the script also checks three objects that only 
 | Game code (RAM header copy) | 080000AC | 027FFE0C: B6ZJ / B6ZE |
 | In-game time (u32) | 02035918 | 02149F44 (lives at -8, recipes at -0x18, as GBA) |
 | Game mode, 00 04 00 00 = play | 0202F610 | 02147094 |
-| Stage, 0x11 = base | 0202E910 | 021464A0 (seen: 0x11 base, 0x1D final area, 0x02 first stage) |
+| Stage, 0x11 = base | 0202E910 | 021452E8 (seen: 0x11 base, 0x01 first stage, 0x0D final area) |
 | Zero's object | 02036600 | 0214E7C4 |
 | Weapon objects | 02038110, 16 x 0xEC | 0215211C, 24 x 0xFC |
 | Enemy objects | 03004B80, 18 x 0xC4 | 02149FF8, 18 x 0xD4 |

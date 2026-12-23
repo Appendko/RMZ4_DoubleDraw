@@ -148,7 +148,7 @@ local GBA_O = {          -- offsets in an object
 local function ds_map(d)
   local zero = 0x0214E7C4 - d      -- Zero's object
   return {
-    IGT = 0x02149F44 - d, GMODE = 0x02147094 - d, ZMODE1 = zero + 0x11, STAGE = 0x021464A0 - d,
+    IGT = 0x02149F44 - d, GMODE = 0x02147094 - d, ZMODE1 = zero + 0x11, STAGE = 0x021452E8 - d,
     TANKS = zero + 0xCC, WTYPE = zero + 0xD0, WSUB = zero + 0xD1, WITEM = zero + 0xD3,
     ATTACK = zero + 0xEF, TYPEC = zero + 0xF0, AMMO = zero + 0xF6, WDISP = zero + 0x10A,
     READY = zero + 0x110, RECIPES = 0x02149F2C - d,
