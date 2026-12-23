@@ -1,7 +1,7 @@
 # Rockman Zero 4 Double Draw (Z4DD)
 
 A Z-Knuckle weapon randomizer: every 30 seconds of play, Zero gets **two new Z-Knuckle weapons** in
-**Rockman Zero 4** (GBA, Japanese release), running in **mGBA** or **BizHawk** on Windows.
+**Rockman Zero 4** on GBA (**mGBA** or **BizHawk**) or in the DS *Zero Collection* (**BizHawk**), on Windows.
 R switches between the two. An OBS overlay shows both weapons and the time to the next draw.
 
 ![Countdown bar](docs/media/bar.png)
@@ -22,9 +22,15 @@ captured from the game. It is one Lua script: no Python or other installs needed
 
 Tested with mGBA 0.10.5, mGBA 0.11 (development build 2026-12-13) and BizHawk 2.11.1, all on
 Windows 11.
-Supported ROMs: the Japanese *Rockman Zero 4* (game code `B4ZJ`) and the US *Mega Man Zero 4*
-(`B4ZE`); both use the same memory addresses. With any other game, including the European
-release and the Legacy Collection, the script writes nothing. The weapon names in the overlay
+Supported games (the script finds out by itself which one is running):
+
+| Game | mGBA | BizHawk |
+|---|---|---|
+| GBA *Rockman Zero 4* (J, `B4ZJ`), *Mega Man Zero 4* (US, `B4ZE`) | yes | yes |
+| DS *Rockman Zero Collection* (J, `B6ZJ`), *Mega Man Zero Collection* (US, `B6ZE`), new in 1.2 | no (mGBA can't run DS games) | yes |
+
+In the DS collection, only Zero 4 is changed; during Zero 1-3 and in the menus the script waits.
+With any other game, including the European releases and the Legacy Collection, it writes nothing. The weapon names in the overlay
 come from the wikis, so on the US game they can differ from the in-game English names.
 
 ## What it does

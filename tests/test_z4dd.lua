@@ -451,6 +451,77 @@ check(holding(S.pair[1]), "BizHawk: weapon written over the System Bus")
 check(screen_lines == 0, "BizHawk: nothing drawn on the game screen")
 check(Z4DD.dir == "lua", "BizHawk: script folder from debug.getinfo (" .. tostring(Z4DD.dir) .. ")")
 
+---------------------------------------------------------------- DS: Zero Collection (BizHawk)
+-- Same layout as in work on the real game (docs/memory_map.md); US = J - 0x1D00 except the colors.
+local function load_ds(code, d, overrides)
+  clear_hosts()
+  mem, writes = {}, {}
+  frame_cb, stop_cb = nil, nil
+  local function bus(name) assert(name == "ARM9 System Bus", "DS memory needs the ARM9 bus") end
+  memory = {
+    read_u8 = function(a, n) bus(n); return r8(a) end,
+    read_u32_le = function(a, n) bus(n); return r32(a) end,
+    write_u8 = function(a, v, n) bus(n); writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
+  }
+  event = { onframeend = function(fn) frame_cb = fn end, onexit = function(fn) stop_cb = fn end }
+  emu = { getsystemid = function() return "NDS" end }
+  for i = 1, 4 do w8(0x027FFE0C + i - 1, code:byte(i)) end
+  local z = 0x0214E7C4 - d
+  local D = { Z = z, IGT = 0x02149F44 - d, GMODE = 0x02147094 - d, W = 0x0215211C - d, E = 0x02149FF8 - d,
+    BOSS = 0x0214EE78 - d, STAGE = 0x021464A0 - d, RECIPES = 0x02149F2C - d, PAL = 0x020349F4 }
+  D.zero4 = function(on)
+    w8(D.W + 8, on and 1 or 7); w8(D.W + 0x20, 1); w8(D.E + 8, 3); w8(D.E + 0x20, 30)
+    w8(D.BOSS + 8, 2); w8(D.BOSS + 0x20, 29)
+  end
+  D.zero4(true)
+  w32(D.IGT, 90000); w32(D.GMODE, 0x400)
+  for i, v in ipairs({ 1, 0, 0, 1 }) do w8(z + 0x10 + i - 1, v) end
+  for i, v in ipairs({ 0xFF, 0xFF, 0x20, 0xFF }) do w8(z + 0xCC + i - 1, v) end
+  w8(z + 0xD0, 1); w8(z + 0xEF, 1); w8(z + 0x10A, 2)
+  D.step = function(n) for _ = 1, n or 1 do w32(D.IGT, r32(D.IGT) + 1); frame_cb() end end
+  D.holding = function(w) return r8(z + 0xD0) == w.type and r8(z + 0xD3) == w.item end
+  Z4DD_OVERRIDES = overrides
+  dofile(SCRIPT)
+  return D
+end
+
+for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
+  local D = load_ds(code, d, { STREAM_FILE = "", PERIOD = 2, TRAITS = true })
+  local S, Z = Z4DD.state, D.Z
+  local function w(id) for _, x in ipairs(Z4DD.pool) do if x.id == id then return x end end end
+  D.step(3)
+  check(D.holding(S.pair[1]), code .. ": weapon written")
+  check(r8(Z + 0xD1) == S.pair[1].type and r8(Z + 0xEF) == 2 and r8(Z + 0xF6) == 0xFF, code .. ": sub weapon, attack C, ammo")
+  check(r8(Z + 0xCF) == 0 and r8(D.RECIPES) == 0x0F, code .. ": free sub-tank and recipes")
+  w8(Z + 0xF0, 1); D.step(10)
+  check(S.slot == 2 and D.holding(S.pair[2]), code .. ": R switches")
+  D.step(120); check(S.rolls == 1, code .. ": new draw after PERIOD")
+  w32(D.GMODE, 0x00010200); local left = S.remaining; D.step(30)
+  check(S.remaining == left and S.scene == "talk", code .. ": countdown waits in menus")
+  w32(D.GMODE, 0x400)
+  -- traits on a shot in the last slot
+  local function shot(trait)
+    S.pair = { w("0308"), w("0308") }; S.traits = { trait, trait }; S.remaining = 9999
+    local a = D.W + 23 * 0xFC
+    w8(a + 0x0A, 0); D.step(1)
+    w8(a + 8, 1); w32(a + 0x84, 0x02191D04); w8(0x02191D04 + 3, 6); w8(a + 0xBA, 0)
+    w32(a + 0x68, 0x600); w32(a + 0x6C, 0); w8(a + 0x0A, 1); D.step(1)
+    return a
+  end
+  local a = shot(Z4DD.traits.swift); check(r32(a + 0x68) == 0xC00, code .. ": swift shot")
+  a = shot(Z4DD.traits.heavy)
+  check(r8(a + 0xBB) == 12 and r8(a + 0xBA) & 1 == 1 and r32(a + 0x68) == 0x300, code .. ": heavy shot")
+  a = shot(Z4DD.traits.ice); check(r8(a + 0xBC) == 3 and r8(a + 0xBA) & 2 == 2, code .. ": ice shot")
+  w8(D.PAL + 2, 0xFF); w8(D.PAL + 3, 0x7F); D.step(1)
+  check((r8(D.PAL + 2) | r8(D.PAL + 3) << 8) ~= 0x7FFF, code .. ": weapon takes the trait's color")
+  w8(D.BOSS + 0xA4, 90); D.step(1); check(r8(D.BOSS + 0xA4) == 60, code .. ": boss invincibility 60")
+  -- Zero 1-3 or the collection's menu: the same memory holds something else
+  D.zero4(false); writes = {}; D.step(200)
+  check(next(writes) == nil and S.scene == "waiting" and not S.running, code .. ": nothing written while Zero 4 isn't running")
+  D.zero4(true); D.step(3); check(D.holding(S.pair[S.slot]), code .. ": back in Zero 4: runs again")
+end
+clear_hosts()
+
 ---------------------------------------------------------------- other ROMs
 game_reset()
 set_game("B4ZP")                                 -- e.g. the European Mega Man Zero 4

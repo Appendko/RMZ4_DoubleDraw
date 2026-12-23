@@ -1,6 +1,7 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 1.1)                         #
+-- #  Rockman Zero 4 Double Draw (Z4DD 1.2)                         #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
+-- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
 -- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
 -- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
 -- #  mGBA 0.10.5, mGBA 0.11 (dev build 2026-12-13), BizHawk 2.11.1 #
@@ -105,10 +106,9 @@ if type(Z4DD_OVERRIDES) == "table" then
   for k, v in pairs(Z4DD_OVERRIDES) do SETTINGS[k] = v end
 end
 
--- Rockman Zero 4 (J) B4ZJ and Mega Man Zero 4 (US) B4ZE share these addresses.
+-- GBA: Rockman Zero 4 (J) B4ZJ and Mega Man Zero 4 (US) B4ZE share these addresses.
 -- Verified addresses and values: docs/memory_map.md.
-local A = {
-  GAME     = 0x080000AC, -- 4 bytes game code in the ROM header (GAMES below)
+local GBA = {
   IGT      = 0x02035918, -- u32 in-game time, frames; stops at title, pause, death, loading
   GMODE    = 0x0202F610, -- u8 x4 game mode; 00 04 00 00 = free play (stage or base)
   ZMODE1   = 0x0203660D, -- Zero's mode byte 1: 0x04 dying, 0x09 talking, 0x0A teleporting
@@ -130,17 +130,50 @@ local A = {
   BOSS     = 0x0203A440, -- boss object
   WPALETTE = 0x03002D00, -- u16 x16 colors of Zero's weapon and its shots (sprite palette 2); the game
                          -- copies this buffer to the palette every frame
+  WPOOL_N = 16, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
 }
-local WPOOL_N, WPOOL_SIZE, EPOOL_N, EPOOL_SIZE = 16, 0xEC, 18, 0xC4
-local O = {              -- offsets in an object
+local GBA_O = {          -- offsets in an object
   KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, X = 0x54, Y = 0x58, VX = 0x5C, VY = 0x60,
   BODY = 0x74,           -- hit body; its first word points to the hit data in ROM
   OPPONENT = 0x80,       -- body of the object it last touched
   HP = 0xA4,
   OVERRIDE = 0xAA,       -- 1 = use DAMAGE below, 2 = use ELEMENT, not the ROM values
   DAMAGE = 0xAB, ELEMENT = 0xAC,
+  LAMP_Y = 0xB8, BEND_Y = 0xC0,   -- start height of Lamp Burner / Bend Laser
+  HITDATA = 0x08,        -- hit data is in ROM: first byte of its address
 }
-local GAMES = { B4ZJ = "Rockman Zero 4 (J)", B4ZE = "Mega Man Zero 4 (US)" }
+
+-- DS: Rockman Zero Collection / Mega Man Zero Collection. Same data in the same order, at other
+-- addresses; in the US version everything but the colors is 0x1D00 lower.
+local function ds_map(d)
+  local zero = 0x0214E7C4 - d      -- Zero's object
+  return {
+    IGT = 0x02149F44 - d, GMODE = 0x02147094 - d, ZMODE1 = zero + 0x11, STAGE = 0x021464A0 - d,
+    TANKS = zero + 0xCC, WTYPE = zero + 0xD0, WSUB = zero + 0xD1, WITEM = zero + 0xD3,
+    ATTACK = zero + 0xEF, TYPEC = zero + 0xF0, AMMO = zero + 0xF6, WDISP = zero + 0x10A,
+    READY = zero + 0x110, RECIPES = 0x02149F2C - d,
+    WPOOL = 0x0215211C - d, WPOOL_N = 24, WPOOL_SIZE = 0xFC,
+    EPOOL = 0x02149FF8 - d, EPOOL_N = 18, EPOOL_SIZE = 0xD4,
+    BOSS = 0x0214EE78 - d, BOSS_INV = 0x0214EE78 - d + 0xA4,
+    WPALETTE = 0x020349F4,
+    -- The collection has one game code for Zero 1-4: { object, kind, slot ID } that only Zero 4 has here
+    ZERO4 = { { 0x0215211C - d, 1, 1 }, { 0x02149FF8 - d, 3, 30 }, { 0x0214EE78 - d, 2, 29 } },
+  }
+end
+local DS_O = {
+  KIND = 0x08, FLAGS = 0x0A, UID = 0x20, X = 0x60, Y = 0x64, VX = 0x68, VY = 0x6C,
+  BODY = 0x84, OPPONENT = 0x90, HP = 0xB4, OVERRIDE = 0xBA, DAMAGE = 0xBB, ELEMENT = 0xBC,
+  LAMP_Y = 0xC8, BEND_Y = 0xD0, HITDATA = 0x02,
+}
+
+local GAMES = {
+  B4ZJ = { "Rockman Zero 4 (J)", GBA, GBA_O },
+  B4ZE = { "Mega Man Zero 4 (US)", GBA, GBA_O },
+  B6ZJ = { "Rockman Zero Collection (J, DS)", ds_map(0), DS_O },
+  B6ZE = { "Mega Man Zero Collection (US, DS)", ds_map(0x1D00), DS_O },
+}
+local CODE_GBA, CODE_DS = 0x080000AC, 0x027FFE0C   -- where the 4-letter game code is
+local A, O = GBA, GBA_O            -- the running game's addresses (set in find_game)
 local GMODE_PLAY = 0x00000400   -- bytes 00 04 00 00, read as a little-endian u32
 local ZMODE_BUSY = { [0x04] = true, [0x09] = true, [0x0A] = true }
 local BASE_STAGE = 0x11
@@ -162,6 +195,7 @@ local READY_RESET = {
 ---------------------------------------------------------------------- emulator adapter
 local M = {}            -- memory: r8, r32, w8
 local host = nil        -- "bizhawk" or "mgba"
+local on_ds = function() return false end
 local function log(msg)
   if console and console.log and host == "mgba" then console:log("[Z4DD] " .. msg)
   else print("[Z4DD] " .. msg) end
@@ -170,6 +204,11 @@ end
 if memory and memory.read_u8 and event then
   host = "bizhawk"
   local BUS = "System Bus"
+  on_ds = function()
+    local ds = emu and emu.getsystemid and emu.getsystemid() == "NDS"
+    BUS = ds and "ARM9 System Bus" or "System Bus"
+    return ds
+  end
   M.r8  = function(a) return memory.read_u8(a, BUS) end
   M.r32 = function(a) return memory.read_u32_le(a, BUS) end
   M.w8  = function(a, v) memory.write_u8(a, v, BUS) end
@@ -259,7 +298,7 @@ local function strong_bomb(w) return w.type == 5 and (tonumber(w.power:match("%d
 local STRAIGHT = { ["030C"] = true }
 for id in ("0302 0303 0304 0308 030A 030D 030E 030F 0505 0507 0508"):gmatch("%x+") do STRAIGHT[id] = true end
 -- Lamp Burner and Bend Laser: the game sets the height every frame from a start height kept here
-local START_Y = { ["0304"] = 0xB8, ["030E"] = 0xC0 }
+local START_Y = { ["0304"] = "LAMP_Y", ["030E"] = "BEND_Y" }
 
 local function trait_choices(w)
   if NO_DAMAGE[w.id] then return {} end
@@ -438,17 +477,17 @@ end
 local function read_shots()
   local active, wtype = S.traits[S.slot], S.pair[S.slot].type
   local flies = wtype == 3 or wtype == 5
-  for i = 0, WPOOL_N - 1 do
-    local a = A.WPOOL + i * WPOOL_SIZE
+  for i = 0, A.WPOOL_N - 1 do
+    local a = A.WPOOL + i * A.WPOOL_SIZE
     local defs = M.r32(a + O.BODY)
     clear_speed(shots[i], a)
-    if M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= 0x08 or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
+    if M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= O.HITDATA or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
       shots[i] = nil                       -- not an attack of Zero's
     else
       -- The ID byte belongs to the slot, not to the shot: a slot that comes back to life is a new shot
       local s, live = shots[i], M.r8(a + O.FLAGS) & 1 == 1
       if not s or (live and not s.live) then s = { trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id],
-        straight = STRAIGHT[S.pair[S.slot].id], start_y = START_Y[S.pair[S.slot].id] }; shots[i] = s end
+        straight = STRAIGHT[S.pair[S.slot].id], start_y = O[START_Y[S.pair[S.slot].id]] }; shots[i] = s end
       if not flies then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
       s.live = live
       s.over = M.r8(a + O.OVERRIDE)
@@ -465,7 +504,7 @@ local function correct_hit(key, a)
   local old = enemy_hp[key]
   if old and old.uid == uid and hp > 0 and hp < old.hp then
     local off = M.r32(a + O.OPPONENT) - O.BODY - A.WPOOL
-    local s = off >= 0 and off % WPOOL_SIZE == 0 and shots[off // WPOOL_SIZE]
+    local s = off >= 0 and off % A.WPOOL_SIZE == 0 and shots[off // A.WPOOL_SIZE]
     if s and s.trait.damage and not s.ours then
       hp = math.max(1, old.hp - scale(old.hp - hp, s.trait.damage))
       M.w8(a + O.HP, hp & 0xFF); M.w8(a + O.HP + 1, hp >> 8)
@@ -476,10 +515,10 @@ end
 
 local function traits_step()
   read_shots()
-  for i = 0, EPOOL_N - 1 do correct_hit(i, A.EPOOL + i * EPOOL_SIZE) end
+  for i = 0, A.EPOOL_N - 1 do correct_hit(i, A.EPOOL + i * A.EPOOL_SIZE) end
   correct_hit("boss", A.BOSS)
   for i, s in pairs(shots) do
-    local a, t = A.WPOOL + i * WPOOL_SIZE, s.trait
+    local a, t = A.WPOOL + i * A.WPOOL_SIZE, s.trait
     if s.live then
       local over = s.over
       if t.damage and s.natural > 0 and s.natural < 0xFF then
@@ -665,26 +704,50 @@ local function outputs_step(force)
 end
 
 ---------------------------------------------------------------------- main
--- Every address above is for this one ROM: with any other game, write nothing.
+-- The addresses above are for these games only: with any other game, write nothing.
 local function game_code()
-  local c = {}
+  local at, c = on_ds() and CODE_DS or CODE_GBA, {}
   for i = 0, 3 do
-    local b = M.r8(A.GAME + i)
+    local b = M.r8(at + i)
     c[i + 1] = (b >= 0x20 and b < 0x7F) and string.char(b) or "?"
   end
   return table.concat(c)
 end
 
-local function frame()
-  local code = game_code()
-  if not GAMES[code] then
-    if warned.game ~= code then
-      warned.game = code
-      log("game code " .. code .. " is not Rockman Zero 4 (J) B4ZJ or Mega Man Zero 4 (US) B4ZE: doing nothing")
-    end
-    return
+-- DS: Zero 1-3 and the collection's menu use the same memory for other things.
+local function zero4_running()
+  for _, z in ipairs(A.ZERO4 or {}) do
+    if M.r8(z[1] + O.KIND) ~= z[2] or M.r8(z[1] + O.UID) ~= z[3] then return false end
   end
-  if warned.found ~= code then warned.found = code; warned.game = nil; log(GAMES[code] .. " found: running") end
+  return true
+end
+
+local function find_game()
+  local code = game_code()
+  if code ~= warned.game then
+    warned.game = code
+    warned.zero4 = nil
+    last_igt, was_play, tinted, own_color, our_color = nil, false, false, {}, {}
+    forget_objects()
+    local g = GAMES[code]
+    if g then
+      A, O = g[2], g[3]
+      log(g[1] .. " found: running")
+    else
+      log("game code " .. code .. " is not Rockman Zero 4 (J) B4ZJ, Mega Man Zero 4 (US) B4ZE, "
+        .. "Rockman Zero Collection (J) B6ZJ or Mega Man Zero Collection (US) B6ZE: doing nothing")
+    end
+  end
+  if not GAMES[code] then return false end
+  if zero4_running() then warned.zero4 = nil; return true end
+  if not warned.zero4 then warned.zero4 = true; log("waiting for Zero 4 to start in the collection") end
+  last_igt, was_play, tinted = nil, false, false
+  S.running, S.scene = false, "waiting"
+  return false
+end
+
+local function frame()
+  if not find_game() then return outputs_step(false) end
   local scene = read_scene()
   if scene ~= "jump" then S.scene = scene end
   if scene == "jump" then was_play = false end   -- next play frame re-applies at once

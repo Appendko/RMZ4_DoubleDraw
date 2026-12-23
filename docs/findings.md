@@ -367,3 +367,20 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Result:** "looks perfectly fine": traits and colors work there too. The US ROM's code also holds the same
   palette buffer address (`0x03002AC0`, 109 uses in both ROMs).
 - **Known limit (user):** Ice on Water Gun sometimes has no effect: hits on a shot's first frame use the ROM's element.
+
+## 2026-12-23: Zero 4 in the DS Zero Collection (J and US)
+
+- **Setup:** BizHawk 2.11.1 (melonDS core), copies of the ROMs; J with the user's old save (all missions done), US from a new game.
+- **Result:** the port keeps the GBA version's data and its order. A few extra bytes per object push later fields back
+  (+0x10 from the hit body on), and the addresses are new (memory_map.md). There are 24 weapon slots instead of 16.
+- **Weapons (J):** all 54 stay equipped and fire. Every hit has the same damage as on GBA. No hit seen in that test for Vertical Shot, Lamp,
+  the five shields, Bound Tire, Joint Bomb, Burst Bomb and 3-Way Bomb: they passed the enemy or do no damage at range.
+- **Traits (J):** Swift 2x, Heavy 0.5x speed and 2x damage, Rapid 0.5x damage, Wild up and down; fire, ice and thunder show on the enemy.
+- **Boss (US, first boss):** last of 5 boss slots, 64 HP as on GBA; invincibility 90 / 60 / Rapid 30 gave 3 / 5 / 12 hits in 360 frames.
+- **Zero 1-3 and menus (J):** 0 writes, from a fresh start and right after quitting Zero 4. After Zero 4, its old data can stay in
+  memory (seen with Zero 3); then the in-game time, which stands still, keeps the script quiet.
+- **Death (J):** nothing written from 0 HP until control returns; the weapon is still there.
+- **Random input, 5 s draws:** J 7000 frames, US 5000 + 1500 in the boss room: no error, a lost weapon back after 30 frames,
+  no attack longer than 69 frames.
+- **GBA after the merge:** BizHawk, 5 weapons x 5 traits: same numbers as 1.1 (random Wild angles aside). mGBA dev build: draws in play.
+- **Not checked:** other bosses, Easy Mode, sub-tank refill in the DS base, a normal playthrough, the European version.

@@ -104,3 +104,12 @@ that project never called Core methods (only adapter read/write).
 | `keysRead` callbacks fire, but keys added with `emu:addKeys` from them did not open the title menu (not investigated) | title screen test |
 | Savestates from the 0.11 dev build (`.ss0`) do not load | `emu:loadStateFile` returned false |
 | Relative paths in `io.open` resolve against the process's working directory, not the script's folder | why z4dd.lua builds full paths |
+
+## Working folder and DS (checked 2026-12-23)
+
+| Fact | How checked |
+|---|---|
+| mGBA dev build: the working folder is where mGBA was started from. `io.open` fails on full paths with Chinese/Japanese characters, but relative paths work | probe script, code page 950 |
+| BizHawk: the working folder is the script's folder, at load and in frame callbacks; relative paths work in folders with Chinese/Japanese names. `debug.getinfo` gives only `main` | same |
+| BizHawk DS: `emu.getsystemid()` = `NDS`; use the `ARM9 System Bus` domain; the game code is also at `0x027FFE0C` in RAM | J and US Zero Collection |
+| BizHawk DS: `joypad.setanalog` did not move the touch position in our tests; buttons work | pause menu |

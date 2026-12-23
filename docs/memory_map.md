@@ -43,6 +43,38 @@ and add new candidates: HP `0x020366A4`, lives `0x02035910`, invincibility `0x02
 | `0x0203A4D4` | u8 | **Boss invincibility timer** (boss entity, 0x10 before its HP): the game sets 90 on each hit and counts it down (it pauses during some boss moves); the boss can't be hit while it is not 0 | 2026-12-21, user's `boss_low` state, the first stage's boss (HP written back to 64), B pressed every 10 frames for 6 s: limit off → 4 hits, 60 → 6, 30 → 8 (findings.md) |
 | `0x0203A4E4` | u8 | **Boss HP**: 64 = full (first stage's boss), 1 in `boss_low`; 0 starts the defeat | Same; 1 → 0 on the killing hit |
 
+## DS: Zero 4 in Rockman Zero Collection / Mega Man Zero Collection
+
+Found and checked 2026-12-23 in BizHawk 2.11.1 (findings.md). Addresses are on the `ARM9 System Bus`.
+US address = J address - `0x1D00`, except the weapon colors and the game code (same in both).
+Zero 1-4 share one game code, so the script also checks three objects that only Zero 4 has at these places.
+
+| What | GBA | DS J |
+|---|---|---|
+| Game code (RAM header copy) | 080000AC | 027FFE0C: B6ZJ / B6ZE |
+| In-game time (u32) | 02035918 | 02149F44 (lives at -8, recipes at -0x18, as GBA) |
+| Game mode, 00 04 00 00 = play | 0202F610 | 02147094 |
+| Stage, 0x11 = base | 0202E910 | 021464A0 (seen: 0x11 base, 0x1D final area, 0x02 first stage) |
+| Zero's object | 02036600 | 0214E7C4 |
+| Weapon objects | 02038110, 16 x 0xEC | 0215211C, 24 x 0xFC |
+| Enemy objects | 03004B80, 18 x 0xC4 | 02149FF8, 18 x 0xD4 |
+| Boss objects | 0203A440 | 0214EAA8, 5 x 0xF4; first boss uses the last one, 0214EE78 |
+| Weapon colors (sprite palette 2) | 03002D00 | 020349F4 (whole sprite palette buffer 020349B4) |
+
+### Object layout: same fields, same order; extra bytes push later fields
+| Field | GBA | DS |
+|---|---|---|
+| kind, id, flags | 08 09 0A | same |
+| mode | 0C | 10 |
+| slot ID | 1C | 20 |
+| position x/y, speed x/y | 54 58 5C 60 | 60 64 68 6C |
+| hit body, opponent | 74, 80 | 84, 90 |
+| invincibility, HP | 94, A4 | A4, B4 |
+| override flags, damage, element | AA AB AC | BA BB BC |
+| Zero: tanks, weapon type/sub/item | BC, C0 C1 C3 | CC, D0 D1 D3 |
+| Zero: attack, switch, ammo, display, ready | DF E0 E6 FA 100 | EF F0 F6 10A 110 |
+From +0x74 on, everything is +0x10. Hit data pointers are 0x02xxxxxx (RAM), not ROM.
+
 ## TODO: from the original script, unverified
 
 "Use in script" says how the old script uses the address.
