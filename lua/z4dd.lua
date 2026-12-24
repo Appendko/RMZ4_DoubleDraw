@@ -1485,11 +1485,13 @@ function V.recoil_step(list, damage)
     recoil.o = nil
   end
   if now then
-    recoil.o = recoil.o or new_hitter(shield, damage, 0x1400, 0x1C00)
+    recoil.o = recoil.o or new_hitter(shield, damage, 0x2000, 0x1C00)
     -- Blade and Sharp Shield hit for 1 by themselves, and the enemy then takes no other hit: let ours through
     local own = M.r32(shield + O.OPPONENT)
     if pool_enemy(own) and M.r8(own + 0x18) & 1 == 1 then
       M.w8(own + 0x22, 0)
+    elseif own == A.BOSS + O.BODY and M.r8(shield + 0x8C) & 4 == 4 then   -- hit in this frame
+      M.w8(own + 0x20, 0); M.w8(own + 0x22, 0)
     end
   end
   if recoil.o then
@@ -1577,7 +1579,8 @@ end
 (function()   -- a function, because Lua allows only 200 local names in one
 local SOLID, SOLID_N, SOLID_ID = 0xC4, 22, 0xFF       -- size, number, our ID
 local AREA = 0xA0                                     -- unused part of the slot: x, y, width, height
-local WAIT, FLY, SPEED, HALF = 90, 120, 640, 15 * 256 -- frames, frames, 2.5 px per frame, half its width
+local WAIT, FLY, SPEED, HALF = 90, 120, 896, 15 * 256 -- frames, frames, 3.5 px per frame, half its width
+local AT_WALL, BLINK = 60, 30                         -- frames it stays at a wall; frames it blinks at the end of a flight
 -- How each shield lies: angle, pixels from its top side to its middle
 local LIES = { [0] = { 64, 8 }, { 64, 5 }, { 0, 15 }, { 192, 8 }, { 192, 8 } }
 local carpet, used, switch = nil, false, nil
@@ -1627,6 +1630,7 @@ local function remove_floor(o, old)
 end
 
 function V.carpet_forget() carpet, used, switch = nil, false, nil end
+function V.carpet_pause() if carpet then carpet.look = nil end end
 function V.carpet_end(shield)
   local c = carpet
   carpet = nil
@@ -1634,7 +1638,7 @@ function V.carpet_end(shield)
   local list = solids()
   for _, a in ipairs(list or {}) do if a == c.o then remove_floor(a, c.old) end end
   if shield then
-    for i, v in pairs(c.look) do M.w32(shield + i, v) end
+    for i, v in pairs(c.look or {}) do M.w32(shield + i, v) end
     M.w8(shield + 0x0B, c.flags2)
   end
 end
@@ -1662,19 +1666,21 @@ function V.carpet_step(shield)
     local o, old = new_floor(x, y)
     if not o then return end
     used = true
-    carpet = { o = o, old = old, x = x, y = y, dir = dir, age = 0, fly = nil, speed = 0, stuck = 0, look = {} }
-    for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50 }) do carpet.look[i] = M.r32(shield + i) end
-    carpet.flags2 = M.r8(shield + 0x0B)
+    carpet = { o = o, old = old, x = x, y = y, dir = dir, age = 0, fly = nil, speed = 0, stuck = 0 }
   end
   local c = carpet
   if not c then return end
+  if not c.look then
+    c.look, c.flags2 = {}, M.r8(shield + 0x0B)
+    for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50 }) do c.look[i] = M.r32(shield + i) end
+  end
   c.age = c.age + 1
   local on = walks and math.abs(zy - c.y) < 256 and math.abs(zx - c.x) < HALF + 6 * 256
   if on and not c.fly then c.fly = 0 end
   if c.fly then
     c.fly = c.fly + 1
     c.stuck = on and c.speed > 256 and zx == c.zx and c.stuck + 1 or 0   -- Zero is at a wall
-    if c.stuck > 2 then c.wall = true end
+    if c.stuck > 2 and not c.wall then c.wall = true; c.fly = math.max(c.fly, FLY - AT_WALL) end
     c.speed = c.wall and 0 or math.min(SPEED, c.fly * 32)
     c.x = c.x + c.dir * c.speed
   end
@@ -1687,7 +1693,8 @@ function V.carpet_step(shield)
   w16(shield + 0x50, 256); w16(shield + 0x52, 256)
   M.w8(shield + 0x0B, M.r8(shield + 0x0B) | 1)
   M.w8(shield + 0x24, lies[1])
-  M.w8(shield + O.FLAGS, 0x5F)                        -- the same way round for left and right
+  local gone = c.fly and FLY - c.fly < (c.wall and AT_WALL + 1 or BLINK) and c.fly % 8 >= 4
+  M.w8(shield + O.FLAGS, gone and 0x5E or 0x5F)       -- the same way round for left and right; blinks
   M.w32(shield + 0x48, M.r32(shield + 0x48) | 0x100000); M.w8(shield + 0x4C, M.r8(shield + 0x4C) | 1)
 end
 end)()
@@ -1702,13 +1709,12 @@ function V.forget()
 end
 
 -- End every copy, give the weapon its own look back
-local function end_copies(list)
+local function end_copies(list, paused)             -- paused: the carpet waits for its new shield
   local live = {}
   for _, a in ipairs(list) do live[a] = true end
   for a in pairs(giants) do giant_end(a, live[a]) end
   orbit_end()
-  V.carpet_end(barrier and live[barrier.o] and barrier.o)
-  V.carpet_forget()
+  if paused then V.carpet_pause() else V.carpet_end(barrier and live[barrier.o] and barrier.o); V.carpet_forget() end
   V.recoil = nil
   if barrier and live[barrier.o] then M.w32(barrier.o + 0x14, NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
@@ -1718,7 +1724,11 @@ end
 -- Not in play: a pause changes nothing, everything else ends the copies
 function V.wait(scene)
   if not A.WLIST then return end
-  if scene == "stopped" then stopped_for = stopped_for + 1; return end
+  local menu = M.r32(A.GMODE) & 0xFFFF               -- the pause menu opens (00 05), is open (01 xx), closes (00 06)
+  if scene == "stopped" or scene == "talk" and (menu & 0xFF == 1 or menu == 0x0500 or menu == 0x0600) then
+    stopped_for = stopped_for + 1
+    return
+  end
   if scene == "jump" then V.forget()               -- other objects now
   elseif next(copies) then
     local list = objects()
@@ -1751,7 +1761,8 @@ function V.step()
   if gemini and gemini.body and not copies[gemini.body] then gemini.body = nil end
 
   local weapon = S.rolls * 2 + S.slot
-  if (last_weapon and weapon ~= last_weapon) or stopped_for > 10 then end_copies(list) end
+  local new = last_weapon and weapon ~= last_weapon
+  if new or stopped_for > 10 then end_copies(list, not new) end
   last_weapon, stopped_for = weapon, 0
 
   local trait = S.traits[S.slot]

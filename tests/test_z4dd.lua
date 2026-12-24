@@ -748,6 +748,10 @@ do
   local x1 = s32(fl + 0x54); ride(60); check(s32(fl + 0x54) - x1 > 100 * 256 and s32(cs + 0x54) == s32(fl + 0x54), "Carpet: flies with Zero on it")
   ride(70); check(not floor_of() and r32(fl + 0x14) == FREE and r8(fl + 11) == 0 and r8(fl + 0x40) == 0x55, "Carpet: ends after 2 seconds, the slot is given back")
   check(r32(cs + 0x38) == draw and s32(cs + 0x54) == s32(Z + 0x54) + 17 * 256, "Carpet: floats again")
+  carpet_begin(); press(); fl = floor_of(); w32(A.GMODE, 0x00000500); game(1); w32(A.GMODE, 0x00010101); game(2); igt_running = false; game(30); igt_running = true
+  w32(A.GMODE, 0x01000600); game(2); w32(A.GMODE, 0x00000400); game(8)
+  check(floor_of() == fl and ours()[1] and r8(ours()[1] + 0x24) == 64 and s32(ours()[1] + 0x54) == s32(fl + 0x54) and #ours() == 1, "Carpet: still there after a pause")
+  local before = r32(ours()[1] + 0x38); press(); check(not floor_of() and before == 0x08002E69 and r32(ours()[1] + 0x38) ~= before, "Carpet: and floats again as usual")
   carpet_begin(); press(); press(); check(not floor_of(), "Carpet: R again takes it back")
   carpet_begin(); w8(A.ZMODE + 1, 1); press(); fl = floor_of(); check(fl and s32(fl + 0x58) == s32(Z + 0x58) + 16 * 256, "Carpet: in the air under Zero")
   game(100); check(not floor_of(), "Carpet: gone when nobody gets on")
@@ -755,6 +759,10 @@ do
   w8(A.ZMODE + 1, 0); game(1); press(); check(floor_of(), "Carpet: again after the ground")
   fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); game(30); local x2 = s32(fl + 0x54); game(5)
   check(s32(fl + 0x54) == x2, "Carpet: stops when Zero is at a wall")
+  local seen = {}; for _ = 1, 16 do game(1); seen[r8(ours()[1] + 10)] = true end
+  check(seen[0x5E] and seen[0x5F], "Carpet: blinks there"); game(12); check(floor_of(), "Carpet: stays a moment at the wall")
+  game(20); check(not floor_of(), "Carpet: gone after 1 second at the wall")
+  w32(Z + 0x58, 0x18000); game(2); solid_reset(); press(); fl = floor_of()
   w8(A.ZMODE + 1, 9); game(1); w8(A.ZMODE + 1, 0); check(r32(fl + 0x14) == FREE, "Carpet: dialogue ends it")
   carpet_begin(); press(); fl = floor_of(); w32(A.IGT, r32(A.IGT) + 500); game(3); check(r32(fl + 0x14) == FREE, "Carpet: a floor from a savestate is freed")
   carpet_begin(); press(); fl = floor_of(); w32(fl + 4, 0); game(3); check(r8(fl + 9) == 0xFF, "Carpet: a wrong list is left alone")
@@ -781,6 +789,8 @@ do
   check(r8(EN + BODYOFF + 0x22) == 0 and r8(EN + BODYOFF + 0x18) == 1, "Recoil: the shield's own small hit does not stop the real one")
   w8(EN + 10, 0); x1 = s32(EN + 0x54); game(3); check(s32(EN + 0x54) == x1, "Recoil: not an enemy that is gone")
   game(30); parry(); w32(h + 0x80, 0x0203A440 + BODYOFF); w32(0x0203A440 + 0x54, 0x24000); game(3); check(s32(0x0203A440 + 0x54) == 0x24000, "Recoil: a boss is not pushed")
+  game(40); parry(); w32(s + 0x80, 0x0203A440 + BODYOFF); w8(s + 0x8C, 4); w8(A.BOSS_INV, 60); game(1); check(r8(A.BOSS_INV) == 0, "Recoil: nor on a boss")
+  w8(s + 0x8C, 0); w8(A.BOSS_INV, 60); game(1); check(r8(A.BOSS_INV) ~= 0, "Recoil: a boss hit by something else stays protected")
   game(30); parry(); w8(A.ZMODE + 1, 9); game(2); w8(A.ZMODE + 1, 0); check(#ours() == 0, "Recoil: gone in a dialogue")
 
   -- Giant shield: twice as large, and so are its two areas

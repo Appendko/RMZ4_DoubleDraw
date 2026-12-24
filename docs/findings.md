@@ -669,3 +669,14 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
   30 frames without. All five shields with one enemy: pressing hits each time, holding once, an enemy that comes later is only blocked.
 - Blade and Sharp Shield hit for 1 by themselves in the first frame. The enemy's hit body then has +0x22 (level it is protected from) = 1;
   set to 0, our hit goes through in the next frame and the enemy still flinches (clearing its status too stops that).
+
+## 2026-12-24: tests of Recoil and Carpet (hidden)
+- **Carpet ride with buttons only, right and left:** J 134 rides in 67 places (all 16 stages), US 30 in 15: lists right, no script errors, Zero never
+  stuck. What looked stuck were boss doors and a boss intro (the same without a carpet). It passes slopes and carries him over cliffs.
+- **During a ride:** re-draw at 6 moments (he drops), re-draw to another Carpet (R makes a new one), death, stage change, savestate, R again and
+  again, SELECT, dash jump, ten traits of the other weapon: right.
+- **Found and fixed:** a pause removed the carpet (the first pause frame has game mode 00 05); a boss hit by Blade or Sharp Shield's own 1 damage
+  took no parry (its invincible timer is cleared in that frame); the parry was 2 px too short for the last boss's weak spot (now 32 px wide).
+- **Changed (user):** 3.5 px a frame; at a wall it blinks and is gone after 1 second; a re-draw takes it away at once, also over a pit.
+- Parry on 9 bosses and mini bosses (J) and 3 (US): 4 of 8 damage, as bosses halve it; none pushed.
+- **mGBA 0.11 dev:** all five shields with both traits: 60 fps, 0.2 ms a frame. Not tested: mGBA 0.10.5, ladders.
