@@ -686,5 +686,15 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - One full ride with buttons (J, stage 1): 637 frames from R to the end, 2052 px. Most rides end earlier at a wall or on higher ground.
 - Long rides: J 55 in 28 places, US 15 in 8 (part of the planned list, the runs hit their time limit): lists right, no script errors.
 - At a boss door the script is stopped while the game moves Zero, so the empty carpet stays that much longer. Harmless.
-- **Jumping on a flying carpet:** it is faster than Zero's walking jump. Straight up or a jump forward: he comes down behind it; a dash jump
-  forward lands on it again (stage 1).
+- **Jumping on a flying carpet** without momentum: it is faster than Zero's walking jump, only a dash jump forward lands on it again.
+
+## 2026-12-24: Carpet: up, down and momentum (hidden)
+- User: up/down as Rush Jet in MM9/MM10 (much slower than forward), and Zero keeps the carpet's speed in a jump. 1 px against 3.5 px a frame.
+- **The stage's blocks** (J and US the same, layout as in Zero 3): 0x02000C68 pointer to the kinds (u16), camera x, y at +0x10, stage ID at +0x18,
+  0x02001290 = +0x628: u16 width in blocks, u16, then block numbers. Kind: bits 0-3 shape (0 empty, 1 full, 15 ladder), bit 4 spikes, bit 15 open
+  from below. Checked in 10 places: solid under Zero's feet, empty at his body.
+- **Held buttons:** 0x0202E914 (u16, as KEYINPUT but 1 = pressed), J and US.
+- **A floor that lifts Zero into a ceiling kills him** (Zero 3 source; seen in stage 0A with our check switched off). So: no climbing within
+  4 px of a block, and not above the screen.
+- Flying up, buttons only: J 82 places, US 16: nobody crushed, lists right, no script errors. Down stops above floors; over water Down can drown him.
+- Jumps straight up in stage 1: 4 of 4 landed on the carpet; holding forward too long walks off its front, holding back leaves it.

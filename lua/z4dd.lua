@@ -140,6 +140,10 @@ local GBA = {
   SLIST    = 0x0202FF10, -- the same for solid objects (moving floors...), 22 slots
   SPOOL    = 0x02038FD0,
   ZOBJ     = 0x02036600, -- Zero's object
+  KEYS     = 0x0202E914, -- u16 held buttons (bit 6 up, 7 down)
+  TILEKIND = 0x02000C68, -- pointer to the kinds of the stage's blocks (u16 each)
+  CAMERA_Y = 0x02000C7C, -- s32 middle of the screen, 256 = 1 pixel
+  TILES    = 0x02001290, -- u16 stage width in blocks of 16 pixels, u16, then the number of every block, row by row
   VRAM     = 0x06010000, -- sprite pictures, 32 bytes per tile
   NOT_SHOT = { [0x08853BAC] = true, [0x08853B4C] = true },  -- hit data of objects that are no attack
   THROWN_END = 0x08040D9D,  -- update function of a thrown-away weapon that disappears
@@ -1580,10 +1584,22 @@ end
 local SOLID, SOLID_N, SOLID_ID = 0xC4, 22, 0xFF       -- size, number, our ID
 local AREA = 0xA0                                     -- unused part of the slot: x, y, width, height
 local WAIT, FLY, SPEED, HALF = 90, 600, 896, 15 * 256 -- frames it stays without Zero, frames it flies, 3.5 px per frame, half its width
+local CLIMB = 256                                     -- up and down, 1 px per frame
 local AT_WALL, BLINK = 60, 30                         -- frames it stays at a wall; frames it blinks at the end of a flight
 -- How each shield lies: angle, pixels from its top side to its middle
 local LIES = { [0] = { 64, 8 }, { 64, 5 }, { 0, 15 }, { 192, 8 }, { 192, 8 } }
 local carpet, used, switch = nil, false, nil
+
+-- Is there a wall, floor or ceiling of the stage at x, y? Slopes count as whole blocks. nil: can't tell
+local function block(x, y, thin)                    -- thin: floors open from below count too
+  local wide, kinds, tx, ty = r16(A.TILES), M.r32(A.TILEKIND), x >> 12, y >> 12
+  if wide == 0 or wide > 1905 or kinds >> 25 ~= 4 or tx < 0 or ty < 0 or tx >= wide or 2 * (wide * ty + tx) >= 178200 then return nil end
+  local kind = r16(kinds + 2 * r16(A.TILES + 4 + 2 * (wide * ty + tx)))
+  return kind & 15 ~= 0 and (kind & 0x8000 == 0 or thin and kind & 15 ~= 15)
+end
+local function free_at(x, y, reach, thin)           -- the row y, from x - reach to x + reach
+  return block(x - reach, y, thin) == false and block(x, y, thin) == false and block(x + reach, y, thin) == false
+end
 
 local function solids()
   local head = A.SLIST + 0x14
@@ -1675,7 +1691,7 @@ function V.carpet_step(shield)
     for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50 }) do c.look[i] = M.r32(shield + i) end
   end
   c.age = c.age + 1
-  local on = walks and math.abs(zy - c.y) < 256 and math.abs(zx - c.x) < HALF + 6 * 256
+  local on = walks and math.abs(zy - c.y) < 640 and math.abs(zx - c.x) < HALF + 6 * 256
   if on and not c.fly then c.fly = 0 end
   c.off = on and 0 or (c.off or 0) + 1               -- nobody on it
   if c.fly then
@@ -1684,6 +1700,26 @@ function V.carpet_step(shield)
     if c.stuck > 2 and not c.wall then c.wall = true; c.fly = math.max(c.fly, FLY - AT_WALL) end
     c.speed = c.wall and 0 or math.min(SPEED, c.fly * 32)
     c.x = c.x + c.dir * c.speed
+    -- Up and down. The game kills Zero when a floor lifts him into a ceiling, so it stops before one.
+    local keys = r16(A.KEYS) & 0xC0
+    if on and not c.wall and keys == 0x40 and zy - 34 * 256 > r32s(A.CAMERA_Y) - 80 * 256
+      and free_at(zx + c.dir * c.speed, zy - 34 * 256, 16 * 256) then
+      c.y = c.y - CLIMB
+    elseif on and not c.wall and keys == 0x80 and free_at(zx + c.dir * c.speed, zy + 3 * 256, 9 * 256, true) then
+      c.y = c.y + CLIMB
+    end
+    -- In a jump Zero keeps the carpet's speed, unless he holds back or is at a wall
+    if on then c.keeps = true elseif walks or M.r8(A.ZMODE1) ~= 1 then c.keeps = false end
+    local own = c.zx and (zx - c.zx) * c.dir or 0
+    if own < -3 * 256 then c.keeps = false end
+    if c.keeps and not on and own >= 0 and own < c.speed then
+      local to = zx + c.dir * (c.speed - own)
+      local front = to + c.dir * 10 * 256
+      if block(front, zy - 2 * 256) == false and block(front, zy - 15 * 256) == false and block(front, zy - 30 * 256) == false then
+        zx = to
+        M.w32(A.ZOBJ + O.X, zx)
+      end
+    end
   end
   c.zx = zx
   if c.fly and c.fly > FLY or c.off > WAIT then return V.carpet_end(shield) end

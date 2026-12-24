@@ -755,6 +755,22 @@ do
   carpet_begin(); press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); ride(60); w8(A.ZMODE + 1, 1); game(50); w8(A.ZMODE + 1, 0)
   w32(Z + 0x54, s32(fl + 0x54)); ride(60); check(floor_of() == fl, "Carpet: a jump on it does not end the flight")
   w8(A.ZMODE + 1, 1); game(85); check(floor_of() == fl, "Carpet: flies on for a moment without Zero"); game(10); check(not floor_of(), "Carpet: gone 1.5 seconds after he left it"); w8(A.ZMODE + 1, 0)
+  -- up, down, momentum: a stage 60 blocks wide; block 1 is solid
+  local KIND, TILE = 0x08700000, 0x02001290
+  local function stage_reset() w16(TILE, 60); w32(0x02000C68, KIND); w16(KIND, 0); w16(KIND + 2, 1); w16(KIND + 4, 0x8001); for i = 0, 60 * 60 do w16(TILE + 4 + 2 * i, 0) end; w32(0x02000C7C, 0x18000) end
+  local function row(ty, v) for i = 0, 59 do w16(TILE + 4 + 2 * (60 * ty + i), v) end end
+  local function fly() carpet_begin(); stage_reset(); w32(Z + 0x58, 0x18000); press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); ride(40) end
+  local function hold(keys, n) w16(0x0202E914, keys); for _ = 1, n do local b = s32(fl + 0x58); ride(1); w32(Z + 0x58, s32(Z + 0x58) + s32(fl + 0x58) - b) end; w16(0x0202E914, 0) end
+  fly(); local fy = s32(fl + 0x58); hold(0x40, 10); check(s32(fl + 0x58) == fy - 10 * 256, "Carpet: up, 1 pixel per frame")
+  hold(0x80, 4); check(s32(fl + 0x58) == fy - 6 * 256, "Carpet: down"); hold(0xC0, 4); check(s32(fl + 0x58) == fy - 6 * 256, "Carpet: both buttons, nothing")
+  fly(); row(20, 1); hold(0x40, 60); check(s32(Z + 0x58) - 30 * 256 > 21 * 4096 and s32(fl + 0x58) < fy, "Carpet: stops below a ceiling")
+  fly(); row(24, 2); hold(0x80, 60); check(s32(Z + 0x58) < 24 * 4096 and s32(Z + 0x58) >= 24 * 4096 - 4 * 256, "Carpet: stops above a floor")
+  fly(); w32(0x02000C7C, s32(Z + 0x58) + 40 * 256); hold(0x40, 60); check(s32(Z + 0x58) - 34 * 256 <= r32(0x02000C7C) - 80 * 256 and s32(Z + 0x58) - 30 * 256 >= r32(0x02000C7C) - 80 * 256, "Carpet: stops at the top of the screen")
+  fly(); w32(0x02000C68, 0); fy = s32(fl + 0x58); hold(0x40, 10); check(s32(fl + 0x58) == fy, "Carpet: no climbing when the stage can't be read")
+  fly(); w8(A.ZMODE + 1, 1); local gap = s32(fl + 0x54) - s32(Z + 0x54); game(30); check(math.abs(s32(fl + 0x54) - s32(Z + 0x54) - gap) <= 4 * 256, "Carpet: Zero keeps its speed in a jump")
+  local zx0 = s32(Z + 0x54); w32(Z + 0x54, zx0 - 256); game(1); check(s32(Z + 0x54) == zx0 - 256, "Carpet: not when he holds back")
+  for ty = 0, 59 do w16(TILE + 4 + 2 * (60 * ty + (s32(Z + 0x54) >> 12) + 1), 1) end
+  game(20); check((s32(Z + 0x54) + 10 * 256) >> 12 <= (zx0 - 256 >> 12) + 1 and s32(Z + 0x54) - zx0 < 16 * 256, "Carpet: stops at a wall in a jump"); w8(A.ZMODE + 1, 0); stage_reset(); w16(TILE, 0)
   carpet_begin(); press(); press(); check(not floor_of(), "Carpet: R again takes it back")
   carpet_begin(); w8(A.ZMODE + 1, 1); press(); fl = floor_of(); check(fl and s32(fl + 0x58) == s32(Z + 0x58) + 16 * 256, "Carpet: in the air under Zero")
   game(100); check(not floor_of(), "Carpet: gone when nobody gets on")
