@@ -14,7 +14,7 @@ GBA in mGBA and BizHawk only. DS and Steam keep the 1.2 traits.
 | Shots, bombs | Homing, Triple, Orbit | Rapid, Wild, Fire/Ice/Thunder, Heavy |
 | Blades | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid, Heavy |
 | Rods | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid (new for rods), Heavy |
-| Shields | Orbit | Heavy (not Met Shield and Lamp Shield: they do no damage) |
+| Shields | Barrier, Orbit | Heavy (not Met Shield and Lamp Shield: they do no damage) |
 | Lamp | Gemini (light only, no damage), Orbit | none |
 
 Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which weapon can get which old trait stay.
@@ -34,6 +34,8 @@ Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which w
   Rod, Drill Rod) need a later cut, or they do not get Rapid.
 - **Giant**: the whole swing is 1.5 times as large, and so is its hit area. Full damage, one hit. Strong, so it is rare (user).
   2x was tried and is too large. Rods made of several parts have to be tested first.
+- **Barrier** (user's idea; shields only): a second shield floats in front of Zero all the time, without B, and blocks what touches it from
+  that side. It is hidden while Zero holds up the real one, and gone when the shield is thrown away or swapped.
 - **Orbit** (user's idea; a trait like the others, and every weapon can roll it): only a weapon with this trait does it. The attack
   itself is normal; when the weapon is thrown away with SELECT, it circles Zero twice in 80 frames, 8 damage per hit as the game's own throw, then disappears. One at a time: a second
   throw meanwhile is a normal one.
@@ -41,14 +43,14 @@ Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which w
 "Half" is rounded up, at least 1. The swing itself always keeps its full damage.
 
 ## Odds
-In percent. The Orbit shares are Claude's proposal; the user has not checked them yet.
+In percent. The Orbit and Barrier shares are Claude's proposal; the user has not checked them yet.
 
 | Weapons | New | Kept | None |
 |---|---|---|---|
 | Shots, bombs | Homing 20, Triple 20, Orbit 10 | Heavy, Rapid, Wild, element: 10 each | 10 |
 | Blades, rods | Wave, Gemini, Spin 15 each, Giant 5, Orbit 10 | Rapid 15, Heavy 15 | 10 |
-| Shields | Orbit 33 | Heavy 33 | 33 |
-| Met Shield, Lamp Shield | Orbit 50 | | 50 |
+| Shields | Barrier 40, Orbit 20 | Heavy 20 | 20 |
+| Met Shield, Lamp Shield | Barrier 50, Orbit 25 | | 25 |
 | Lamp | Gemini 33, Orbit 33 | | 33 |
 
 A trait a weapon cannot get leaves its share to the others in proportion.
@@ -78,7 +80,7 @@ If the list looks wrong (links or count), the script makes no copies until the n
 ## Overlay
 New badges with their own colors, in English, Chinese and Japanese. Drafts for the user to check:
 Homing 追蹤 ホーミング; Triple 三重 トリプル; Wave 劍氣 ウェーブ; Spin 迴旋 スピン; Giant 巨大 ジャイアント; Gemini 雙子 ジェミニ;
-Orbit 環繞 オービット.
+Orbit 環繞 オービット; Barrier 護盾 バリア.
 
 ## Tests
 - Offline (fake memory): slot taking and freeing, full list, copy pointers, half damage, first hit, every end condition, odds.

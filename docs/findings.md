@@ -552,3 +552,18 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
   instead of 3-10 (Steel Claw, Heat Sabre 9 -> 15; Long Snapper 3 -> 15), with 12-15 hits. Three blades: 6-9 -> 15. No stuck Zero, lists right.
 - Drill Rod loses (45 small hits -> 30): it hits all through its long thrust. Long Snapper, Tang Rod and Drill Rod are cut before they are
   fully out, so they lose reach (not measured). They need a later cut or no Rapid.
+
+## 2026-12-24: the 1.3 traits in z4dd.lua, first run in the game (GBA J, BizHawk, hidden; one savestate)
+- All 18 shots, 14 bombs, 5 blades and 12 rods with each of their new traits, two presses each; list of weapon objects right in every
+  frame, no copy left over. Gemini and Wave/Spin first missed weapons with short swings or changing pictures; fixed.
+- The game never uses 0x080055C1 as an update function in its tables, so it marks our copies.
+- US ROM: same functions at the same place below 0x08006000; thrown weapon 0x08040D91, its end 0x08040DD9, shield start 0x0803D45D,
+  hit data of non-attacks 0x08850670 / 0x08850610. Read from the ROM, not run yet.
+
+## 2026-12-24: Barrier, a shield that floats without B (user's idea; GBA J)
+- A held shield is weapon object ID 2, function 0x0803D4E5 (start 0x0803D421), hit data kind 2 (guard), owner pointer at +0xB4. It ends
+  itself when owner +0x14E = 0xFF (Zero not guarding); Zero sets that byte again every frame.
+- Works: a free slot with the start function and an owner in ROM whose bytes +0x0C and +0x14E are 0 and +0xC3 the shield number. Two
+  frames later the picture (tile 0x30) and hit area are there; then the script moves it (17 px in front, 21 px up).
+- Zero standing still for 420 frames: hit 3 times without, 0 with it; at another place, with an enemy touching him, 4 and 3.
+- In z4dd.lua: all five shields; jumping, facing left, holding up the real one, throwing it away, swap. Not tested: bosses, ladders, US.

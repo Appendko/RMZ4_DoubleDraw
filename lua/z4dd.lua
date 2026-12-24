@@ -139,8 +139,12 @@ local GBA = {
   VRAM     = 0x06010000, -- sprite pictures, 32 bytes per tile
   NOT_SHOT = { [0x08853BAC] = true, [0x08853B4C] = true },  -- hit data of objects that are no attack
   THROWN_END = 0x08040D9D,  -- update function of a thrown-away weapon that disappears
+  SHIELD_START = 0x0803D421,  -- first function of a shield
+  -- Places in the ROM that look like a Zero who holds shield 0-4 (bytes +0C, +14E: 0; +C3: the shield)
+  SHIELD_OWNER = { [0] = 0x0813492C, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08138B0C },
 }
-local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9 },
+local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
+  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
   { __index = GBA })
 local GBA_O = {          -- offsets in an object
   KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, X = 0x54, Y = 0x58, VX = 0x5C, VY = 0x60,
@@ -378,6 +382,7 @@ local TRAITS = {
   spin     = { id = "spin",     color = { 0.75, 1.00, 0.25 }, spin = true },
   giant    = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 1.5 },
   orbit    = { id = "orbit",    color = { 0.50, 0.58, 1.00 }, orbit = true },
+  barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
 }
 local ARC = { ["0307"] = true, ["0310"] = true, ["0311"] = true }  -- shots that fly in an arc
@@ -423,7 +428,7 @@ local function trait_odds(w)
   end
   if w.id == "0312" then return { { NORMAL, 1 }, { T.gemini, 1 }, { T.orbit, 1 } } end
   if w.type == 4 then
-    return { { NORMAL, 1 }, { T.orbit, 1 }, not NO_DAMAGE[w.id] and { T.heavy2, 1 } or nil }
+    return { { NORMAL, 20 }, { T.barrier, 40 }, { T.orbit, 20 }, not NO_DAMAGE[w.id] and { T.heavy2, 20 } or nil }
   end
   if w.type >= 6 then
     return { { NORMAL, 10 }, { T.wave, 15 }, { T.gemini, 15 }, { T.spin, 15 }, { T.giant, 5 }, { T.orbit, 10 },
@@ -818,6 +823,7 @@ local TILES_BLADE, TILES_A, TILES_B, TILES_LAMP = 0x60, 0x30, 0x90, 0x7E  -- the
 local PICTURE = 0x30 * 32                             -- bytes: 48 tiles, a blade's or Zero's picture
 local PAL_SHADOW, PAL_RED = 12, 1                     -- sprite colors: dash shadow (the game's), unused
 local tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
+local barrier = nil
 local attack = 0                                      -- frames since the present attack started
 local broken = false                                  -- the list looked wrong: no copies until the next scene
 local last_weapon, stopped_for = nil, 0
@@ -847,8 +853,8 @@ local function moved(v, from, to)   -- a pointer into the object itself moves al
   return v
 end
 
--- A free slot, linked in at the end as the game does it, with the values of src
-local function take(src)
+-- A free slot, linked in at the end as the game does it, with the values of src (or of a record of it)
+local function take(src, record)
   local o, free = M.r32(A.WLIST + 0x10), r16(A.WLIST + 0x0A)
   if o == 0 or free < KEEP_FREE then return nil end
   local old, id, last = {}, M.r8(o + O.UID), M.r32(A.WLIST + 0x18)
@@ -857,15 +863,15 @@ local function take(src)
   w16(A.WLIST + 0x0A, free - 1)
   M.w32(o, A.WLIST + 0x14); M.w32(o + 4, last)
   M.w32(last, o); M.w32(A.WLIST + 0x18, o)
-  for i = 8, SLOT - 4, 4 do M.w32(o + i, moved(M.r32(src + i), src, o)) end
+  for i = 8, SLOT - 4, 4 do M.w32(o + i, moved(record and record[i] or M.r32(src + i), src, o)) end
   M.w8(o + O.UID, id)            -- belongs to the slot
   return o, old
 end
 
 local function forget_hits(o) for i = 0x80, 0x9C, 4 do M.w32(o + i, 0) end end
 
-local function copy(src)
-  local o, old = take(src)
+local function copy(src, record)
+  local o, old = take(src, record)
   if not o then return nil end
   M.w32(o + 0x14, NOP)
   forget_hits(o)
@@ -985,7 +991,7 @@ local function ready_swings(list)
       seen[a] = true
       local anim, picture, s = M.r8(a + 0x70), r16(a + 0x4E), swings[a]
       if not s or s.anim ~= anim or attack == 1 then s = { anim = anim, still = 0 }; swings[a] = s end
-      s.still = s.picture == picture and s.still + 1 or 1
+      s.still = (S.pair[S.slot].type == 6 or s.picture == picture) and s.still + 1 or 1
       s.picture = picture
       if not s.done and s.still == (S.pair[S.slot].type == 7 and 2 or 3) then
         s.done = true
@@ -1118,7 +1124,7 @@ local function gemini_step(list, on)
     if g.body then release(g.body); g.body = nil end
     return
   end
-  if not g.body then g.body = list[1] and copy(list[1]) end
+  if not g.body then g.body = copy(next(f.objs)) end   -- the swing itself may be over: from its record
   if not g.body then return end
   red_colors()
   for i, v in pairs(f.zero) do M.w32(g.body + i, moved(v, A.ZOBJ, g.body)) end
@@ -1128,7 +1134,7 @@ local function gemini_step(list, on)
   M.put(tile_at(g.tiles), f.picture)
   if f.blade then M.put(tile_at(TILES_A), f.blade) end
   for a, t in pairs(f.objs) do
-    local o = g.parts[a] or copy(g.body)
+    local o = g.parts[a] or copy(a, t)
     g.parts[a] = o
     if o then
       for i, v in pairs(t) do
@@ -1240,10 +1246,56 @@ local function orbit_step(list, on)
   M.w8(orbit.o + 0x24, orbit.age * 12 & 0xFF)
 end
 
+------------------------------------ Barrier
+-- A second shield floats in front of Zero, without B. The game's own start function makes it: that one
+-- loads the picture and the hit area of the shield its owner holds, so for START frames the owner is a
+-- place in the ROM that looks like a Zero with this shield. Then the shield only follows Zero.
+local START, SHIELD = 2, 0x02
+local function barrier_step(list, on)
+  local w = S.pair[S.slot]
+  if not on or M.r8(A.WTYPE) ~= 4 then             -- another weapon, or thrown away
+    if barrier and barrier.age >= START then release(barrier.o); barrier = nil end
+    if not barrier then return end
+  end
+  local right, zx, zy = M.r8(A.ZOBJ + O.FLAGS) & 0x10, zero_xy()
+  if not barrier then
+    local empty = {}
+    for i = 8, SLOT - 4, 4 do empty[i] = 0 end
+    local o = copy(A.ZOBJ, empty)
+    if not o then return end
+    M.w8(o + O.KIND, 1); M.w8(o + 9, SHIELD); M.w8(o + O.FLAGS, right)
+    M.w32(o + 0x7C, o + O.X)
+    M.w32(o + O.X, zx); M.w32(o + O.Y, zy)
+    M.w32(o + 0xB4, A.SHIELD_OWNER[w.item])
+    M.w32(o + 0x14, A.SHIELD_START)
+    barrier = { o = o, age = 0 }
+    return
+  end
+  local o = barrier.o
+  barrier.age = barrier.age + 1
+  if barrier.age < START then return end
+  if barrier.age == START then
+    M.w32(o + 0x14, NOP)
+    M.w32(o + 0xB4, A.ZOBJ)
+    M.w8(o + 0x22, 2); M.w8(o + 0x23, 2)           -- the weapon's colors
+    M.w32(o + 0x48, M.r32(o + 0x48) & ~0xF000 | 0x2000)
+  end
+  local held = false                               -- Zero holds up the real one: hide this one
+  for _, a in ipairs(list) do
+    if a ~= o and M.r8(a + 9) == SHIELD and M.r8(a + O.FLAGS) & 4 == 4 then held = true end
+  end
+  M.w8(o + 0x0C, 1)
+  M.w8(o + O.FLAGS, right | 0x08 | (held and 0 or 7))
+  M.w32(o + O.X, zx + (right ~= 0 and 17 or -17) * 256)
+  M.w32(o + O.Y, zy - 21 * 256)
+  M.w32(o + 0x48, M.r32(o + 0x48) & ~0x100000 | (right ~= 0 and 0x100000 or 0))
+  M.w8(o + 0x4C, M.r8(o + 0x4C) & ~1 | (right ~= 0 and 1 or 0))
+end
+
 ------------------------------------ all of them
 function V.forget()
   for o in pairs(copies) do copies[o] = nil end
-  tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
+  tracks, swings, waves, spin, gemini, giants, orbit, barrier = {}, {}, {}, nil, nil, {}, nil, nil
   attack, broken, last_weapon = 0, false, nil
 end
 
@@ -1253,8 +1305,9 @@ local function end_copies(list)
   for _, a in ipairs(list) do live[a] = true end
   for a in pairs(giants) do giant_end(a, live[a]) end
   orbit_end()
+  if barrier and live[barrier.o] then M.w32(barrier.o + 0x14, NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
-  tracks, swings, waves, spin, gemini = {}, {}, {}, nil, nil
+  tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
 end
 
 -- Not in play: a pause changes nothing, everything else ends the copies
@@ -1282,11 +1335,13 @@ function V.step()
   -- from a savestate.
   local idle = {}
   for _, a in ipairs(list) do if M.r32(a + 0x14) == NOP then idle[a] = true end end
+  if barrier and barrier.age < START then idle[barrier.o] = true end
   for o in pairs(copies) do if not idle[o] then copies[o] = nil end end
   for a in pairs(idle) do if not copies[a] then release(a) end end
   for o in pairs(waves) do if not copies[o] then waves[o] = nil end end
   if spin and not copies[spin.o] then spin = nil end
   if orbit and not copies[orbit.o] then orbit = nil end
+  if barrier and not copies[barrier.o] then barrier = nil end
   if gemini and gemini.body and not copies[gemini.body] then gemini.body = nil end
 
   local weapon = S.rolls * 2 + S.slot
@@ -1306,6 +1361,7 @@ function V.step()
   gemini_step(list, trait.gemini)
   giant_step(list, trait.giant)
   orbit_step(list, trait.orbit)
+  barrier_step(list, trait.barrier)
 end
 
 -- Rapid rods: end the thrust early

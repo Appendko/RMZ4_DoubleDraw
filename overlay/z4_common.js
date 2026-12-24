@@ -22,6 +22,15 @@
     fire:     { color: '#ff7a4d', en: 'Fire',     ja: '炎属性',     zh: '火屬性', element: 'Fire' },
     ice:      { color: '#7fd4ff', en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
     thunder:  { color: '#ffe23d', en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
+    // GBA only, from 1.3
+    homing:   { color: '#5cf07f', en: 'Homing',   ja: 'ホーミング', zh: '追蹤' },
+    triple:   { color: '#ffa04a', en: 'Triple',   ja: 'トリプル',   zh: '三重' },
+    wave:     { color: '#45efd8', en: 'Wave',     ja: 'ウェーブ',   zh: '劍氣' },
+    gemini:   { color: '#ff6b78', en: 'Gemini',   ja: 'ジェミニ',   zh: '雙子' },
+    spin:     { color: '#c6f54a', en: 'Spin',     ja: 'スピン',     zh: '迴旋' },
+    giant:    { color: '#ffce45', en: 'Giant',    ja: 'ジャイアント', zh: '巨大' },
+    orbit:    { color: '#8f9cff', en: 'Orbit',    ja: 'オービット', zh: '環繞' },
+    barrier:  { color: '#74c2ff', en: 'Barrier',  ja: 'バリア',     zh: '護盾' },
   };
   function elementOf(w) {
     var d = data.weapons[w.id], t = TRAITS[w.trait];

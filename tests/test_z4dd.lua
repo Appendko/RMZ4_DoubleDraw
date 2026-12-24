@@ -298,7 +298,7 @@ load_mgba({ TRAITS = true, STREAM_FILE = "", PERIOD = 0.1 })
 S = Z4DD.state
 local seen = {}
 for _ = 1, 600 do seconds(0.1); for i = 1, 2 do seen[S.traits[i].id] = true end end
-for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit" }) do
+for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit", "barrier" }) do
   check(seen[id], "600 rolls: trait '" .. id .. "' seen")
 end
 
@@ -534,7 +534,7 @@ do
   check(share("0311", "homing") == 20 and share("0311", "triple") == 20 and share("0311", "orbit") == 10 and share("0311", "") == 10
     and share("0311", "swift") == 0, "shots: odds, no Swift")
   check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") > 0, "Lamp Burner: no Homing, no Triple")
-  check(share("0403", "heavy") == 33 and share("0403", "orbit") == 33 and share("0400", "heavy") == 0 and share("0400", "orbit") == 50, "shields: odds")
+  check(share("0403", "barrier") == 40 and share("0403", "heavy") == 20 and share("0403", "orbit") == 20 and share("0400", "heavy") == 0 and share("0400", "barrier") == 50, "shields: odds")
   check(share("0312", "gemini") == 33 and share("0312", "orbit") == 33, "Lamp: odds")
 
   -- Triple
@@ -634,6 +634,17 @@ do
   local second = thrown(); game(1); check(r32(second + 0x14) == 0x08040D55, "Orbit: one at a time"); drop(second)
   game(60); check(r32(a + 0x14) == NOP and holding(S.pair[1]), "Orbit goes on when the weapon is back")
   game(10); check(r32(a + 0x14) == 0x08040D9D and r8(a + 12) == 2, "Orbit: disappears after two rounds")
+
+  -- Barrier
+  begin("0403", T.barrier); a = live()[1]
+  check(#live() == 1 and r32(a + 0x14) ~= NOP and r32(a + 0x14) >> 24 == 8 and r8(a + 9) == 2, "Barrier: the game starts a shield")
+  game(2); check(#ours() == 1 and r32(a + 0x54) == 0x20000 + 17 * 256 and r8(a + 10) == 0x1F and r32(a + 0xB4) == Z, "Barrier: floats in front of Zero")
+  w8(Z + 10, 5); w32(Z + 0x54, 0x28000); game(1); check(r32(a + 0x54) == 0x28000 - 17 * 256 and r8(a + 10) == 0x0F, "Barrier: follows him and turns")
+  local real = spawn(); w8(real + 9, 2); game(1); check(r8(a + 10) & 5 == 0, "Barrier: hidden while Zero holds the real one")
+  drop(real); game(1); check(r8(a + 10) & 5 == 5 and #live() == 1, "Barrier: back afterwards, only one")
+  w8(A.WTYPE, 0); game(2); check(#ours() == 0, "Barrier: gone when the shield is thrown away")
+  game(35); check(#ours() == 1, "Barrier: back with the shield")
+  w8(A.TYPEC, 1); game(9); check(#live() == 0, "Barrier: gone after a swap"); w8(A.TYPEC, 0)
 
   -- Rapid rods
   begin("060B", T.rapid3); w8(A.READY, 3); game(12); check(r8(A.READY) == 3, "rapid rod: not before 13 frames")
