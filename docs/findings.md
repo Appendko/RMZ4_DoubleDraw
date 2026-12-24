@@ -839,3 +839,22 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - That laser is eight linked objects (enemy shot 0x22). Its parts stop and then move down when they reach Zero. With Reflect some parts went straight up and a
   glowing ball stayed for at least 160 frames; without a shield or with Barrier it ends normally.
 - Fixed: Reflect only blocks this shot. From the same savestate its parts now move as with Barrier and are gone at the end. DS and Steam: same ID assumed, not checked.
+
+## 2026-12-25: long play on Steam overnight (new game, my own table, save restored)
+Random keys, random draws, forced jumps between stages; the game's object lists checked after every action.
+- **First runs:** 41 min (40 places, 293 draws, 16 bosses) and 11.5 min (12 places, 82 draws): lists right at every check, no script error, longest frame of
+  the script 31 ms. The game's weapon list (24 places) was full at times, without harm. All 53 weapons came up.
+- **Last run:** 60 min without a break: 57 places in all 16 stages, 25 boss fights, 408 draws, 3740 actions. Every trait came up, no crash, lists right at every check,
+  no script error. The slowest step of the script took 188 ms (at most 32 ms in the first eight minutes, then new longest steps of 141, 157 and 188 ms). Cause not known.
+- **Both first runs ended in a crash of the game, caused by my jump to stage 16, checkpoint 8.** Not by the script: in a fresh game where the script was never
+  switched on, the same jump (from stage 9) crashed in the same way. The four crash dumps agree: copy routine 14190A867, entry 4 of the picture upload queue
+  (142638E70), checkpoint byte 6. The jump writes stage and checkpoint directly, which the game never does like this. From stage 14 it worked 6 of 6 times in a short
+  test; why the previous stage matters is not known. The place is now left out of the test, so **that part of the last stage is not tested with the script on Steam**.
+- **Giant blade, "20 damage":** an enemy that loses touch with a swing and touches it again is hit again; that is the game's own rule. On Steam once in about 50 swings
+  (Flame Sword, enemy held in place by my test) and never in 68 watched ones; on GBA never in 264. Not changed.
+- **Boss held in place (stage 4):** Wave hits from 110 px away about every second time (3 to 5 damage on a blade, 1 on a rod), a blade's Gemini 7 + 3, Spin 2. A rod's Gemini repeat falls into
+  the boss's invincible time and does nothing.
+- **Wall turret's laser (stage 9):** ID 0x22 on Steam too; Reflect behaves as Barrier there. DS still not checked.
+- **Carpet on a slope (stage 2, x 3392):** GBA and Steam give the same positions. The slope starts with a small wall: the carpet stops there and comes back.
+- **Saving in the game with the script on:** works. Compared with a save without the script, only about five 8-byte blocks differ (probably time and checksum). Not checked: loading that save.
+- **Not tested:** a person playing.
