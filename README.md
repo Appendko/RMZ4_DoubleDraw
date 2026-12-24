@@ -17,7 +17,7 @@ The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) an
 New in 1.1: every drawn weapon gets a random **trait** and takes its color (also in
 [Japanese](docs/media/traits_ja.webp) and [Chinese](docs/media/traits_zh.webp)).
 
-New in 1.3, GBA only: traits you can see. Shots home in or come in threes, blades fly off or are repeated by a second
+New in 2.0, GBA only: traits you can see. Shots home in or come in threes, blades fly off or are repeated by a second
 Zero, shields float in front of him by themselves. DS and Steam keep the traits of 1.2; the tables are under
 [Traits](#traits).
 
@@ -172,7 +172,7 @@ changed power and element. Traits last until the next draw and are never saved.
 A weapon and its shots take the color of the trait (`TRAIT_COLOR = false` turns this off). Barrier shields and Giant
 shields keep their own colors.
 
-**GBA (1.3).** Chances in percent:
+**GBA (2.0).** Chances in percent:
 
 | Trait | Shots | Bombs | Blades | Rods | Shields | Lamp |
 |---|---|---|---|---|---|---|

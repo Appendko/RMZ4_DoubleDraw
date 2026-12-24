@@ -1,4 +1,4 @@
-# Z4DD 1.3: visible weapon traits (design)
+# Z4DD 2.0: visible weapon traits (design)
 
 Status: approved by the user on 2026-12-24 (Spin, Giant, Orbit and Rapid for rods added the same day).
 

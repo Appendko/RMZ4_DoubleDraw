@@ -22,7 +22,7 @@
     fire:     { color: '#ff7a4d', en: 'Fire',     ja: '炎属性',     zh: '火屬性', element: 'Fire' },
     ice:      { color: '#7fd4ff', en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
     thunder:  { color: '#ffe23d', en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
-    // GBA only, from 1.3
+    // GBA only, from 2.0
     rgb:      { color: '#ff5fa2', en: 'RGB',      ja: 'RGB',        zh: 'RGB' },
     homing:   { color: '#5cf07f', en: 'Homing',   ja: 'ホーミング', zh: '追蹤' },
     triple:   { color: '#ffa04a', en: 'Triple',   ja: 'トリプル',   zh: '三重' },

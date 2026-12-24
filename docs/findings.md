@@ -646,3 +646,5 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
   states: no script errors.
 - **Ladders:** not tested; no savestate or checkpoint found next to one.
 - Not tested in the game: 1.3 in mGBA 0.10.5; Reflect, Recoil and Giant shield on the US ROM; Rapid with the three long rods.
+
+The version called 1.3 in the entries above is released as **2.0** (user, 2026-12-24).

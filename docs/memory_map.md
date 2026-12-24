@@ -43,7 +43,7 @@ and add new candidates: HP `0x020366A4`, lives `0x02035910`, invincibility `0x02
 | `0x0203A4D4` | u8 | **Boss invincibility timer** (boss entity, 0x10 before its HP): the game sets 90 on each hit and counts it down (it pauses during some boss moves); the boss can't be hit while it is not 0 | 2026-12-21, user's `boss_low` state, the first stage's boss (HP written back to 64), B pressed every 10 frames for 6 s: limit off → 4 hits, 60 → 6, 30 → 8 (findings.md) |
 | `0x0203A4E4` | u8 | **Boss HP**: 64 = full (first stage's boss), 1 in `boss_low`; 0 starts the defeat | Same; 1 → 0 on the killing hit |
 
-### Object lists and stage start (1.3, details in findings.md)
+### Object lists and stage start (2.0, details in findings.md)
 
 | Address | Meaning |
 |---|---|

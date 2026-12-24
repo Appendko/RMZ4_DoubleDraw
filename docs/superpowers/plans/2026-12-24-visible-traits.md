@@ -1,4 +1,4 @@
-# Visible Weapon Traits (Z4DD 1.3) Implementation Plan
+# Visible Weapon Traits (Z4DD 2.0) Implementation Plan
 
 > Executed task by task in the session that did the tests (superpowers:executing-plans). Steps use checkboxes.
 
