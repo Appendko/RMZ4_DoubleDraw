@@ -571,3 +571,8 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - The shields' colors are in the ROM, same address in J and US (shield 0-4): 08940F94, 0893DD20, 08947780, 08959BFC, 08941474.
 - Picture memory, all shots but the Lamp and all bombs, 4 savestates (tiles on the screen or changed in 110 frames): 0x2A-0x5F and
   0x90-0xB7 are free with every one of them.
+
+## 2026-12-24: 1.3 random play (GBA J, BizHawk, hidden)
+- 11 savestates, all in stage 0x08, 1500 frames each, random buttons (also R, SELECT), a new draw every 4 s, a state saved and loaded
+  twice in between. The list of weapon objects was right in every frame, no script error. Up to 24 of 24 slots in use at one place.
+- Still open: other stages, bosses, ladders on purpose, US ROM, mGBA.
