@@ -784,7 +784,7 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 
 ## 2026-12-24: Steam: first writes to the object lists (new game, save restored)
 - **Offline guesses checked:** all seven lists consistent; kinds of the blocks 2000 of 2000 as on GBA; camera right. The guess for the held buttons was
-  wrong: they are at 14254138A (Zero +28A), up 10, right 20, down 40.
+  wrong: they are at 14254138A (Zero +28A), up 10, right 20, down 40. (Wrong too, see the next Steam test.)
 - **Triple:** two copies of the flying shot, moved by hand every frame: Beam Shot seen as three beams in a picture, lists right in every frame, the game frees
   the copies. The gun is an object of its own (id 03, stays at the muzzle); the flying shot is another one, born about 5 frames later.
 - **Carpet:** a floor object made by hand (flag +13 = 10, u16 +40 = 8001, box pointer +58, update function = only a return): Zero jumps through it from
@@ -803,3 +803,18 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **GBA J, US and DS J, old and new script, same seed and buttons:** hashes of the whole memory the same in 165 of 165 checks (11 places, 900 frames each).
 - **To check on Steam:** the shield's picture and colors (SHIELD_LOADS, SHIELD_ROWS and OAM are taken over from the DS or read from code), the
   parry's status bytes, Orbit's end, and how long a frame takes.
+
+## 2026-12-24: the seven visible traits played on Steam (new game, my own table, save restored)
+- **Crash:** the first Met Shield closed the game (140450D46: it calls a function from a table, by the owner's byte +1CA, which must be 0-3; the stand-in
+  owner had 15). Another stand-in is used now. All five shields then worked in all three colors, with the right pictures.
+- **Carpet reacted half a second late, and up did nothing:** 14254138A is an old entry of a list of the last frames' buttons. The newest one is Zero +250, with
+  the GBA's bits. Now up and down work at once, 1 px per frame; Zero rode about 440 px.
+- **Wrong shield colors (sometimes):** the shield's colors are loaded into color row 1, which the weapon in the hand uses too. When that weapon loaded its
+  own right afterwards, the script took those. Now it checks the first two colors, remembers the right ones, and loads again if needed.
+- **Worked as on GBA:** Triple (18 degrees), Homing (turns to enemies, also to a boss), Orbit (two rounds, destroyed an enemy, gone cleanly), Recoil (8 damage
+  once, 30 px push, then only blocks; a boss takes 4), Reflect (enemy shots turned around in front of two shields, Zero not hurt).
+- **Pause menu:** the weapon keeps its trait color. A death and a stage change: no problem.
+- **Random play:** 93 s, 42 draws (19 with a random shield trait): the game's lists right at every check, no script error.
+- **Carpet and slopes:** it flew into a rising slope while Zero walked up on it. Not compared with GBA yet.
+- **Not tested:** long play, more bosses, other stages than 2 and 4 (one boss), a person playing.
+- **Offline tests:** 418 passed.

@@ -245,7 +245,7 @@ Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the s
 | Stage width, then the block numbers from +4 (u16) | 1425E8E20 |
 | Pointer to the kinds of the blocks | 1425E87E0 |
 | Camera x, y | 1425E8800, 1425E8804 |
-| Held buttons (Zero +28A): up 10, right 20, down 40 | 14254138A |
+| Held buttons, newest of a list with one u16 per frame (Zero +250), bits as on GBA: right 10, left 20, up 40, down 80 | 142541350 |
 
 | Object field | Offset |
 |---|---|
