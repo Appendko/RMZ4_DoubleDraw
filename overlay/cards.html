@@ -56,6 +56,19 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
 .card.away { opacity: 0; transform: translate(-80px, 360px) rotate(-20deg); }
 .card.idle { filter: brightness(.55) saturate(.7); }
 .card.active { box-shadow: 0 0 0 2px #fff8, 0 0 22px var(--tc), 0 6px 18px rgba(0,0,0,.6); }
+/* Card Key's Shuffle: while it goes on, the other card is in front, small, without text ("the reel");
+   when the swinging stops it lands: text and a flash; a little later it goes behind again */
+.card.c0.reel, .card.c1.reel, .card.c0.landed, .card.c1.landed { z-index: 5; }
+.card.reel, .card.landed { filter: none; box-shadow: 0 0 0 2px #fff8, 0 0 22px var(--tc), 0 6px 18px rgba(0,0,0,.6); transition: transform .16s ease-out; }
+.card.c1.reel { transform: translate(6px, 34px) rotate(3deg) scale(.86); }
+.card.c0.reel { transform: translate(-6px, 28px) rotate(-3deg) scale(.86); }
+.card.c1.landed { transform: translate(6px, 10px) rotate(2deg) scale(.96); }
+.card.c0.landed { transform: translate(-6px, 4px) rotate(-2deg) scale(.96); }
+.card.reel .label > * { visibility: hidden; }
+.card::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.card.landed::after { animation: flash .45s ease-out; }
+@keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
+.card.ghost { z-index: 6; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .card { transition: opacity .2s linear; transform: var(--rest); }
 }
@@ -181,6 +194,33 @@ function swap(slot) {
   }, 180);
 }
 
+// Card Key: "card out, weapon in". The old card is knocked away, the new one comes out of the Card Key.
+var LAND_MS = 700, SHOW_MS = 2200, shownShuffles = null, landTimer = null, backTimer = null;
+function shuffle(w, slot) {
+  var c = cards[2 - slot], key = cards[slot - 1], side = slot === 1 ? 1 : -1;
+  clearTimeout(landTimer); clearTimeout(backTimer);
+  var ghost = c.cloneNode(true), from = getComputedStyle(c).transform;
+  ghost.classList.add('ghost');
+  table.appendChild(ghost);
+  ghost.animate([{ transform: from, opacity: 1 },
+    { transform: 'translate(' + side * 150 + 'px,-150px) rotate(' + side * 50 + 'deg) scale(.6)', opacity: 0 }],
+    { duration: 260, easing: 'ease-in', fill: 'forwards' }).onfinish = function () { ghost.remove(); };
+  fillCard(c, w);
+  c.classList.remove('landed', 'idle'); c.classList.add('reel', 'dealt');
+  c.animate([{ transform: 'translate(' + -side * 40 + 'px,20px) rotate(' + -side * 25 + 'deg) scale(.15)' }, {}],
+    { duration: 190, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+  key.animate([{ translate: '0 0' }, { translate: -side * 7 + 'px 3px' }, { translate: '0 0' }], { duration: 170 });
+  landTimer = setTimeout(function () {
+    c.classList.remove('reel'); c.classList.add('landed');
+    backTimer = setTimeout(rest, SHOW_MS);
+  }, LAND_MS);
+}
+function rest() {                                    // back to the normal pair
+  clearTimeout(landTimer); clearTimeout(backTimer);
+  cards.forEach(function (c) { c.classList.remove('reel', 'landed'); });
+  if (shownSlot) setActive(shownSlot);
+}
+
 function frame() {
   var s = Z4.state;
   if (!s.active || !s.weapons || s.weapons.length < 2) {
@@ -188,11 +228,14 @@ function frame() {
     shownKey = null;
   } else {
     table.classList.remove('off');
-    var key = s.weapons[0].id + ',' + s.weapons[1].id + ',' + s.rolls;
+    var key = String(s.rolls), n = s.shuffles || 0;
     if (key !== shownKey) {
-      shownKey = key; deal(s.weapons, s.slot);
+      shownKey = key; shownShuffles = n; rest(); deal(s.weapons, s.slot);
       setActive(s.slot);
+    } else if (n !== shownShuffles) {
+      shownShuffles = n; shuffle(s.weapons[2 - s.slot], s.slot);
     } else if (s.slot !== shownSlot && swapTimer === null) {
+      rest();
       swap(s.slot);
     }
   }

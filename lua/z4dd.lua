@@ -26,6 +26,8 @@ local SETTINGS = {
                           -- a random trait, or none (list: README)
   TRAIT_COLOR    = true,  -- 有特性的武器會變色 / a weapon with a trait gets the trait's color in the game
 
+  CARD_SHUFFLE   = true,  -- 磁卡鑰匙: 每刺一次就換掉另一把武器 / every thrust of the Card Key changes the other weapon
+
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
   SUBTANK_REFILL = true,  -- 回到基地自動補滿E罐 / refill owned sub-tanks in the base
@@ -153,6 +155,7 @@ local GBA = {
   CAMERA_Y = 0x02000C7C, -- s32 middle of the screen, 256 = 1 pixel
   TILES    = 0x02001290, -- u16 stage width in blocks of 16 pixels, u16, then the number of every block, row by row
   VRAM     = 0x06010000, TILE_SIZE = 32, -- sprite pictures, bytes per tile
+  SHEETS   = { 0x088AD420, 0x088AD964, 0x088AED78, 0x088AEF88, 0x088ADEE4 }, TILES_END = 0xB8,  -- how the held weapons are put together; end of the unused tiles
   TILES_BLADE = 0x60, TILES_A = 0x30, TILES_B = 0x90, -- the blade's picture; unused tiles
   SHADOW_ROW = 12, SHIELD_ROWS = { 3, 4, 6, 7, 1 }, -- sprite colors: dash shadow; free most of the time
   SHIELD_TILES = 0x30,   -- where the game puts the picture of a shield without an offset
@@ -215,6 +218,7 @@ local function ds_map(d)
       [0x48] = 0x02270620, [0x50] = 0x1000, [0x54] = 0x889F, [0x58] = 0x00120000, [0x78] = 0x02270B84, [0x7C] = 0x00040011 },
     DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
     VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128, SHIELD_LOADS = 0x181,
+    SHEETS = { 0x02243FE8, 0x02247268, 0x0225FC8C, 0x02262218, 0x0225D2D4 }, SHEETS_DS = true, TILES_END = 0x400,
     SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
     NOP = 0x0200E8DB, FREE = 0x0200E8B9,             -- NOP: the end of FREE, only a return
     DRAW_TURNED = 0x0200AF75, DRAW_SCALED = 0x0200B375,
@@ -251,6 +255,7 @@ local STEAM = {
   ZERO4 = { { 0x142541460, 1, 1 }, { 0x142564A50, 3, 30 }, { 0x1425440C0, 2, 29 } },
   -- For the visible traits. The pictures are where the DS has them, in memory the game asks for: VRAM_AT is a pointer to its owner
   VRAM_AT = 0x142A00A40, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128,
+  SHEETS_LIKE = { 0x02243FE8, 0x02247268, 0x0225FC8C, 0x02262218, 0x0225D2D4 }, TILES_END = 0x400,   -- as on the DS, but moved
   SHADOW_ROW = 6, RED_ROW = 4,
   FLIST = 0x14251F040, FPOOL = 0x142568140, FPOOL_SIZE = 0xE8, DUST = 0x1401287D0,
   -- the pointers to its pictures (+70, +B8) are taken from an effect that is always there: DUST_LIKE, its update function
@@ -588,6 +593,7 @@ local S = {
   slot = 1,            -- active weapon (type C switch 0 -> 1, 1 -> 2)
   remaining = PERIOD_F,-- frames until the next roll
   rolls = 0,
+  shuffles = 0,        -- weapons changed by the Card Key
   scene = "waiting",   -- play, talk (dialogue/menu), stopped (pause/title/death/loading)
   running = false,     -- countdown running this frame
 }
@@ -1737,6 +1743,30 @@ function V.reflect_step(shield)
 end
 end
 
+-- A new effect at x, y: the dust of a dash, but it does nothing by itself
+function V.effect(x, y)
+  local size, most, free = A.FPOOL_SIZE, 64, r16(A.FLIST + O.LIST.FREE)
+  local off = M.rp(A.FLIST + O.LIST.FIRST_FREE) - A.FPOOL
+  if free > most or off < 0 or off % size ~= 0 or off >= size * most
+    or M.rp(M.rp(A.FLIST + O.LIST.LAST)) ~= A.FLIST + O.LIST.HEAD then return nil end
+  local o, _, id = free_slot(A.FLIST, size, 24)
+  if not o then return nil end
+  if A.DUST_LIKE then
+    local like = M.rp(A.FLIST + O.LIST.HEAD)
+    for _ = 1, most do
+      if like < A.FPOOL or like >= A.FPOOL + size * most then return nil end   -- the end of the list
+      if M.rp(like + O.UPDATE) == A.DUST_LIKE then break end
+      like = M.rp(like)
+    end
+    if M.rp(like + O.UPDATE) ~= A.DUST_LIKE then return nil end
+    A.DUST_LOOK[O.SPRITES], A.DUST_LOOK[0xB8] = M.rp(like + O.SPRITES), M.rp(like + 0xB8)
+  end
+  link(A.FLIST, size, o, id, A.DUST_LOOK)
+  M.wp(o + O.UPDATE, A.NOP); M.wp(o + O.DRAW_AT, o + O.X)
+  M.w32(o + O.X, x); M.w32(o + O.Y, y)
+  return o
+end
+
 ------------------------------------ Carpet
 -- R puts the floating shield in front of Zero (in the air: under him). When he stands on it, it flies. What he stands
 -- on is an unseen object in the game's list of solid objects; the game itself lets him stand on it and carries him.
@@ -1793,27 +1823,10 @@ local function remove_floor(o, old)
 end
 
 -- The dust of a dash. The game plays it and frees it.
-local EFFECT_N = 64
 local function dust(x, y, dir)
-  local size, free = A.FPOOL_SIZE, r16(A.FLIST + O.LIST.FREE)
-  local off = M.rp(A.FLIST + O.LIST.FIRST_FREE) - A.FPOOL
-  if free > EFFECT_N or off < 0 or off % size ~= 0 or off >= size * EFFECT_N
-    or M.rp(M.rp(A.FLIST + O.LIST.LAST)) ~= A.FLIST + O.LIST.HEAD then return end
-  local o, _, id = free_slot(A.FLIST, size, 24)
+  local o = V.effect(x, y)
   if not o then return end
-  if A.DUST_LIKE then
-    local like = M.rp(A.FLIST + O.LIST.HEAD)
-    for _ = 1, EFFECT_N do
-      if like < A.FPOOL or like >= A.FPOOL + size * EFFECT_N then return end   -- the end of the list
-      if M.rp(like + O.UPDATE) == A.DUST_LIKE then break end
-      like = M.rp(like)
-    end
-    if M.rp(like + O.UPDATE) ~= A.DUST_LIKE then return end
-    A.DUST_LOOK[O.SPRITES], A.DUST_LOOK[0xB8] = M.rp(like + O.SPRITES), M.rp(like + 0xB8)
-  end
-  link(A.FLIST, size, o, id, A.DUST_LOOK)
-  M.wp(o + O.UPDATE, A.DUST); M.wp(o + O.DRAW_AT, o + O.X)
-  M.w32(o + O.X, x); M.w32(o + O.Y, y)
+  M.wp(o + O.UPDATE, A.DUST)
   if dir > 0 then
     M.w8(o + O.FLAGS, 0x1B); M.w32(o + O.TILE, M.r32(o + O.TILE) | 0x100000); M.w8(o + O.MIRROR, 1)
   end
@@ -1972,6 +1985,7 @@ function V.wait(scene)
     stopped_for = stopped_for + 1
     return
   end
+  if scene == "jump" then V.card_forget() else V.card_end() end
   if scene == "jump" then V.forget()               -- other objects now
   elseif next(copies) then
     local list = objects()
@@ -1980,6 +1994,196 @@ function V.wait(scene)
   end
   broken = false
 end
+
+------------------------------------ Card Key: the shuffle
+-- Not a trait: every thrust of the Card Key puts a new weapon in the other slot. The card goes out, explodes, and the
+-- new weapon comes back in Zero's hand: 5 frames card, 5 explosion, 5 weapon, then with his arm.
+V.redraws = 0
+;(function()
+local CARD, THRUST = "0608", 0x30                    -- the weapon, the ID of its thrust
+-- How each weapon looks in the hand: sheet (A.SHEETS), picture in it, its middle; then for GBA and for DS and Steam:
+-- address of its first tile, of its colors, first tile, number of tiles
+local PICTURES = {
+  ["0301"] = { 1, 0x01,  -2,   0,  0x893DD40, 0x893DE60,  0,  9,  0x223FCFC, 0x223FE1C, 0,  3 },   -- Spread Shot
+  ["0302"] = { 1, 0x07,   0,  -1,  0x893E100, 0x893E240, 20,  6,  0x22400BC, 0x22402DC, 5,  2 },   -- Drill Shot
+  ["0303"] = { 1, 0x0C,  -1,   0,  0x893E260, 0x893E5C0,  0, 25,  0x22402FC, 0x224089C, 0, 10 },   -- Cross Shot
+  ["0304"] = { 1, 0x1F,  -4,   0,  0x893E5E0, 0x893DD20,  0,  8,  0x22408BC, 0x223FCDC, 0,  2 },   -- Lamp Burner
+  ["0305"] = { 2, 0x01,  -1,   0,  0x8940FB4, 0x8941134,  0, 12,  0x22448BC, 0x2244B5C, 0,  6 },   -- 2-Way Shot
+  ["0306"] = { 2, 0x05,  -1,   0,  0x8941354, 0x8941474, 16,  8,  0x2244D7C, 0x2244F1C, 4,  3 },   -- IM Shot
+  ["0307"] = { 2, 0x08,   0,   0,  0x8941494, 0x8941974,  0, 30,  0x2244F3C, 0x224565C, 0,  8 },   -- Ice Buster
+  ["0308"] = { 1, 0x22,  -7,   0,  0x893EB80, 0x893EEA0,  0, 16,  0x22410FC, 0x224161C, 0,  5 },   -- Beam Shot
+  ["0309"] = { 1, 0x2A,  -3,   0,  0x893EEC0, 0x893F140,  0, 19,  0x224163C, 0x224195C, 0,  6 },   -- Search Shot
+  ["030A"] = { 2, 0x1B,   0,   0,  0x89421D4, 0x8942394, 20,  4,  0x2245EBC, 0x22462DC, 5,  1 },   -- Blaze Shot
+  ["030B"] = { 3, 0x02,  -2,   0,  0x8957CC4, 0x89581E4,  0,  8,  0x225E340, 0x225EAE0, 0,  2 },   -- Tri Shot
+  ["030C"] = { 4, 0x02,  -2,   0,  0x895919C, 0x89594DC,  8,  8,  0x22600CC, 0x226068C, 2,  3 },   -- Vertical Shot
+  ["030D"] = { 5, 0x1C,   0,   0,  0x8946F00, 0x8947180,  0, 18,  0x224BB08, 0x224C0A8, 0, 10 },   -- Wide Buster
+  ["030E"] = { 4, 0x09,  -4,   0,  0x89594FC, 0x89598DC,  0, 27,  0x22606AC, 0x226124C, 0, 16 },   -- Bend Laser
+  ["030F"] = { 3, 0x0D,   1,  -1,  0x8958204, 0x89584E4,  0, 19,  0x225EB00, 0x225EFA0, 0,  6 },   -- Reflect Laser
+  ["0310"] = { 1, 0x51,  -4,   0,  0x8940540, 0x89408C0, 12, 20,  0x224315C, 0x22439FC, 3, 10 },   -- Water Gun
+  ["0311"] = { 4, 0x2F,  -2,   0,  0x895A25C, 0x895A5FC,  0, 24,  0x2261D4C, 0x22621EC, 0,  7 },   -- Cannon Buster
+  ["0312"] = { 5, 0x4E,  -3,   0,  0x8948D80, 0x8949000, 28, 20,  0x224E368, 0x224E6A8, 7,  7 },   -- Lamp
+  ["0400"] = { 2, 0x00,   0,   0,  0x8940ED4, 0x8940F94,  0,  6,  0x22447DC, 0x224489C, 0,  2 },   -- Met Shield
+  ["0401"] = { 1, 0x00,   1,  -1,  0x893DC20, 0x893DD20,  0,  8,  0x223FBDC, 0x223FCDC, 0,  2 },   -- Lamp Shield
+  ["0402"] = { 5, 0x2F,   0,   0,  0x89477A0, 0x8947780,  0, 18,  0x224CA88, 0x224CA68, 0,  5 },   -- Ice Shield
+  ["0403"] = { 4, 0x26,  -4,   1,  0x89598FC, 0x8959BFC,  0, 22,  0x226126C, 0x226162C, 0,  7 },   -- Blade Shield
+  ["0404"] = { 2, 0x06,  -3,   0,  0x8941154, 0x8941474,  0, 16,  0x2244B7C, 0x2244F1C, 0,  4 },   -- Sharp Shield
+  ["0500"] = { 5, 0x01,   0,   0,  0x8943780, 0x8943880,  4,  4,  0x2247F28, 0x2248028, 2,  1 },   -- Bound Tire
+  ["0501"] = { 1, 0x3D,   0,   0,  0x893FAE0, 0x893FBE0,  0,  4,  0x22426FC, 0x22427FC, 0,  1 },   -- Joint Bomb
+  ["0502"] = { 5, 0x28,   0,   0,  0x89475E0, 0x8947780, 34,  2,  0x224C548, 0x224CA68, 9,  1 },   -- Rising Bomb
+  ["0503"] = { 1, 0x43,   0,   1,  0x8940020, 0x89403A0,  0,  4,  0x2242C3C, 0x2242FBC, 0,  1 },   -- Egg Bomb
+  ["0504"] = { 3, 0x13,   0,  -1,  0x8958504, 0x8958804,  0, 16,  0x225EFC0, 0x225F300, 0,  4 },   -- Balloon Bomb
+  ["0505"] = { 5, 0x46,   0,   0,  0x8948140, 0x8948740,  0, 16,  0x224D728, 0x224DD28, 0,  4 },   -- Gear Bomb
+  ["0506"] = { 5, 0x4A,   0,   0,  0x89487E0, 0x89489E0,  4,  4,  0x224DDC8, 0x224DFC8, 1,  1 },   -- Hive Bomb
+  ["0507"] = { 3, 0x18,   0,   0,  0x89589A4, 0x8958DE4, 12,  4,  0x225F4A0, 0x225FA40, 3,  1 },   -- Neon Bomb
+  ["0508"] = { 4, 0x2C,  -1,   2,  0x8959F3C, 0x895A23C,  0,  8,  0x2261A2C, 0x2261D2C, 0,  2 },   -- Gyro Boomerang
+  ["0509"] = { 2, 0x49,   0,   0,  0x8942D34, 0x8942DF4, 36,  4,  0x2246D3C, 0x2246E5C, 9,  1 },   -- Wave Bomb
+  ["050A"] = { 5, 0x45,   0,   0,  0x89480A0, 0x8948120,  8,  4,  0x224D688, 0x224D708, 2,  1 },   -- Burst Bomb
+  ["050B"] = { 3, 0x23,   0,   0,  0x8958E04, 0x8959004,  0,  4,  0x225FA60, 0x225FC60, 0,  1 },   -- 3-Way Bomb
+  ["050C"] = { 5, 0x52,   0,  -1,  0x8949020, 0x8949560,  0, 42,  0x224E6C8, 0x224ED68, 0, 14 },   -- Mini Craban R
+  ["050D"] = { 5, 0x5C,   0,  -1,  0x89492A0, 0x8949560, 20, 22,  0x224E948, 0x224ED68, 5,  9 },   -- Mini Craban B
+  ["0600"] = { 1, 0x36,  -1,   0,  0x893F8C0, 0x893FAC0, 28, 14,  0x224233C, 0x22426DC, 7,  6 },   -- Long Snapper
+  ["0601"] = { 2, 0x15,  -7,   0,  0x8941994, 0x8941F34,  0, 16,  0x224567C, 0x2245C1C, 0,  4 },   -- Electric Rod
+  ["0602"] = { 1, 0x33,   1,  -1,  0x893F360, 0x893F520, 16, 13,  0x2241B7C, 0x2241F9C, 4,  8 },   -- Tang Rod
+  ["0603"] = { 1, 0x3F,  -3,   0,  0x893FC00, 0x8940000,  0,  8,  0x224281C, 0x2242C1C, 0,  2 },   -- Bee Rod
+  ["0604"] = { 5, 0x39,  -1,   0,  0x8947B40, 0x8947780,  0, 32,  0x224CFC8, 0x224CA68, 0, 10 },   -- Electric Nail
+  ["0605"] = { 4, 0x28,  -4,   0,  0x8959C1C, 0x8959F1C,  0, 22,  0x226164C, 0x2261A0C, 0,  7 },   -- MagPunch N
+  ["0606"] = { 4, 0x2A,  -4,   0,  0x8959D1C, 0x8959F1C,  8, 10,  0x226174C, 0x2261A0C, 2,  3 },   -- MagPunch S
+  ["0607"] = { 2, 0x2B,  -7,  -1,  0x89423B4, 0x8942894,  0, 39,  0x22462FC, 0x224689C, 0, 12 },   -- Drill Rod
+  ["0608"] = { 3, 0x27,   0,   0,  0x8958F84, 0x8959004, 12,  4,  0x225FBE0, 0x225FC60, 3,  1 },   -- Card Key
+  ["0609"] = { 2, 0x4B,  -4,   1,  0x8942F14, 0x8943154,  8, 14,  0x2246F7C, 0x224723C, 2,  4 },   -- Electric Arm
+  ["060A"] = { 1, 0x5E,  -9,  -1,  0x89408E0, 0x8940A20,  0,  8,  0x2243A1C, 0x2243B5C, 0,  2 },   -- Heat Sabre
+  ["060B"] = { 1, 0x64,  -3,   0,  0x8940C40, 0x8940E00, 16, 12,  0x2243D7C, 0x2243FBC, 4,  4 },   -- Steel Claw
+  ["0700"] = { 5, 0x09, -31,  -7,  0x89449E0, 0x8943E20,  0, 26,  0x2249388, 0x2248668, 0,  8 },   -- Mega Axe
+  ["0701"] = { 5, 0x80, -25,  -4,  0x894DDE0, 0x894CC00,  4,  4,  0x2253E88, 0x2252BE8, 1,  1 },   -- Flame Sword
+  ["0702"] = { 5, 0x60,  25, -18,  0x8949800, 0x8949AC0, 20, 22,  0x224F008, 0x224F3A8, 5,  8 },   -- Mega Hammer
+  ["0703"] = { 5, 0xB5, -26,  -4,  0x8954260, 0x89539A0, 28,  4,  0x225AEC8, 0x225A5C8, 7,  1 },   -- Death Pierce
+  ["0704"] = { 5, 0x9B, -30,  -1,  0x89515C0, 0x8950860, 12, 16,  0x2257F28, 0x22571C8, 3,  6 },   -- Iron Pipe
+}
+local OUT, DELAY = 9, 5                              -- frames until the card explodes, then until the weapon is there
+local HOLD = 8                                       -- frames his arm stays out longer than in the game
+local BACK = 4                                       -- frames his arm takes back
+local FAR, NEAR, UP = 38, 24, 18                     -- pixels from Zero to the weapon: arm out, arm back, height
+local BOOM = { 5, 6, 6, 7, 7, 10, 10, 11, 11 }       -- pictures of the game's explosion, one per frame
+local count, held, done = 0, 0, false                -- this thrust: frames, frames held, has it changed the weapon
+local hand, boom = nil, nil                          -- the two things to see: the new weapon, the explosion
+
+local function alive(e) return e and M.rp(e.o + O.UPDATE) == A.NOP and M.rp(e.o + O.SPRITES) == e.sprites end
+local function remove(e)
+  if alive(e) then M.w8(e.o + O.FLAGS, 0x0A); M.wp(e.o + O.UPDATE, A.FREE) end
+end
+function V.card_forget() hand, boom, count, held, done = nil, nil, 0, 0, false end
+function V.card_end() remove(hand); remove(boom); V.card_forget() end
+
+local function looks_right() return M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 end
+local function free_row()                            -- colors nothing on the screen uses
+  local used = { [A.RED_ROW or 1] = S.traits[S.slot].gemini }
+  for i = 0, 127 do
+    local o = (A.OAM or 0x07000000) + i * 8
+    if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
+  end
+  for _, row in ipairs(A.SHIELD_ROWS) do if not used[row] then return row end end
+  return A.SHIELD_ROWS[1]
+end
+
+-- sheets: where the thrust's pictures are; on Steam all of them lie as on the DS, but somewhere else in memory
+local function show(w, sheets)
+  remove(hand); remove(boom)
+  hand, boom = nil, nil
+  local x, y = zero_xy()
+  local o = V.effect(x + (looks_right() and FAR or -FAR) * 256, y - UP * 256)
+  if o then
+    boom = { o = o, sprites = M.rp(o + O.SPRITES), age = 0 }
+    M.w8(o + O.LAYER, 0); w16(o + O.FRAME, BOOM[1])
+  end
+  local p, sheet = PICTURES[w.id], A.SHEETS
+  if not p then return end
+  local move, ds = 0, A.SHEETS_DS
+  if not sheet then
+    ds = true
+    sheet = A.SHEETS_LIKE
+    move = sheets - sheet[3]                         -- the Card Key's own sheet
+  end
+  local at, colors, first, n = table.unpack(p, ds and 9 or 5, ds and 12 or 8)
+  o = V.effect(x, y)
+  if not o then return end
+  M.w8(o + O.FLAGS, 0x0A)                            -- not to be seen yet
+  local tiles = S.traits[S.slot].gemini and A.TILES_A or math.min(A.TILES_B, A.TILES_END - n)   -- Gemini uses the others
+  M.put(tile_at(tiles), M.get(at + move, n * A.TILE_SIZE))
+  hand = { o = o, sprites = sheet[p[1]] + move, age = 0, back = 0, row = free_row(), slot = S.slot, x = p[3], y = p[4], colors = {} }
+  for i = 0, 28, 4 do hand.colors[i] = M.r32(colors + move + i) end
+  M.wp(o + O.SPRITES, hand.sprites)
+  w16(o + O.FRAME, p[2] + (ds and p[1] == 5 and 1 or 0))
+  M.w32(o + O.TILE, hand.row << 12 | 0x800 | (tiles - first))
+end
+
+local function hand_step(thrust)
+  if not hand then return end
+  if not alive(hand) then hand = nil; return end
+  hand.age = hand.age + steps
+  hand.back = thrust and 0 or hand.back + steps
+  if hand.back > BACK or hand.slot ~= S.slot then remove(hand); hand = nil; return end
+  local o, right, x, y = hand.o, looks_right(), zero_xy()
+  local far = (hand.back == 0 and FAR or hand.back == 1 and (FAR + NEAR) // 2 or NEAR) + hand.x
+  M.w8(o + O.MIRROR, right and 1 or 0)
+  M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x100000 | (right and 0x100000 or 0))
+  M.w32(o + O.X, x + (right and far or -far) * 256); M.w32(o + O.Y, y - (hand.y + UP) * 256)
+  for i = 0, 28, 4 do                                -- the game may load its own colors there
+    if M.r32(row_colors(hand.row) + i) ~= hand.colors[i] then M.w32(row_colors(hand.row) + i, hand.colors[i]) end
+  end
+  M.w8(o + O.FLAGS, (hand.age < DELAY and 0x0A or 0x0B) | (right and 0x10 or 0))
+end
+
+local function boom_step()
+  if not boom then return end
+  boom.age = boom.age + steps
+  if not BOOM[boom.age] or not alive(boom) then remove(boom); boom = nil; return end
+  w16(boom.o + O.FRAME, BOOM[boom.age])
+end
+
+function V.shuffle_pick()
+  local mine, now = S.pair[S.slot], S.pair[3 - S.slot]
+  local list = {}
+  for _, w in ipairs(POOL) do if w.type ~= mine.type and w ~= now then list[#list + 1] = w end end
+  return list[1] and list[math.random(#list)] or now
+end
+local function shuffle(sheets)
+  local other = 3 - S.slot
+  local w = (Z4DD.shuffle_pick or V.shuffle_pick)()   -- (tests choose the weapon)
+  local t = roll_traits({ w, S.pair[S.slot] })[1]
+  if t.barrier then t = NORMAL end                   -- a floating shield has to be the second weapon
+  if S.traits[other].barrier then V.redraws = V.redraws + 1 end   -- ends the old one, like a new draw
+  S.pair[other], S.traits[other] = w, t
+  S.shuffles = S.shuffles + 1
+  show(w, sheets)
+end
+
+function V.card_step()
+  if not A.FLIST then return end
+  local thrust = nil
+  if S.pair[S.slot].id == CARD then
+    for _, a in ipairs(objects() or {}) do
+      if M.r8(a + O.ID) == THRUST and M.r8(a + O.KIND) == 1 and not copies[a] and M.rp(a + O.UPDATE) ~= A.FREE then thrust = a end
+    end
+  end
+  if thrust then
+    if count == 0 then remove(hand); hand = nil end  -- the next card
+    count = count + steps
+    V.card_sheets = M.rp(thrust + O.SPRITES)
+    -- Arm out: the thrust's own timer (it ends at 5) and Zero's animation stand still
+    local timer, left = M.r8(thrust + O.MODE + 6), r16(A.ZOBJ + O.ANIM + 2)
+    if held < HOLD and M.r8(thrust + O.MODE) == 1 and M.r8(thrust + O.MODE + 1) == 1 and timer >= 3 and left < 8 then
+      held = held + steps
+      M.w8(thrust + O.MODE + 6, timer - steps); w16(A.ZOBJ + O.ANIM + 2, left + steps)
+    end
+  end
+  if count > 0 and not done and (count >= OUT or not thrust) then done = true; shuffle(V.card_sheets) end
+  if not thrust then count, held, done = 0, 0, false end
+  if thrust and done then M.w8(thrust + O.FLAGS, M.r8(thrust + O.FLAGS) & ~1) end   -- the card is gone, its thrust still hits
+  hand_step(thrust)
+  boom_step()
+end
+end)()
+
 
 function V.step()
   if not A.WLIST or broken then return end
@@ -2003,7 +2207,7 @@ function V.step()
   V.carpet_clean()
   if gemini and gemini.body and not copies[gemini.body] then gemini.body = nil end
 
-  local weapon = S.rolls * 2 + S.slot
+  local weapon = (S.rolls + V.redraws) * 2 + S.slot
   local new = last_weapon and weapon ~= last_weapon
   if new or stopped_for > 10 then end_copies(list, not new) end
   last_weapon, stopped_for = weapon, 0
@@ -2039,6 +2243,7 @@ end
 
 -- The script stops
 function V.finish()
+  V.card_end()
   if not A.WLIST or not next(copies) then return end
   local list = objects()
   if list then end_copies(list) end
@@ -2093,7 +2298,11 @@ local function randomizer_step(scene)
   if scene ~= "play" then
     was_play = false
     if scene == "jump" then forget_objects() end
-    if scene == "talk" and SETTINGS.TRAITS and is_hit() then trait_frame(); return end
+    if scene == "talk" and SETTINGS.TRAITS and is_hit() then
+      trait_frame()
+      if SETTINGS.CARD_SHUFFLE then V.card_step() end
+      return
+    end
     if scene == "talk" then tint(nil) end
     V.wait(scene)
     return
@@ -2136,6 +2345,7 @@ local function randomizer_step(scene)
 
   if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
   if SETTINGS.TRAITS then trait_frame() end
+  if SETTINGS.CARD_SHUFFLE then V.card_step() end
 end
 
 local function extras_step(scene)
@@ -2183,9 +2393,9 @@ local function stream_text(active)
       json_str(w.id), w.type, w.item, json_str(w.name), json_str(shown_power(w, t)), json_str(t.id))
   end
   return string.format('window.rmState={"active":true,"weapons":[%s],"slot":%d,"interval":%d,'
-    .. '"remaining":%d,"running":%s,"scene":%s,"rolls":%d};',
+    .. '"remaining":%d,"running":%s,"scene":%s,"rolls":%d,"shuffles":%d};',
     table.concat(ws, ","), S.slot, PERIOD_F * 1000 // 60, S.remaining * 1000 // 60,
-    S.running and "true" or "false", json_str(S.scene), S.rolls)
+    S.running and "true" or "false", json_str(S.scene), S.rolls, S.shuffles)
 end
 
 local warned = {}
@@ -2204,7 +2414,7 @@ local last_key = nil
 local function outputs_step(force)
   if not S.pair then return end
   -- one key per visible change: rolls, slot, running, whole seconds left
-  local key = string.format("%d/%d/%s/%s/%d", S.rolls, S.slot, tostring(S.running), S.scene,
+  local key = string.format("%d/%d/%d/%s/%s/%d", S.shuffles, S.rolls, S.slot, tostring(S.running), S.scene,
     (S.remaining + 59) // 60)
   if key == last_key and not force then return end
   last_key = key
@@ -2254,6 +2464,7 @@ local function find_game()
     last_igt, was_play, tinted, own_color, our_color = nil, false, false, {}, {}
     forget_objects()
     V.forget()
+    V.card_forget()
     local g = GAMES[code]
     if g then
       local before = A.WLIST
