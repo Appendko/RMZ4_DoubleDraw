@@ -953,6 +953,7 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   a = shot(Z4DD.traits.ice); check(r8(a + 0xBC) == 3 and r8(a + 0xBA) & 2 == 2, code .. ": ice shot")
   w8(D.PAL + 2, 0xFF); w8(D.PAL + 3, 0x7F); D.step(1)
   check((r8(D.PAL + 2) | r8(D.PAL + 3) << 8) ~= 0x7FFF, code .. ": weapon takes the trait's color")
+  check(r32(0x05000240) == r32(D.PAL) and r32(0x05000240) ~= 0, code .. ": ... and so do the colors on the screen, in the same frame")
   w8(D.BOSS + 0xA4, 90); D.step(1); check(r8(D.BOSS + 0xA4) == 60, code .. ": boss invincibility 60")
   w8(Z + 0xCC, 5); D.step(3); check(r8(Z + 0xCC) == 5, code .. ": no sub-tank refill in a stage")
   w8(D.STAGE, 0x11); D.step(3)

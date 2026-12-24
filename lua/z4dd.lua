@@ -198,7 +198,7 @@ local function ds_map(d)
     WPOOL = 0x0215211C - d, WPOOL_N = 24, WPOOL_SIZE = 0xFC,
     EPOOL = 0x02149FF8 - d, EPOOL_N = 18, EPOOL_SIZE = 0xD4,
     BOSS = 0x0214EE78 - d, BOSS_INV = 0x0214EE78 - d + 0xA4,
-    WPALETTE = 0x020349F4,
+    WPALETTE = 0x020349F4, WCOLORS = 0x05000240,
     -- The collection has one game code for Zero 1-4: { object, kind, slot ID } that only Zero 4 has here
     ZERO4 = { { 0x0215211C - d, 1, 1 }, { 0x02149FF8 - d, 3, 30 }, { 0x0214EE78 - d, 2, 29 } },
     -- For the visible traits. The program code and its tables are at the same place in J and US.
@@ -791,6 +791,7 @@ end
 local own_color, our_color = {}, {}
 local function tint_step(color)
   local lamp = S.pair[S.slot].id == "0312"
+  local changed = false
   for i = 1, 15 do
     local a = A.WPALETTE + i * 2
     local v = r16(a)
@@ -802,7 +803,12 @@ local function tint_step(color)
     else
       our_color[i] = nil
     end
-    if v ~= want then M.w8(a, want & 0xFF); M.w8(a + 1, want >> 8) end
+    if v ~= want then changed = true; M.w8(a, want & 0xFF); M.w8(a + 1, want >> 8) end
+  end
+  -- DS: the buffer is already on the screen when the script runs, and some attacks load their own colors in every
+  -- frame. So change the colors on the screen too.
+  if changed and A.WCOLORS then
+    for i = 0, 28, 4 do M.w32(A.WCOLORS + i, M.r32(A.WPALETTE + i)) end
   end
 end
 
