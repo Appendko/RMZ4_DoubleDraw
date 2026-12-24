@@ -698,3 +698,9 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
   4 px of a block, and not above the screen.
 - Flying up, buttons only: J 82 places, US 16: nobody crushed, lists right, no script errors. Down stops above floors; over water Down can drown him.
 - Jumps straight up in stage 1: 4 of 4 landed on the carpet; holding forward too long walks off its front, holding back leaves it.
+
+## 2026-12-24: 2.0 script on Steam (new games, save restored)
+- The 2.0 script behaves as 1.2 there: draws, switch, traits; 50 s random play, 8 draws, 13 weapons, no error, no skipped frame.
+- **Elements:** Beam Shot with Fire burns and with Ice freezes an enemy from 80 px. From 45 px neither does: the shot hits before the script can
+  write to it. Damage was right in all. Blaze Shot burns enemies without a trait. Not checked: whether GBA and DS have the same limit.
+- **The game's object lists exist on Steam too** (weapons, enemies, bosses, solid objects), linked as on GBA. Not tried: adding an object.
