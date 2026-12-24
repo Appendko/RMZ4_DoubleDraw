@@ -1092,7 +1092,7 @@ do
       w64(h + 0x18, r64(o)); w16(h + 0xE, r16(h + 0xE) - 1)
       w64(o, h + 0x20); w64(o + 8, last); w64(last, o); w64(h + 0x28, o); return o
     end
-    local bad = nil
+    local bad, over = nil, 0
     local function game(n)                              -- n frames: the game frees and moves, then the script looks
       for _ = 1, n or 1 do
         for _, l in ipairs(LISTS) do
@@ -1103,7 +1103,12 @@ do
               w64(pv, nx); w64(nx + 8, pv); w64(o, r64(l[1] + 0x18)); w64(l[1] + 0x18, o); w16(l[1] + 0xE, r16(l[1] + 0xE) + 1)
             elseif fn == 0x14045CD20 then w32(o + 0xA0, s32(o + 0xA0) + s32(o + 0xA8))
             elseif fn == 0x140450A80 then                -- a shield starts: which one does its owner hold?
-              w64(o + 0x20, 0x140450B70); w64(o + 0xC8, 0x141D1E370); w8(o + 0x1F, r8(r64(o + 0x128) + 0x137)); w8(o + 0x3B, 2)
+              w64(o + 0x20, 0x140450B70); w64(o + 0xC8, 0x141D1E370); w8(o + 0x1F, r8(r64(o + 0x128) + 0x137)); w8(o + 0x3B, 1)
+              local k, own = r8(o + 0x1F), r64(o + 0x128)
+              if r8(own + 0x18) > 1 or r8(own + 0x1CA) > 3 then bad = "the game crashes: shield " .. k end
+              w32(SLOTS + 32, over > 0 and 0x41203A19 or ({ [0] = 0x11150000, 0x400B0000, 0x29204A49, 0x2460621F, 0x332C0000 })[k])
+              for i = 4, 28, 4 do w32(SLOTS + 32 + i, over > 0 and 0x11111111 or 0x01010101 * (k + 1)) end
+              over = over - 1                            -- over: the weapon in the hand loads its own colors into this row
             end
           end
         end
@@ -1146,7 +1151,14 @@ do
     local e = 0x142564A50 + 2 * 0x158
     draw("0308", T.homing, "0700", N); w8(e + 0x12, 5); w8(e + 0x118, 50); w32(e + 0xA0, s32(Z + 0xA0) + 90 * 256); w32(e + 0xA4, s32(Z + 0xA4) - 60 * 256)
     o = fire(); local y0 = s32(o + 0xA4); game(10); check(s32(o + 0xA4) < y0 - 0x800, "Steam: Homing: turns to the enemy"); w8(e + 0x12, 0); w64(o + 0x20, FREE); game(2)
-    -- Floating shields
+    for k, x in pairs({ [0] = 0x141CA04A0, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 }) do w8(x + 0x137, k); w8(x + 0x1CA, k & 1) end
+    w8(0x141CA0274 + 0x1CA, 15)                          -- also holds shield 0, but crashes the game
+    -- Floating shields. The weapon's colors come over the shield's: not taken, loaded again
+    over = 2; draw("0308", N, "0403", T.barrier); game(10)
+    local sh = all(WL)[1]; check(#all(WL) == 1 and sh and r32(SLOTS + 32 * r8(sh + 0x3B)) == 0x2460621F, "Steam: a shield's own colors, not the weapon's")
+    over = 99; draw("0701", N, "0403", T.barrier); game(10); sh = all(WL)[1]
+    check(#all(WL) == 1 and r32(SLOTS + 32 * r8(sh + 0x3B)) == 0x2460621F, "Steam: a shield's colors are remembered")
+    draw("0701", N, "0402", T.barrier); game(30); check(#all(WL) == 1 and not bad, "Steam: colors never right: a shield all the same"); over = 0
     for item = 0, 4 do
       draw("0308", N, "040" .. item, T.barrier); game(6); t = all(WL)
       check(#t == 1 and r8(t[1] + 0x1F) == item or #t == 1 and r8(t[1] + 0x18) == 1, "Steam: Barrier: one object for shield " .. item)
@@ -1162,8 +1174,8 @@ do
     if fl then
       local function ride(k) for _ = 1, k do w32(Z + 0xA0, r32(fl + 0xA0)); w32(Z + 0xA4, r32(fl + 0xA4)); game(1) end end
       local x0, h0 = s32(fl + 0xA0), nil; ride(40); check(s32(fl + 0xA0) > x0 + 60 * 256, "Steam: Carpet: flies")
-      h0 = s32(fl + 0xA4); w16(Z + 0x28A, 0x10); ride(10); check(s32(fl + 0xA4) == h0 - 10 * 256, "Steam: Carpet: up")
-      h0 = s32(fl + 0xA4); w16(Z + 0x28A, 0x40); ride(10); check(s32(fl + 0xA4) == h0 + 10 * 256, "Steam: Carpet: down"); w16(Z + 0x28A, 0)
+      h0 = s32(fl + 0xA4); w16(Z + 0x250, 0x40); ride(10); check(s32(fl + 0xA4) == h0 - 10 * 256, "Steam: Carpet: up")
+      h0 = s32(fl + 0xA4); w16(Z + 0x250, 0x80); ride(10); check(s32(fl + 0xA4) == h0 + 10 * 256, "Steam: Carpet: down"); w16(Z + 0x250, 0)
       check(r64(all(WL)[1] + 0x68) == 0x140506E40, "Steam: Carpet: the shield lies on it, drawn turned")
       w8(Z + 0x154, 0); game(3); check(#all(SL) == 0, "Steam: Carpet: R takes it back")
     end

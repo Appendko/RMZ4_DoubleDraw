@@ -255,9 +255,10 @@ local STEAM = {
   WLIST = 0x14251EF40, ELIST = 0x14251F000, EWPOOL = 0x142566280, ESIZE = 0x148, SLIST = 0x14251F080, SPOOL = 0x142544250, SSIZE = 0x168,
   NOP = 0x140507A3B, FREE = 0x140507A10, DRAW_SCALED = 0x140506E40, THROWN_END = 0x14045BC20,
   SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, SHIELD_ROWS = { 9, 4, 1, 11, 14 }, OAM = 0x14261F000,
-  -- constant data that looks like a Zero who holds shield 0-4 (+18: 0, +137: the shield)
-  SHIELD_OWNER = { [0] = 0x141CA0274, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
-  KEYS = STEAM_ZERO + 0x28A, KEY_UP = 0x10, KEY_DOWN = 0x40,
+  -- constant data that looks like a Zero who holds shield 0-4 (+18: 0 or 1, +137: the shield, +1CA: 0 or 1, else the game crashes)
+  SHIELD_OWNER = { [0] = 0x141CA04A0, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
+  SHIELD_FIRST = { [0] = 0x11150000, 0x400B0000, 0x29204A49, 0x2460621F, 0x332C0000 },   -- the first two colors of each
+  KEYS = STEAM_ZERO + 0x250,   -- the newest entry of a list of the last frames; same bits as on the GBA
   TILES = 0x1425E8E20, TILEKIND = 0x1425E87E0, CAMERA_Y = 0x1425E8804,
 }
 local STEAM_O = {
@@ -1463,12 +1464,11 @@ local function row_colors(row) return (A.WSLOTS and A.WSLOTS + 64 or A.WPALETTE)
 -- The shield keeps its own colors. The game may load others into the row it uses: then it takes the next one.
 local function shield_colors(b)
   if not b.colors then
-    -- Steam: the game has just loaded them
-    local from = A.SHIELD_COLORS and A.SHIELD_COLORS[S.pair[2].item] or row_colors(M.r8(b.o + O.PALETTE + 1))
+    local from, own = A.SHIELD_COLORS and A.SHIELD_COLORS[S.pair[2].item], V.shield_own[S.pair[2].item] or b.own
     local trait = S.traits[2]
     b.colors = {}
     for i = 0, 28, 4 do
-      local v = M.r32(from + i)
+      local v = from and M.r32(from + i) or own[i]
       if trait.tint and SETTINGS.TRAIT_COLOR then
         v = tinted_color(v & 0xFFFF, trait.color) | tinted_color(v >> 16, trait.color) << 16
       end
@@ -1491,6 +1491,20 @@ local function shield_colors(b)
   for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, b.colors[i]) end
   M.w8(b.o + O.PALETTE, b.row); M.w8(b.o + O.PALETTE + 1, b.row)
   M.w32(b.o + O.TILE, M.r32(b.o + O.TILE) & ~0xF000 | b.row << 12)
+end
+-- Steam: the game loads a shield's colors into the row that the weapon in the hand uses too, and the weapon may load its
+-- own right after them. So take them only when they are this shield's, and remember them.
+V.shield_own, V.shield_tries = {}, 0
+local function shield_loaded(b)
+  local item = S.pair[2].item
+  if A.SHIELD_COLORS or V.shield_own[item] then return true end
+  local row = row_colors(M.r8(b.o + O.PALETTE + 1))
+  local right = M.r32(row) == A.SHIELD_FIRST[item]
+  if not right and V.shield_tries < 5 then return false end
+  local own = {}
+  for i = 0, 28, 4 do own[i] = M.r32(row + i) end
+  if right then V.shield_own[item] = own else b.own = own end   -- never right: better odd colors than no shield
+  return true
 end
 local function barrier_step(on)
   if not on then return end                        -- a new draw has ended the old one
@@ -1515,8 +1529,17 @@ local function barrier_step(on)
   end
   local o = barrier.o
   barrier.age = barrier.age + 1
+  local loaded = shield_loaded(barrier)
   if barrier.age < START then return end
+  if not loaded then                               -- once more, from the start
+    M.wp(o + O.UPDATE, A.NOP)
+    M.wp(o + O.OWNER, A.ZOBJ)
+    release(o)
+    barrier, V.shield_tries = nil, V.shield_tries + 1
+    return
+  end
   if barrier.age == START then
+    V.shield_tries = 0
     M.wp(o + O.UPDATE, A.NOP)
     M.wp(o + O.OWNER, A.ZOBJ)
   end
@@ -1833,7 +1856,7 @@ function V.carpet_step(shield)
     c.speed = c.wall and 0 or math.min(SPEED, c.fly * 32)
     c.x = c.x + c.dir * c.speed
     -- Up and down. The game kills Zero when a floor lifts him into a ceiling, so it stops before one.
-    local keys, up, down = r16(A.KEYS), A.KEY_UP or 0x40, A.KEY_DOWN or 0x80
+    local keys, up, down = r16(A.KEYS), 0x40, 0x80
     keys = keys & (up | down)
     if on and not c.wall and keys == up and zy - 34 * 256 > r32s(A.CAMERA_Y) - 80 * 256
       and free_at(zx + c.dir * c.speed, zy - 34 * 256, 16 * 256) then
