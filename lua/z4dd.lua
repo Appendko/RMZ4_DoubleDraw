@@ -431,7 +431,7 @@ local function trait_odds(w)
   -- here, and its share becomes "no trait".
   local out = { { T.orbit, 10 } }
   local function add(t, share) out[#out + 1] = { t, share } end
-  if w.id == "0312" then add(T.gemini, 15)          -- Lamp: the light only
+  if w.id == "0312" then add(T.gemini, 15)          -- Lamp: counts as a rod here; the light only
   elseif w.type == 4 then
     out[1][2] = 20
     add(T.barrier, 40)

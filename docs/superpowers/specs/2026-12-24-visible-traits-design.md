@@ -55,7 +55,7 @@ In percent. The Orbit and Barrier shares are Claude's proposal; the user has not
 
 The percentages belong to the type, not to the weapon (user): a trait that a weapon cannot have becomes "no trait". So Lamp Burner has
 50 none (no Homing, no Triple), bombs without an element 20, Met Shield and Lamp Shield 40. The same for Gemini on a blade beside a
-Barrier shield. The Lamp is a shot; its Gemini has the share it has with blades and rods.
+Barrier shield. The Lamp counts as a rod here (user): Gemini 15, Orbit 10; it cannot have the other rod traits.
 Still a new trait at every draw, on by default, with the `TRAITS` setting.
 
 ## How it works
