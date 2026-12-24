@@ -376,7 +376,7 @@ local TRAITS = {
   fire     = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2 },
   ice      = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3 },
   -- Lamp (GBA only). light: damage for its light, which has none; without damage an element does nothing
-  thunder2 = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1, light = 1 },
+  thunder2 = { id = "thunder",  color = { 0.25, 1.00, 0.25 }, element = 1, light = 1 },
   fire2    = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2, light = 1 },
   ice2     = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3, light = 1 },
   rgb      = { id = "rgb",      color = { 1.00, 0.30, 0.60 }, rgb = 60, light = 1 },
