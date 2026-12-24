@@ -214,7 +214,7 @@ shields keep their own colors.
 - **Shields with Reflect, Recoil, Barrier or Giant float in front of Zero by themselves** until the next draw. You don't
   hold them: such a shield is always the second weapon, and R does not switch to it.
 - If a weapon can't have a trait of its type, that share becomes "no trait": Lamp Burner gets no Homing or Triple, bombs
-  with power 8 or more no element (they kill most enemies at once), and a blade or rod next to a floating shield no Gemini.
+  with power 8 or more no element (they kill most enemies at once), and a blade next to a floating shield no Gemini.
 - "Half" is rounded up, and a changed hit never does less than 1 damage. At point-blank range a shot can still hit with
   its original element.
 
