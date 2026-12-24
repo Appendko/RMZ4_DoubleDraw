@@ -394,3 +394,27 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   Method: Zero is moved next to the boss each frame, so some runs ended with Zero pushed into a wall or pit; the script stopped at 0 HP each time.
 - **Bosses (J):** 4 sampled (stages 4, 11, 13, 16): same slot, same timers.
 - **Not checked:** Easy Mode, a normal playthrough, the European version.
+
+## 2026-12-24: Zero 4 in Mega Man Zero/ZX Legacy Collection (Steam)
+
+- **Setup:** MZZXLC.exe (17,883,272 bytes), Cheat Engine 7.7, new games only; the save was backed up before and restored after.
+- **Result:** a native port of the DS version. The same objects in the same order at fixed addresses, also after a restart and in the
+  Japanese and English editions. Pointers have 8 bytes, so the objects are bigger (memory_map.md).
+- **Weapons:** 53 of 54 fire without a problem. R switches; a lost weapon comes back, also after a death.
+- **Gear Bomb crashes the game (not caused by this script's timing):** one thrown bomb and no further writes are enough. When a gear's time runs
+  out, the code at 140467895 uses 141D27038 as hit data, but that place holds code pointers. The game then writes outside a list and
+  overwrites an index (14256DE38), and crashes. About 6,700 places in the code hand over hit data; this is the only wrong one found among
+  Zero's weapons. The script leaves Gear Bomb out on Steam. Not tested: a Gear Bomb stolen from an enemy in normal play.
+- **Timing:** the game does a frame's work on its objects within 0.1 ms after its clock moves, then waits. The script waits 1 ms and then works. Weapon type and
+  item go in one write. Cheat Engine's sleep(1) takes 15 ms unless the 1 ms Windows timer is on; with it, about 1.5% of the frames are skipped.
+- **Traits (live enemies):** Blaze Shot 4, Heavy 8, Rapid 2; Beam Shot 6; Swift 2x speed; Wild turns shots, also Lamp Burner, Bend Laser and Vertical Shot.
+  Blades and rods are corrected in the same frame (sword 10: Heavy 20, Rapid 8; Mega Axe 32; Card Key 8). Ice and thunder show on the enemy; fire was not seen
+  (Zero was hit first).
+- **Colors:** the game copies a weapon's colors from the picture data nearly every frame of a swing and draws at once, so changing the buffer comes too late.
+  The script changes the copies in the picture data and puts them back later. A weapon can show its own colors the first time it is used.
+- **Boss (stage 4):** last boss slot, 64 HP. Invincibility 90 -> 60, Rapid 30. Blaze Shot 5, Rapid 3, Heavy 10.
+- **Extras:** free sub-tank, base refill, recipes and parts checked in the game's menus.
+- **Death with Save-Assist on:** the in-game time goes back to the checkpoint; the countdown goes on from where it was.
+- **Focus:** the collection opens its menu when its window loses focus; the countdown waits.
+- **Random input:** 3 x 50 s (stages 1, 9, 6), 33 draws: no crash, no error.
+- **Not checked:** other bosses, a normal playthrough, controller, the English edition with writes, other PCs.

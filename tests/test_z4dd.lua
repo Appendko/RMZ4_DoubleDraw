@@ -525,6 +525,97 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
 end
 clear_hosts()
 
+---------------------------------------------------------------- Steam version (Cheat Engine)
+do
+  local Z, W, BOSS, IGT, GM = 0x142541100, 0x142541460, 0x1425440C0, 0x14252166C, 0x14251DEF0
+  local STAGE, SLOTS, SPR = 0x1423FE6C0, 0x1426342F0, 0x07ED3708
+  local now, pid, rec, wrote = 0, 99, {}, {}
+  local function w64(a, v) w32(a, v & 0xFFFFFFFF); w32(a + 4, v >> 32) end
+  clear_hosts(); mem = {}
+  readBytes = function(a, n, tab)
+    if not tab then return r8(a) end
+    local t = {}; for i = 1, n do t[i] = r8(a + i - 1) end; return t
+  end
+  writeBytes = function(a, t)
+    if type(t) ~= "table" then t = { t } end
+    wrote[a] = #t; writes[a] = (writes[a] or 0) + 1
+    for i, v in ipairs(t) do w8(a + i - 1, v) end
+  end
+  readInteger = r32
+  readSmallInteger = function(a) return r8(a) | r8(a + 1) << 8 end
+  getProcessIDFromProcessName = function() return pid end
+  getOpenedProcessID = function() return pid end
+  openProcess = function() end
+  getTickCount = function() return now end
+  getAddressSafe = function() end
+  getMainForm = function() return { SaveDialog1 = { Filename = "" }, OpenDialog1 = { Filename = tmp .. "/x.CT" } } end
+  getAddressList = function() return { getMemoryRecordByID = function() return rec end } end
+  createTimer = function() return {} end
+  createThread = function() end
+  w8(0x140000000, 0x4D); w8(0x140000001, 0x5A)
+  w8(W + 0x10, 1); w8(W + 0x30, 1); w8(0x142564A50 + 0x10, 3); w8(0x142564A50 + 0x30, 30)
+  w8(BOSS + 0x10, 2); w8(BOSS + 0x30, 29)
+  w32(IGT, 5000); w32(GM, 0x400); w8(Z + 0x19, 0); w8(Z + 0x16E, 2); w8(STAGE, 1)
+  for i, v in ipairs({ 5, 0xFF, 0xFF, 0xFF }) do w8(Z + 0x130 + i - 1, v) end
+  Z4DD_OVERRIDES = { STREAM_FILE = "overlay/z4_stream.js", PERIOD = 2 }
+  dofile(SCRIPT)
+  check(Z4DD.state.pair == nil, "Steam: nothing starts before the box is ticked")
+  rec.OnActivate(rec, false)
+  local S = Z4DD.state
+  local function st(n, d) for _ = 1, n do w32(IGT, r32(IGT) + (d or 1)); now = now + 17; Z4DD.frame() end end
+  local function holding(w) return r8(Z + 0x134) == w.type and r8(Z + 0x137) == w.item end
+  local function weapon(id) for _, x in ipairs(Z4DD.pool) do if x.id == id then return x end end end
+  st(3)
+  check(holding(S.pair[1]) and r8(Z + 0x135) == S.pair[1].type and r8(Z + 0x15A) == 0xFF, "Steam: weapon, sub weapon, ammo")
+  check(wrote[Z + 0x134] == 4, "Steam: weapon type and item in one write")
+  check(r8(0x142521654) == 0x0F and r8(Z + 0x133) == 0 and r8(Z + 0x130) == 5, "Steam: recipes, free sub-tank, no refill in a stage")
+  check(weapon("0505") == nil and #Z4DD.pool == 53, "Steam: Gear Bomb left out")
+  w8(Z + 0x154, 1); st(10); check(S.slot == 2 and holding(S.pair[2]), "Steam: R switches")
+  local left = S.remaining; st(5, 2); check(S.remaining == left - 10, "Steam: skipped frames count")
+  left = S.remaining; w32(IGT, r32(IGT) - 3000); w8(Z + 0x134, 1); st(3)
+  check(S.remaining >= left - 4 and holding(S.pair[2]), "Steam: clock put back by a death: weapon back, countdown goes on")
+  -- traits
+  local N = Z4DD.normal
+  local a = W + 5 * 0x198
+  local function shot(id, trait)
+    S.pair = { weapon(id), weapon(id) }; S.traits = { trait, trait }; S.remaining = 9999
+    w8(a + 0x12, 0); st(40)
+    w8(a + 0x10, 1); w8(a + 0x11, 3); w64(a + 0xC8, 0x141D214B0); w8(0x141D214B0 + 3, 6)
+    w8(a + 0x11E, 0); w32(a + 0xA8, 0x600); w32(a + 0xAC, 0); w8(a + 0x12, 1); st(1)
+  end
+  shot("0308", Z4DD.traits.heavy)
+  check(r8(a + 0x11F) == 12 and r8(a + 0x11E) & 1 == 1 and r32(a + 0xA8) == 0x300, "Steam: heavy shot")
+  shot("0308", Z4DD.traits.ice); check(r8(a + 0x120) == 3, "Steam: ice shot")
+  w8(BOSS + 0xFC, 90); st(1); check(r8(BOSS + 0xFC) == 60, "Steam: boss invincibility 60")
+  -- colors: every copy in the sprite data changes, and changes back
+  local own = {}; for i = 1, 30 do own[i] = i % 2 == 1 and 0x40 + i or 0x21 end
+  local copies = { SPR - 0x15000, SPR - 0x2C }
+  local function put(b) for i, v in ipairs(own) do w8(b + i - 1, v) end end
+  local function same(b) for i, v in ipairs(own) do if r8(b + i - 1) ~= v then return false end end return true end
+  for _, c in ipairs(copies) do put(c) end
+  put(SLOTS + 2 * 32 + 2)
+  w8(a + 0x3B, 2); w64(a + 0x70, SPR)
+  st(1); check(same(copies[1]), "Steam: colors are searched only during an attack")
+  w8(Z + 0x174, 3); st(8)
+  check(not same(copies[1]) and not same(copies[2]), "Steam: all color copies tinted")
+  S.traits = { N, N }; st(1)
+  check(same(copies[1]) and same(copies[2]), "Steam: own colors back without a trait")
+  S.traits = { Z4DD.traits.fire, Z4DD.traits.fire }; st(1)
+  check(not same(copies[1]), "Steam: a known weapon is tinted at once")
+  w8(copies[2], 0x99)                                 -- other data was loaded there
+  rec.OnDeactivate(rec, false)
+  check(same(copies[1]) and r8(copies[2]) == 0x99, "Steam: switched off: own colors back, other data untouched")
+  rec.OnActivate(rec, false)
+  w8(STAGE, 0x11); st(3); check(r8(Z + 0x130) == 0x20, "Steam: base refill")
+  -- another game of the collection, or no game
+  w8(W + 0x10, 0); writes = {}; st(50); check(next(writes) == nil and S.scene == "waiting", "Steam: Zero 1-3: nothing written")
+  pid = 0; now = now + 2000; st(2); check(next(writes) == nil, "Steam: game closed: nothing written")
+  for _, n in ipairs({ "readBytes", "writeBytes", "readInteger", "readSmallInteger", "getProcessIDFromProcessName",
+    "getOpenedProcessID", "openProcess", "getTickCount", "getAddressSafe", "getMainForm", "getAddressList",
+    "createTimer", "createThread" }) do _G[n] = nil end
+end
+clear_hosts()
+
 ---------------------------------------------------------------- other ROMs
 game_reset()
 set_game("B4ZP")                                 -- e.g. the European Mega Man Zero 4

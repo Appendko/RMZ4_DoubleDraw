@@ -166,7 +166,31 @@ local DS_O = {
   LAMP_Y = 0xC8, BEND_Y = 0xD0, HITDATA = 0x02,
 }
 
+-- Steam: Mega Man Zero/ZX Legacy Collection (MZZXLC.exe), run from Cheat Engine. The DS version's
+-- data at fixed addresses; the objects are bigger because pointers have 8 bytes.
+local STEAM_ZERO = 0x142541100
+local STEAM = {
+  IGT = 0x14252166C, GMODE = 0x14251DEF0, ZMODE1 = STEAM_ZERO + 0x19, STAGE = 0x1423FE6C0,
+  TANKS = STEAM_ZERO + 0x130, WTYPE = STEAM_ZERO + 0x134, WSUB = STEAM_ZERO + 0x135,
+  WITEM = STEAM_ZERO + 0x137, ATTACK = STEAM_ZERO + 0x153, TYPEC = STEAM_ZERO + 0x154,
+  AMMO = STEAM_ZERO + 0x15A, WDISP = STEAM_ZERO + 0x16E, READY = STEAM_ZERO + 0x174,
+  RECIPES = 0x142521654,
+  WPOOL = 0x142541460, WPOOL_N = 24, WPOOL_SIZE = 0x198,
+  EPOOL = 0x142564A50, EPOOL_N = 18, EPOOL_SIZE = 0x158,
+  -- read once per frame: Zero, weapon and boss objects / enemies
+  BLOCKS = { { STEAM_ZERO, 0x3148 }, { 0x142564A50, 18 * 0x158 } },
+  BOSS = 0x1425440C0, BOSS_INV = 0x1425440C0 + 0xFC,
+  WSLOTS = 0x1426342F0,    -- sprite colors, 16 x u16 per slot; the weapon's slot changes with each load
+  ZERO4 = { { 0x142541460, 1, 1 }, { 0x142564A50, 3, 30 }, { 0x1425440C0, 2, 29 } },
+}
+local STEAM_O = {
+  KIND = 0x10, ID = 0x11, SLOT = 0x3B, SPRITES = 0x70, FLAGS = 0x12, UID = 0x30, X = 0xA0, Y = 0xA4, VX = 0xA8, VY = 0xAC,
+  BODY = 0xC8, OPPONENT = 0xE0, HP = 0x118, OVERRIDE = 0x11E, DAMAGE = 0x11F, ELEMENT = 0x120,
+  LAMP_Y = 0x130, BEND_Y = 0x140, HITDATA = 0x141,
+}
+
 local GAMES = {
+  STEAM = { "Mega Man Zero/ZX Legacy Collection (Steam)", STEAM, STEAM_O },
   B4ZJ = { "Rockman Zero 4 (J)", GBA, GBA_O },
   B4ZE = { "Mega Man Zero 4 (US)", GBA, GBA_O },
   B6ZJ = { "Rockman Zero Collection (J, DS)", ds_map(0), DS_O },
@@ -193,10 +217,13 @@ local READY_RESET = {
 }
 
 ---------------------------------------------------------------------- emulator adapter
-local M = {}            -- memory: r8, r32, w8
-local host = nil        -- "bizhawk" or "mgba"
+local M = {}            -- memory: r8, r32, rp (pointer), w8
+local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Steam version)
+local MAX_STEP = 1      -- frames that may pass between two looks at the game
+local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
 local function log(msg)
+  if host == "ce" then ce_note = msg; return end
   if console and console.log and host == "mgba" then console:log("[Z4DD] " .. msg)
   else print("[Z4DD] " .. msg) end
 end
@@ -218,12 +245,54 @@ elseif callbacks and callbacks.add then
   M.r8  = function(a) return emu:read8(a) end
   M.r32 = function(a) return emu:read32(a) end
   M.w8  = function(a, v) emu:write8(a, v) end
+elseif readBytes and openProcess and getMainForm then
+  host = "ce"
+  MAX_STEP = 15
+  -- Reading byte by byte takes too long here: M.fetch() reads the object tables at once, and the
+  -- functions below use that copy during the frame.
+  local copies = {}
+  function M.fetch(blocks)
+    for i, b in ipairs(blocks) do copies[i] = { b[1], b[1] + b[2], readBytes(b[1], b[2], true) } end
+  end
+  function M.release() copies = {} end
+  local function find(a)
+    for _, c in ipairs(copies) do if a >= c[1] and a < c[2] then return c[3], a - c[1] + 1 end end
+  end
+  M.r8 = function(a)
+    local t, i = find(a)
+    if t then return t[i] end
+    return readBytes(a, 1)
+  end
+  M.r32 = function(a)
+    local t, i = find(a)
+    if t then return t[i] | t[i + 1] << 8 | t[i + 2] << 16 | t[i + 3] << 24 end
+    return readInteger(a) & 0xFFFFFFFF
+  end
+  M.rp = function(a) return M.r32(a) | M.r32(a + 4) << 32 end
+  M.wn = function(a, bytes)              -- several bytes in one write
+    local t, i = find(a)
+    if t then for k, v in ipairs(bytes) do t[i + k - 1] = v end end
+    writeBytes(a, bytes)
+  end
+  M.w8 = function(a, v) M.wn(a, { v }) end
 else
-  error("Z4DD: run this script in mGBA or BizHawk")
+  error("Z4DD: run this script in mGBA, BizHawk or Cheat Engine")
+end
+M.rp = M.rp or M.r32
+-- Type and item together. On Steam in one write: the game would crash on a pair that doesn't exist.
+function M.weapon(t, item)
+  if M.wn then M.wn(A.WTYPE, { t, t, M.r8(A.WTYPE + 2), item })
+  else M.w8(A.WTYPE, t); M.w8(A.WITEM, item) end
 end
 
 local function script_dir()
   if host == "mgba" and script and script.dir then return script.dir end
+  if host == "ce" then       -- the folder of the opened or saved table
+    local form = getMainForm()
+    local file = form.SaveDialog1.Filename
+    if file == "" then file = form.OpenDialog1.Filename end
+    return file:match("^(.*)[/\\][^/\\]*$") or "."
+  end
   local src = debug.getinfo(1, "S").source:gsub("^@", "")
   return src:match("^(.*)[/\\][^/\\]*$") or "."
 end
@@ -236,7 +305,10 @@ end
 ---------------------------------------------------------------------- weapon pool
 local POOL = {}
 for _, w in ipairs(WEAPONS) do
-  if w[1] >= 3 and w[1] <= 7 then
+  if host == "ce" and w[1] == 0x05 and w[2] == 0x05 then
+    -- Gear Bomb: when a gear's time runs out, the Steam game reads its hit data from a wrong place,
+    -- overwrites its own memory and crashes (docs/findings.md). Not caused by this script.
+  elseif w[1] >= 3 and w[1] <= 7 then
     POOL[#POOL + 1] = { type = w[1], item = w[2], name = w[3], power = w[4],
                         id = string.format("%02X%02X", w[1], w[2]) }
   else
@@ -354,14 +426,17 @@ local last_igt = nil
 local was_play = false
 local mismatch, switch_hold, tick = 0, 0, 0
 local thrust_wait = 0
+local steps = 1         -- game frames since the last look
 local pending = true    -- a rolled pair waits to be written (first play frame)
 
--- What is the game doing? "jump" = IGT moved by more than one frame (savestate/save loaded).
+-- What is the game doing? "jump" = IGT moved back or too far (savestate/save loaded; on Steam also
+-- a death: the collection's Save-Assist puts the time back).
 local function read_scene()
   local igt = M.r32(A.IGT)
   local d = last_igt and (igt - last_igt) or nil
   last_igt = igt
-  if d == nil or (d ~= 0 and d ~= 1) then return "jump" end
+  if d == nil or d < 0 or d > MAX_STEP then return "jump" end
+  steps = d
   if d == 0 then return "stopped" end
   if M.r32(A.GMODE) ~= GMODE_PLAY or ZMODE_BUSY[M.r8(A.ZMODE1)] then return "talk" end
   return "play"
@@ -377,8 +452,7 @@ end
 
 local function apply_weapon()
   local w = S.pair[S.slot]
-  M.w8(A.WTYPE, w.type)
-  M.w8(A.WITEM, w.item)
+  M.weapon(w.type, w.item)
   if M.r8(A.WDISP) == NO_WEAPON then M.w8(A.WDISP, w.type) end
   reset_ready(w.type)
   -- Changed in the middle of an attack: end it, or Zero can stay stuck in it (rod -> shot/blade)
@@ -441,6 +515,7 @@ local function r32s(a)
 end
 local function w32(a, v)
   v = math.floor(v + 0.5)
+  if M.wn then return M.wn(a, { v & 0xFF, v >> 8 & 0xFF, v >> 16 & 0xFF, v >> 24 & 0xFF }) end
   for i = 0, 3 do M.w8(a + i, (v >> (8 * i)) & 0xFF) end
 end
 local function scale_speed(a, mult) w32(a, r32s(a) * mult) end
@@ -457,10 +532,10 @@ local function drift(s, a)
   local x, y = r32s(a + O.X), r32s(a + O.Y)
   if s.start_y then
     local y0 = r32s(a + s.start_y)
-    if s.x and x ~= s.x and keep_y and math.abs(y0 - y) < 0x1000 then w32(a + s.start_y, y0 + s.vy) end
+    if s.x and x ~= s.x and keep_y and math.abs(y0 - y) < 0x1000 then w32(a + s.start_y, y0 + s.vy * steps) end
   elseif s.x then
-    if x ~= s.x and y == s.y and keep_y then y = y + s.vy; w32(a + O.Y, y)
-    elseif x == s.x and y ~= s.y and keep_x then x = x + s.vx; w32(a + O.X, x) end
+    if x ~= s.x and y == s.y and keep_y then y = y + s.vy * steps; w32(a + O.Y, y)
+    elseif x == s.x and y ~= s.y and keep_x then x = x + s.vx * steps; w32(a + O.X, x) end
   end
   s.x, s.y = x, y
 end
@@ -479,7 +554,7 @@ local function read_shots()
   local flies = wtype == 3 or wtype == 5
   for i = 0, A.WPOOL_N - 1 do
     local a = A.WPOOL + i * A.WPOOL_SIZE
-    local defs = M.r32(a + O.BODY)
+    local defs = M.rp(a + O.BODY)
     clear_speed(shots[i], a)
     if M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= O.HITDATA or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
       shots[i] = nil                       -- not an attack of Zero's
@@ -503,7 +578,7 @@ local function correct_hit(key, a)
   local hp, uid = r16(a + O.HP), M.r8(a + O.UID)
   local old = enemy_hp[key]
   if old and old.uid == uid and hp > 0 and hp < old.hp then
-    local off = M.r32(a + O.OPPONENT) - O.BODY - A.WPOOL
+    local off = M.rp(a + O.OPPONENT) - O.BODY - A.WPOOL
     local s = off >= 0 and off % A.WPOOL_SIZE == 0 and shots[off // A.WPOOL_SIZE]
     if s and s.trait.damage and not s.ours then
       hp = math.max(1, old.hp - scale(old.hp - hp, s.trait.damage))
@@ -545,8 +620,14 @@ local function traits_step()
   end
 end
 
--- Give the weapon's palette the color of its trait: each color keeps its brightness. The game loads
--- the weapon's own colors again now and then; anything that is not our color is one of those.
+-- Give the weapon's palette the color of its trait: each color keeps its brightness.
+local function tinted_color(v, color)
+  local light = math.min(31, ((v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31)) / 8)
+  return math.floor(light * color[1]) | math.floor(light * color[2]) << 5 | math.floor(light * color[3]) << 10
+end
+
+-- Emulators: change the palette buffer. The game loads the weapon's own colors again now and then;
+-- anything that is not our color is one of those.
 local own_color, our_color = {}, {}
 local function tint_step(color)
   for i = 1, 15 do
@@ -555,8 +636,7 @@ local function tint_step(color)
     if v ~= our_color[i] then own_color[i] = v end
     local want = own_color[i]
     if color then
-      local light = math.min(31, ((want & 31) * 3 + (want >> 5 & 31) * 6 + (want >> 10 & 31)) / 8)
-      want = math.floor(light * color[1]) | math.floor(light * color[2]) << 5 | math.floor(light * color[3]) << 10
+      want = tinted_color(want, color)
       our_color[i] = want
     else
       our_color[i] = nil
@@ -564,8 +644,87 @@ local function tint_step(color)
     if v ~= want then M.w8(a, want & 0xFF); M.w8(a + 1, want >> 8) end
   end
 end
+
+-- Steam: the game loads the colors every frame and draws at once, too fast for a correction. So change
+-- what it loads: every picture of a weapon in the loaded sprite data has a copy of its 15 colors.
+-- They are found when the weapon is first seen in use, and get their own colors back afterwards.
+local BACK, AHEAD = 0x18000, 0x1000   -- search this far from the object's sprite pointer
+local spots = {}                      -- weapon ID -> { [own colors] = { addresses } }
+local changed = {}                    -- { address, own colors, our colors }
+local steam_color, steam_weapon, search_due = nil, nil, 0
+local function bytes_at(a, n)
+  local t, out = readBytes(a, n, true), {}
+  if not t then return nil end
+  for i = 1, #t, 4096 do out[#out + 1] = string.char(table.unpack(t, i, math.min(i + 4095, #t))) end
+  return table.concat(out)
+end
+local function recolor(list, own, color)
+  local out = {}
+  for i = 1, #own, 2 do
+    local v = tinted_color(own:byte(i) | own:byte(i + 1) << 8, color)
+    out[#out + 1] = v & 0xFF; out[#out + 1] = v >> 8
+  end
+  local ours = string.char(table.unpack(out))
+  for _, a in ipairs(list) do
+    if bytes_at(a, #own) == own then
+      writeBytes(a, out)
+      changed[#changed + 1] = { a, own, ours }
+    end
+  end
+end
+local function restore_colors()
+  for _, c in ipairs(changed) do    -- only where our colors still are: the data may be gone
+    if bytes_at(c[1], #c[3]) == c[3] then writeBytes(c[1], { c[2]:byte(1, -1) }) end
+  end
+  changed = {}
+end
+local function is_ours(colors)
+  for _, c in ipairs(changed) do if c[3] == colors then return true end end
+  return false
+end
+local function tint_steam(color)
+  local id = S.pair[S.slot].id
+  if color ~= steam_color or id ~= steam_weapon then
+    restore_colors()
+    steam_color, steam_weapon, search_due = color, id, 0
+    if color then for own, list in pairs(spots[id] or {}) do recolor(list, own, color) end end
+  end
+  if not color or M.r8(A.READY) ~= 0x03 or tick < search_due then return end   -- learn during attacks
+  local own, tried = nil, {}
+  for i = 0, A.WPOOL_N - 1 do
+    local a = A.WPOOL + i * A.WPOOL_SIZE
+    local n = M.r8(a + O.SLOT)      -- its color slot: 1 or 2 (more: colors shared with other things)
+    -- ID 4 is the plain bullet, which has the buster's colors
+    if M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 1 == 1 and M.r8(a + O.ID) ~= 4 and (n == 1 or n == 2) then
+      own = own or bytes_at(A.WSLOTS + n * 32 + 2, 30)
+      if not own or is_ours(own) then return end
+      local from = M.rp(a + O.SPRITES) - BACK
+      -- more than one object can be live (an old one keeps its flag): try each sprite pointer
+      local data = from > 0 and not tried[from] and bytes_at(from, BACK + AHEAD)
+      tried[from] = true
+      local list, at = {}, 0
+      while data do
+        at = data:find(own, at + 1, true)
+        if not at then break end
+        list[#list + 1] = from + at - 1
+      end
+      if #list > 0 then
+        spots[id] = spots[id] or {}
+        spots[id][own] = list
+        recolor(list, own, color)
+        return
+      end
+    end
+  end
+  search_due = tick + 6             -- not found: the colors come from somewhere else
+end
+
 local tinted = false
 local function tint(color)
+  if A.WSLOTS then
+    if color or steam_color then tint_steam(color) end
+    return
+  end
   if color or tinted then tint_step(color) end
   tinted = color ~= nil
 end
@@ -579,7 +738,7 @@ local function randomizer_step(scene)
   local counting = scene == "play" or (scene == "talk" and not SETTINGS.PAUSE_IN_TALK)
   S.running = counting
   if counting then
-    S.remaining = S.remaining - 1
+    S.remaining = S.remaining - steps
     if S.remaining <= 0 then
       Z4DD.roll()
       S.rolls = S.rolls + 1
@@ -705,7 +864,15 @@ end
 
 ---------------------------------------------------------------------- main
 -- The addresses above are for these games only: with any other game, write nothing.
+local PROCESS = "MZZXLC.exe"
 local function game_code()
+  if host == "ce" then
+    -- the first bytes of the program ("MZ"): nil when the game isn't open
+    local pid = getProcessIDFromProcessName(PROCESS)
+    if not pid or pid == 0 then return "none" end
+    if getOpenedProcessID() ~= pid then openProcess(pid) end
+    return readSmallInteger(0x140000000) == 0x5A4D and "STEAM" or "none"
+  end
   local at, c = on_ds() and CODE_DS or CODE_GBA, {}
   for i = 0, 3 do
     local b = M.r8(at + i)
@@ -722,8 +889,14 @@ local function zero4_running()
   return true
 end
 
+local code_due, last_code = 0, "none"
 local function find_game()
-  local code = game_code()
+  local code
+  if host == "ce" and getTickCount() < code_due then code = last_code
+  else
+    code = game_code()
+    if host == "ce" then code_due, last_code = getTickCount() + 1000, code end
+  end
   if code ~= warned.game then
     warned.game = code
     warned.zero4 = nil
@@ -733,6 +906,8 @@ local function find_game()
     if g then
       A, O = g[2], g[3]
       log(g[1] .. " found: running")
+    elseif host == "ce" then
+      log("waiting for the game")
     else
       log("game code " .. code .. " is not Rockman Zero 4 (J) B4ZJ, Mega Man Zero 4 (US) B4ZE, "
         .. "Rockman Zero Collection (J) B6ZJ or Mega Man Zero Collection (US) B6ZE: doing nothing")
@@ -747,7 +922,9 @@ local function find_game()
 end
 
 local function frame()
+  if M.release then M.release() end     -- last frame's copy
   if not find_game() then return outputs_step(false) end
+  if A.BLOCKS then M.fetch(A.BLOCKS) end
   local scene = read_scene()
   if scene ~= "jump" then S.scene = scene end
   if scene == "jump" then was_play = false end   -- next play frame re-applies at once
@@ -761,26 +938,98 @@ local function stop()
   if SETTINGS.STREAM_FILE ~= "" then write_file(SETTINGS.STREAM_FILE, stream_text(false)) end
 end
 
-math.randomseed(os.time(), math.floor(os.clock() * 1e6))
-if SETTINGS.RANDOMIZE then
-  roll()
-  log(string.format("ON (%s): %s / %s, %g s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
-else
-  log("weapon randomizer OFF, extras only (" .. host .. ")")
+local function start()
+  if SETTINGS.RANDOMIZE then
+    S.rolls, S.remaining, pending = 0, PERIOD_F, true
+    roll()
+    log(string.format("ON (%s): %s / %s, %g s", host, S.pair[1].name, S.pair[2].name, SETTINGS.PERIOD))
+  else
+    log("weapon randomizer OFF, extras only (" .. host .. ")")
+  end
+  outputs_step(true)
 end
-outputs_step(true)
 
 local function safe_frame()
   local ok, err = pcall(frame)
   if not ok and not warned.frame then warned.frame = true; log("error: " .. tostring(err)) end
+  return ok
 end
 
-if host == "bizhawk" then
-  event.onframeend(safe_frame, "z4dd_frame")
-  event.onexit(stop, "z4dd_exit")
+-- Cheat Engine has no frame event: look at the game's clock all the time, and run a frame when it
+-- moved. A clock that stands still for 0.1 s is a frame too (pause, title...).
+-- The game does a frame's work in the first 0.1 ms after its clock moves, then waits for the next
+-- one: 1 ms later nothing is written under its hands.
+-- Windows rounds sleep(1) up to 16 ms, a whole frame, unless a program asks for its 1 ms timer.
+local function fine_timer(on)
+  local f = getAddressSafe(on and "winmm.timeBeginPeriod" or "winmm.timeEndPeriod", true)
+  if f then executeCodeLocalEx(f, 1) end
+end
+
+local function start_ce()
+  local rec = getAddressList().getMemoryRecordByID(1)
+  local OFF = "Rockman Zero 4 Double Draw: tick the box to start"
+  local on = false
+  local function loop(thread)
+    thread.Priority = "tpHigher"
+    local due = 0
+    while on and not thread.Terminated do
+      local igt = GAMES[last_code] and readInteger(STEAM.IGT)
+      local now = getTickCount()
+      if igt and igt ~= last_igt or now >= due then
+        sleep(1)
+        safe_frame()
+        due = now + 100
+      end
+      sleep(1)
+    end
+  end
+  local view = createTimer(nil, false)
+  view.Interval = 250
+  view.OnTimer = function()
+    local text = ce_note
+    if A == STEAM and last_igt and S.pair and not warned.frame then
+      text = string.format("%s / %s  %d s%s", S.pair[1].name, S.pair[2].name, (S.remaining + 59) // 60,
+        S.running and "" or " (paused)")
+    end
+    rec.Description = "Double Draw ON: " .. text
+  end
+  rec.OnActivate = function(_, before)
+    if before then return true end
+    DIR = script_dir()
+    code_due, warned, last_key = 0, {}, nil
+    start()
+    fine_timer(true)
+    on = true
+    createThread(loop)
+    view.Enabled = true
+    return true
+  end
+  rec.OnDeactivate = function(_, before)
+    if before then return true end
+    on = false
+    view.Enabled = false
+    fine_timer(false)
+    pcall(restore_colors)
+    steam_color = nil
+    stop()
+    rec.Description = OFF
+    return true
+  end
+  rec.Description = OFF
+end
+
+math.randomseed(os.time(), math.floor(os.clock() * 1e6))
+if host == "ce" then
+  start_ce()
 else
-  callbacks:add("frame", safe_frame)
-  callbacks:add("shutdown", stop)
+  start()
+  if host == "bizhawk" then
+    event.onframeend(safe_frame, "z4dd_frame")
+    event.onexit(stop, "z4dd_exit")
+  else
+    callbacks:add("frame", safe_frame)
+    callbacks:add("shutdown", stop)
+  end
 end
 
 -- For the console and the offline tests.

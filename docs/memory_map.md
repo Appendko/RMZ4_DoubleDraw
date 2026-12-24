@@ -166,3 +166,30 @@ already suspends all writes there. Still unchecked: cutscenes inside other stage
 | Mission select / base vs. stage | Out-of-stage housekeeping (sub-tank refill) |
 | Weapon pickup in progress | The old script waits `buffer` s after the weapon changes |
 | Enemy weapon table in ROM (names, item counts) | Check that the weapon list is complete |
+
+## Steam: Zero 4 in Mega Man Zero/ZX Legacy Collection
+
+Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the same in the Japanese and English editions.
+
+| What | Address |
+|---|---|
+| In-game time (u32) | 14252166C (lives at -8, recipes at -0x18, as GBA and DS) |
+| Game mode, 0x400 = play | 14251DEF0 |
+| Stage / checkpoint | 1423FE6C0 / +2 |
+| Zero's object | 142541100 |
+| Weapon objects | 142541460, 24 x 0x198 |
+| Boss objects | 142543AA0, 5 x 0x188; bosses use the last one, 1425440C0 |
+| Enemy objects | 142564A50, 18 x 0x158 |
+| Sprite colors | 1426342F0 + 0x20 x slot; the weapon object has its slot (1 or 2) at 3B |
+
+| Field | Offset |
+|---|---|
+| kind, id, flags, mode, slot ID, color slot | 10 11 12 18 30 3B |
+| picture data pointer | 70 (color copies up to 0x18000 before it) |
+| position x/y, speed x/y | A0 A4 A8 AC |
+| hit body, opponent | C8, E0 (8-byte pointers) |
+| invincibility, HP | FC, 118 |
+| override flags, damage, element | 11E 11F 120 |
+| start height of Lamp Burner, Bend Laser | 130, 140 |
+| Zero: tanks, weapon type/sub/item | 130, 134 135 137 |
+| Zero: attack, switch, ammo, display, ready | 153 154 15A 16E 174 |
