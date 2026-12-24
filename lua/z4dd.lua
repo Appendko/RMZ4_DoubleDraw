@@ -1691,7 +1691,7 @@ end
 -- hurts Zero, and an unseen object that hits enemies flies with it.
 local BACK_SPEED, BACK_FRAMES, SHOT_SLOTS = 1.5, 150, 24
 local function enemy_shots() return chain(A.ELIST, A.EWPOOL, A.ESIZE or A.EPOOL_SIZE, SHOT_SLOTS) end
-V.LINKED_SHOT = 0x22   -- a wall turret's laser: eight objects that belong together, only blocked
+V.LINKED_SHOT = 0x22   -- a wall turret's laser: eight objects that belong together; it goes through every shield in the game itself, so leave it alone
 function V.reflect_step(shield)
   local list = enemy_shots()
   if not list then return end

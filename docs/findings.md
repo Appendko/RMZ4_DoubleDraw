@@ -838,7 +838,7 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 ## 2026-12-25: Reflect and the wall turret's laser (GBA, stage 9)
 - That laser is eight linked objects (enemy shot 0x22). Its parts stop and then move down when they reach Zero. With Reflect some parts went straight up and a
   glowing ball stayed for at least 160 frames; without a shield or with Barrier it ends normally.
-- Fixed: Reflect only blocks this shot. From the same savestate its parts now move as with Barrier and are gone at the end. DS and Steam: same ID assumed, not checked.
+- Fixed: Reflect only blocks this shot. From the same savestate its parts now move as with Barrier and are gone at the end. DS and Steam: checked later, see below.
 
 ## 2026-12-25: long play on Steam overnight (new game, my own table, save restored)
 Random keys, random draws, forced jumps between stages; the game's object lists checked after every action.
@@ -849,12 +849,25 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Both first runs ended in a crash of the game, caused by my jump to stage 16, checkpoint 8.** Not by the script: in a fresh game where the script was never
   switched on, the same jump (from stage 9) crashed in the same way. The four crash dumps agree: copy routine 14190A867, entry 4 of the picture upload queue
   (142638E70), checkpoint byte 6. The jump writes stage and checkpoint directly, which the game never does like this. From stage 14 it worked 6 of 6 times in a short
-  test; why the previous stage matters is not known. The place is now left out of the test, so **that part of the last stage is not tested with the script on Steam**.
+  test; why the previous stage matters is not known. The place is now left out of the test, and that part of the last stage was reached by playing the next day (below).
 - **Giant blade, "20 damage":** an enemy that loses touch with a swing and touches it again is hit again; that is the game's own rule. On Steam once in about 50 swings
   (Flame Sword, enemy held in place by my test) and never in 68 watched ones; on GBA never in 264. Not changed.
 - **Boss held in place (stage 4):** Wave hits from 110 px away about every second time (3 to 5 damage on a blade, 1 on a rod), a blade's Gemini 7 + 3, Spin 2. A rod's Gemini repeat falls into
   the boss's invincible time and does nothing.
-- **Wall turret's laser (stage 9):** ID 0x22 on Steam too; Reflect behaves as Barrier there. DS still not checked.
+- **Wall turret's laser (stage 9):** ID 0x22 on Steam too; Reflect behaves as Barrier there. DS: see below.
 - **Carpet on a slope (stage 2, x 3392):** GBA and Steam give the same positions. The slope starts with a small wall: the carpet stops there and comes back.
-- **Saving in the game with the script on:** works. Compared with a save without the script, only about five 8-byte blocks differ (probably time and checksum). Not checked: loading that save.
+- **Saving in the game with the script on:** works. Compared with a save without the script, only about five 8-byte blocks differ (probably time and checksum). Loading: see below.
 - **Not tested:** a person playing.
+
+## 2026-12-25: final boss, saving and loading on Steam; the wall laser on DS and GBA (new game, my own table)
+- **Final boss, both forms, ending:** started at stage 16, checkpoint 7 (Dr. Weil's first form), beat him, and the game went on by itself to checkpoint 8 (second form,
+  120 seconds). 13 + 4 draws in the first fight, 12 + 7 in the second: weapons hit, lists right at every check, no script error, no crash. My test lowered the boss's health to finish.
+  In the talks, the ending (5 minutes) and the results screen the countdown was paused and the script wrote nothing wrong to see. Then the base, as after any stage.
+- **Zero's invincible timer** (+FC) works as a test help, also against hazards. Gates do not open while it runs (told by the user).
+- **Saving and loading with the script on:** saved in an empty slot, closed the game, loaded it. With the script off the save is a normal one: base, rank, time, full health, bare
+  Z-Knuckle. With the script on, weapons and traits are back at once, also in the next stage.
+- **The wall turret's laser goes through every shield.** DS (J, stage 9, x 8240): the same path and the same 3 damage without a shield, with Barrier (all five shields), with Reflect,
+  and with the game's own five shields held up. GBA (J): the same for none, Barrier, Reflect and two held shields. So "only blocked" was wrong: it is the game's rule, and Reflect now leaves it alone.
+  Control on DS, Reflect without the fix: it takes parts of the laser, Zero is not hurt, and the parts stay longer (gone at frame 517 instead of 400).
+- **Slow steps:** 15 more minutes of mixed play on Steam (14 places, 8 bosses, 99 draws): 55074 steps, the longest 31 ms, Cheat Engine's memory 168 to 176 MB. The 141 to 188 ms steps of
+  the night did not come back; cause still not known.
