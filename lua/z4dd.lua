@@ -1638,10 +1638,10 @@ local carpet, used, switch = nil, false, nil
 
 -- Is there a wall, floor or ceiling of the stage at x, y? Slopes count as whole blocks. nil: can't tell
 local function block(x, y, thin)                    -- thin: floors open from below count too
-  local wide, kinds, tx, ty = r16(A.TILES), M.r32(A.TILEKIND), x >> 12, y >> 12
+  local wide, kinds, tx, ty = r16(A.TILES), M.r32(A.TILEKIND), x >> 12 & 0xFFF, y >> 12   -- the truck stage adds 0x3C0000 pixels to x
   if wide == 0 or wide > 1905 or kinds >> 25 ~= A.KINDS_AT or tx < 0 or ty < 0 or tx >= wide or 2 * (wide * ty + tx) >= 178200 then return nil end
   local kind = r16(kinds + 2 * r16(A.TILES + 4 + 2 * (wide * ty + tx)))
-  return kind & 15 ~= 0 and (kind & 0x8000 == 0 or thin and kind & 15 ~= 15)
+  return kind & 15 ~= 0 and kind & 15 ~= 15 and (kind & 0x8000 == 0 or thin == true)   -- 15: a bar to hang from
 end
 local function free_at(x, y, reach, thin)           -- the row y, from x - reach to x + reach
   return block(x - reach, y, thin) == false and block(x, y, thin) == false and block(x + reach, y, thin) == false
@@ -1782,7 +1782,7 @@ function V.carpet_step(shield)
     for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE }) do c.look[i] = M.r32(shield + i) end
   end
   c.age = c.age + 1
-  local on = walks and math.abs(zy - c.y) < 640 and math.abs(zx - c.x) < HALF + 6 * 256
+  local on = walks and math.abs(zy - c.y) < 640 and math.abs(zx - c.x) < HALF + 9 * 256   -- the game lets him stand 23 px off
   if on and not c.fly then c.fly = 0 end
   c.off = on and 0 or (c.off or 0) + 1               -- nobody on it
   if c.fly then

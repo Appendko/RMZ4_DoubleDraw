@@ -781,6 +781,10 @@ do
   fly(); local fy = s32(fl + 0x58); hold(0x40, 10); check(s32(fl + 0x58) == fy - 10 * 256, "Carpet: up, 1 pixel per frame")
   hold(0x80, 4); check(s32(fl + 0x58) == fy - 6 * 256, "Carpet: down"); hold(0xC0, 4); check(s32(fl + 0x58) == fy - 6 * 256, "Carpet: both buttons, nothing")
   fly(); row(20, 1); hold(0x40, 60); check(s32(Z + 0x58) - 30 * 256 > 21 * 4096 and s32(fl + 0x58) < fy, "Carpet: stops below a ceiling")
+  fly(); w16(KIND + 4, 0x000F); row(20, 2); row(25, 2); w32(0x02000C7C, 0x16000); hold(0x40, 40); check(s32(fl + 0x58) == fy - 40 * 256, "Carpet: a bar to hang from is no ceiling")
+  fly(); w16(KIND + 4, 0x000F); row(24, 2); hold(0x80, 30); check(s32(fl + 0x58) == fy + 30 * 256, "Carpet: and no floor")
+  carpet_begin(); stage_reset(); w32(Z + 0x54, s32(Z + 0x54) + 0x3C000000); w32(Z + 0x58, 0x18000); press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); ride(40); fy = s32(fl + 0x58)
+  hold(0x40, 10); check(s32(fl + 0x58) == fy - 10 * 256, "Carpet: climbs in the truck stage (x + 0x3C0000)"); row(19, 1); hold(0x40, 30); check(s32(fl + 0x58) > fy - 20 * 256, "Carpet: and sees its ceilings")
   fly(); row(24, 2); hold(0x80, 60); check(s32(Z + 0x58) < 24 * 4096 and s32(Z + 0x58) >= 24 * 4096 - 4 * 256, "Carpet: stops above a floor")
   fly(); w32(0x02000C7C, s32(Z + 0x58) + 40 * 256); hold(0x40, 60); check(s32(Z + 0x58) - 34 * 256 <= r32(0x02000C7C) - 80 * 256 and s32(Z + 0x58) - 30 * 256 >= r32(0x02000C7C) - 80 * 256, "Carpet: stops at the top of the screen")
   fly(); w32(0x02000C68, 0); fy = s32(fl + 0x58); hold(0x40, 10); check(s32(fl + 0x58) == fy, "Carpet: no climbing when the stage can't be read")
@@ -788,6 +792,7 @@ do
   local zx0 = s32(Z + 0x54); w32(Z + 0x54, zx0 - 256); game(1); check(s32(Z + 0x54) == zx0 - 256, "Carpet: not when he holds back")
   for ty = 0, 59 do w16(TILE + 4 + 2 * (60 * ty + (s32(Z + 0x54) >> 12) + 1), 1) end
   game(20); check((s32(Z + 0x54) + 10 * 256) >> 12 <= (zx0 - 256 >> 12) + 1 and s32(Z + 0x54) - zx0 < 16 * 256, "Carpet: stops at a wall in a jump"); w8(A.ZMODE + 1, 0); stage_reset(); w16(TILE, 0)
+  carpet_begin(); press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54) - 23 * 256); w32(Z + 0x58, s32(fl + 0x58)); local ex = s32(fl + 0x54); game(10); check(s32(fl + 0x54) ~= ex, "Carpet: flies with Zero on its very edge")
   carpet_begin(); press(); press(); check(not floor_of(), "Carpet: R again takes it back")
   carpet_begin(); w8(A.ZMODE + 1, 1); press(); fl = floor_of(); check(fl and s32(fl + 0x58) == s32(Z + 0x58) + 16 * 256, "Carpet: in the air under Zero")
   game(100); check(not floor_of(), "Carpet: gone when nobody gets on")
