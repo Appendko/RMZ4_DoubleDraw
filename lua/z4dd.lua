@@ -1691,6 +1691,7 @@ end
 -- hurts Zero, and an unseen object that hits enemies flies with it.
 local BACK_SPEED, BACK_FRAMES, SHOT_SLOTS = 1.5, 150, 24
 local function enemy_shots() return chain(A.ELIST, A.EWPOOL, A.ESIZE or A.EPOOL_SIZE, SHOT_SLOTS) end
+V.LINKED_SHOT = 0x22   -- a wall turret's laser: eight objects that belong together, only blocked
 function V.reflect_step(shield)
   local list = enemy_shots()
   if not list then return end
@@ -1701,7 +1702,7 @@ function V.reflect_step(shield)
     live[a] = true
     local x, y, defs, before = r32s(a + O.X), r32s(a + O.Y), M.rp(a + O.BODY), reflect.last[a]
     last[a] = { x = x, y = y, defs = defs }
-    if not reflect.back[a] and before and before.defs == defs and M.r8(a + O.FLAGS) & 5 == 5 and defs >> 24 == O.HITDATA
+    if not reflect.back[a] and M.r8(a + O.ID) ~= V.LINKED_SHOT and before and before.defs == defs and M.r8(a + O.FLAGS) & 5 == 5 and defs >> 24 == O.HITDATA
       and M.r8(defs) == 0 and M.r8(defs + 1) == 1 and not no_damage(M.r8(defs + 3)) then
       -- its real way in the last frame: some shots do not use their speed
       local vx, vy = x - before.x, y - before.y

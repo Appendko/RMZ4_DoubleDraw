@@ -833,8 +833,9 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Random play:** 48 s with 18 mixed draws and again 75 actions with 19 draws after the fixes: lists right at every check.
 - **My test crashed the game once:** it asked for stage 0 ("Failed open file"). The script never changes the stage.
 - **Not tested:** long play, more bosses and stages, saving in the game, a person playing.
-- **Offline tests:** 444 passed.
+- **Offline tests:** 445 passed.
 
-## 2026-12-25: open: Reflect and the wall turret's laser (GBA, stage 9)
+## 2026-12-25: Reflect and the wall turret's laser (GBA, stage 9)
 - That laser is eight linked objects (enemy shot 0x22). Its parts stop and then move down when they reach Zero. With Reflect some parts went straight up and a
-  glowing ball stayed for at least 160 frames; without a shield or with Barrier it ends normally. Not fixed yet.
+  glowing ball stayed for at least 160 frames; without a shield or with Barrier it ends normally.
+- Fixed: Reflect only blocks this shot. From the same savestate its parts now move as with Barrier and are gone at the end. DS and Steam: same ID assumed, not checked.

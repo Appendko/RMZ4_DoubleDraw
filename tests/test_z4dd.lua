@@ -866,6 +866,7 @@ do
   x1 = s32(ES + 0x54); game(4); check(s32(ES + 0x54) == x1 + 4 * 768, "Reflect: flies back")
   w32(o + 0x80, EN + BODYOFF); game(1); check(r32(ES + 0x14) == FREE and hitters() == 0, "Reflect: gone after a hit")
   shot(sx + 4 * 256, sy); game(1); w32(ES + 0x54, s32(ES + 0x54) + 512); game(1); check(hitters() == 0, "Reflect: not a shot that flies away")
+  shot(sx + 8 * 256, sy); w8(ES + 9, 0x22); game(1); w32(ES + 0x54, s32(ES + 0x54) - 512); game(1); check(hitters() == 0 and r8(ES + 10) == 0x0F, "Reflect: not a turret's linked laser"); w8(ES + 9, 0)
   w8(EDEF + 1, 0); shot(sx + 8 * 256, sy); game(1); w32(ES + 0x54, s32(ES + 0x54) - 512); game(1); check(hitters() == 0, "Reflect: only what hurts Zero")
   w32(EL + 0x14, 0x03001234); game(2); check(#ours() == 1, "Reflect: a strange list: nothing")
   w32(EL + 0x14, EL + 0x14)

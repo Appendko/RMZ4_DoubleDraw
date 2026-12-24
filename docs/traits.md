@@ -6,10 +6,12 @@ changed power and element. Traits last until the next draw and are never saved.
 A weapon and its shots take the color of the trait (`TRAIT_COLOR = false` turns this off). Barrier shields and Giant
 shields keep their own colors.
 
-- [2.0: GBA and DS](#20-gba-and-ds) (not released yet, still being tested)
-- [1.1 and 1.2, and Steam](#11-and-12-and-steam)
+- [2.0](#20) (not released yet, still being tested)
+- [1.1 and 1.2](#11-and-12)
 
-## 2.0: GBA and DS
+## 2.0
+
+The same on GBA, DS and Steam.
 
 ![Shots, bombs and the Lamp: Homing, Triple, Wild, Heavy, Rapid, Fire, Ice, Thunder and RGB](media/traits2_shots_en.webp)
 
@@ -27,7 +29,7 @@ One weapon for each of the 18 traits, recorded on GBA.
 | Gemini | A second Zero repeats your swing a moment later, where you did it; half damage. Lamp: the light only |
 | Spin | A copy of the blade turns once around Zero; half damage |
 | Giant | The swing and its reach are 1.5 times as large; shields and the Lamp's light are 2 times as large |
-| Reflect | The shield turns enemy shots around, and they hurt enemies. Big beams are not turned |
+| Reflect | The shield turns enemy shots around, and they hurt enemies. Big beams and the wall turrets' lasers are only blocked |
 | Recoil | A parry: just as you raise the shield (B, the first 10 frames), it does 8 damage to what touches it and pushes it away. Holding it only blocks. Bosses are not pushed |
 | Barrier | The shield blocks what comes from the front |
 | Carpet | Press R: the shield lies down in front of Zero (in the air: under him). Jump on it and it flies for up to 10 seconds. Up and Down move it slowly, it stops before ceilings, floors and the top of the screen. When Zero jumps he keeps its speed, so he lands on it again; hold back to leave it. Red shadows and dust show its speed. At a wall it is gone after 1, and 1.5 after you leave it. It blinks before it disappears. R again takes it back; one for each jump. A new draw takes it away at once |
@@ -69,12 +71,12 @@ Chances in percent:
 | RGB | | | | | | 15 |
 | No trait | 10 | 10 | 10 | 10 | 5 | 10 |
 
-## 1.1 and 1.2, and Steam
+## 1.1 and 1.2
 
 ![The same weapon without a trait and with each of the seven traits](media/traits_en.webp)
 
 (Also in [Japanese](media/traits_ja.webp) and [Chinese](media/traits_zh.webp).)
 
-**Steam** keeps the seven traits of 1.2: Heavy (all weapons), Rapid (shots, throws, blades), Wild and Swift (shots, throws)
+Seven traits: Heavy (all weapons), Rapid (shots, throws, blades), Wild and Swift (shots, throws)
 and Fire, Ice, Thunder (shots, Hive Bomb). Swift shots fly twice as fast. Lamp, Met Shield and Lamp Shield do no damage,
-so they get no trait there.
+so they get no trait.
