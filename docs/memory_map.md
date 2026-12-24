@@ -43,6 +43,17 @@ and add new candidates: HP `0x020366A4`, lives `0x02035910`, invincibility `0x02
 | `0x0203A4D4` | u8 | **Boss invincibility timer** (boss entity, 0x10 before its HP): the game sets 90 on each hit and counts it down (it pauses during some boss moves); the boss can't be hit while it is not 0 | 2026-12-21, user's `boss_low` state, the first stage's boss (HP written back to 64), B pressed every 10 frames for 6 s: limit off → 4 hits, 60 → 6, 30 → 8 (findings.md) |
 | `0x0203A4E4` | u8 | **Boss HP**: 64 = full (first stage's boss), 1 in `boss_low`; 0 starts the defeat | Same; 1 → 0 on the killing hit |
 
+### Object lists and stage start (1.3, details in findings.md)
+
+| Address | Meaning |
+|---|---|
+| `0x0202FE48` | List of weapon objects (+0A free slots, +10 first free, +14 first, +18 last); pool `0x02038110`, 24 slots of 0xEC |
+| `0x0202FE98` | List of enemies; pool `0x03004B80`, 18 slots of 0xC4 |
+| `0x0202FEC0` | List of the enemies' shots; pool `0x03003920`, 24 slots of 0xC4 (+0x54/+0x58 position, +0x5C/+0x60 speed, +0x74 hit data) |
+| `0x0202E912` | Checkpoint. Any stage in a test: stage to `0x0202E910`, checkpoint here (0 always exists), then 0x300 to `0x0202F610` |
+| `0x0203660D` | Zero's mode, second byte: 04 = being hit (17 frames), or dying when `0x0203660E` is 02 |
+| `0x06010000` + tiles 0x30-0x4F, 0x90-0xB7 | Sprite memory the game left alone in all 50 places checked |
+
 ## DS: Zero 4 in Rockman Zero Collection / Mega Man Zero Collection
 
 Found and checked 2026-12-23 in BizHawk 2.11.1 (findings.md). Addresses are on the `ARM9 System Bus`.

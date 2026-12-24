@@ -639,3 +639,10 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - **2x shield** (throwaway): all five scale cleanly (draw function 0x08002E69, +0x50/+0x52 = 0x200, hit boxes copied to a spare slot at
   twice the size, 10 px further out). In the one room tried Zero was hit as often as with the normal size (2 and 2).
 - **Idea for later (user):** a thrown-away weapon hangs in the air for a moment as something to jump on (Mario's cap).
+
+## 2026-12-24: Giant shield, DS with 1.3, ladders
+- **Giant shield** in z4dd.lua (2x, 5 percent), 4 boss rooms: lists right, protects no better than Barrier (stage 6: hit 3 times, 2 with Barrier).
+- **DS, 1.2 against 1.3** (J): all 54 weapons with every DS trait give the same values. Random play in one J and three US
+  states: no script errors.
+- **Ladders:** not tested; no savestate or checkpoint found next to one.
+- Not tested in the game: 1.3 in mGBA 0.10.5; Reflect, Recoil and Giant shield on the US ROM; Rapid with the three long rods.

@@ -12,10 +12,14 @@ R switches between the two. An OBS overlay shows both weapons and the time to th
 The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) and
 [Chinese](docs/media/cards_zh.webp)).
 
-![The same weapon without a trait and with each of the seven traits](docs/media/traits_en.webp)
+![The same weapon without a trait and with each of the seven traits of 1.1](docs/media/traits_en.webp)
 
 New in 1.1: every drawn weapon gets a random **trait** and takes its color (also in
 [Japanese](docs/media/traits_ja.webp) and [Chinese](docs/media/traits_zh.webp)).
+
+New in 1.3, GBA only: traits you can see. Shots home in or come in threes, blades fly off or are repeated by a second
+Zero, shields float in front of him by themselves. DS and Steam keep the traits of 1.2; the tables are under
+[Traits](#traits).
 
 New in 1.2: the DS and Steam collections. Also fixed: in 1.1 the damage of some shots with a trait could pile up from shot
 to shot (a Heavy Ice Buster soon did far more than 2x).
@@ -44,8 +48,8 @@ come from the wikis, so on the US game they can differ from the in-game English 
 - **Draws two weapons** of two **different types** from the 54 Z-Knuckle weapons (5 types:
   射擊類 Buster, 防禦類 Shield, 投擲類 Bomb, 突刺類 Rod, 劈斬類 Saber), owned or not. A new
   pair never repeats a weapon of the pair before.
-- **Each weapon gets a random trait** (new in 1.1): Heavy, Swift, Rapid, Wild, Fire, Ice or Thunder. The
-  weapon takes the color of its trait in the game; see [Traits](#settings). `TRAITS = false` turns them off.
+- **Each weapon gets a random trait**, for example Homing, Triple, Giant or Fire. The weapon takes the
+  color of its trait in the game. Which weapon can get what: [Traits](#traits). `TRAITS = false` turns them off.
 - **R switches** between the two (the game's attack type C is set for you).
 - **The countdown counts play time only.** It stops at the title screen, in the pause menu,
   while dying, during the teleport/stage loading, and (setting `PAUSE_IN_TALK`) in dialogue
@@ -147,7 +151,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `PERIOD` | `30` | Seconds of play per pair |
 | `BUFFER` | `0.5` | Seconds before a thrown-away or replaced weapon comes back |
 | `PAUSE_IN_TALK` | `true` | The countdown waits in dialogue and menus |
-| `TRAITS` | `true` | Weapon traits: each drawn weapon also gets a random trait (table below); `false` = plain weapons, as in 1.0 |
+| `TRAITS` | `true` | Weapon traits: each drawn weapon also gets a random trait ([tables below](#traits)); `false` = plain weapons, as in 1.0 |
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
@@ -157,25 +161,66 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |
 | `STREAM_FILE` | `"overlay/z4_stream.js"` | The overlay's data file, the script's only output; `""` = off |
 
-**Traits** (on by default): every draw also gives each weapon one of these, or none. The overlay shows it as a
-badge, with the changed power and element. Traits last until the next draw and are never saved.
-
-| Trait | Weapons | Effect |
-|---|---|---|
-| Heavy | all | 2x damage; shots and throws fly at half speed (Ice Buster and Water Gun keep theirs) |
-| Swift | shots, throws | Shots fly twice as fast |
-| Rapid | shots, throws, sabers | Much shorter cooldown, and bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower); half damage, sabers 75% |
-| Wild | shots, throws | Every shot flies off at a random angle, 15 to 45 degrees up or down |
-| Fire / Ice / Thunder | shots, Hive Bomb | Changes the element: enemies burn, freeze or get shocked. Bombs with power 8 or more do not get it: they kill most enemies at once |
-
-In the game, the weapon and its shots take the color of the trait, the same as the badge: Heavy purple, Swift
-green, Rapid white, Wild pink, Fire red, Ice light blue, Thunder yellow (`TRAIT_COLOR = false` turns this off).
-
-Lamp, Met Shield and Lamp Shield do no damage, so they get no trait. A changed hit never does less than 1 damage. At point-blank
-range a shot can still hit with its original element.
-
 Below the settings is the **weapon pool**: put `--` in front of a line to take that weapon out
 of the draw. If the pool has only one type left, both weapons are of that type.
+
+### Traits
+
+On by default: every draw also gives each weapon one trait, or none. The overlay shows it as a badge, with the
+changed power and element. Traits last until the next draw and are never saved.
+
+A weapon and its shots take the color of the trait (`TRAIT_COLOR = false` turns this off). Barrier shields and Giant
+shields keep their own colors.
+
+**GBA (1.3).** Chances in percent:
+
+| Trait | Shots | Bombs | Blades | Rods | Shields | Lamp |
+|---|---|---|---|---|---|---|
+| Homing | 20 | 20 | | | | |
+| Triple | 20 | 20 | | | | |
+| Wave | | | 15 | 15 | | |
+| Gemini | | | 15 | 15 | | 15 |
+| Spin | | | 15 | 15 | | |
+| Giant | | | 5 | 5 | 5 | 5 |
+| Reflect | | | | | 30 | |
+| Recoil | | | | | 30 | |
+| Barrier | | | | | 20 | |
+| Orbit | 10 | 10 | 10 | 10 | 10 | 10 |
+| Heavy | 10 | 10 | 15 | 15 | | |
+| Rapid | 10 | 10 | 15 | 15 | | |
+| Wild | 10 | 10 | | | | |
+| Fire, Ice, Thunder | 10 together | 10 together | | | | 15 each |
+| RGB | | | | | | 15 |
+| No trait | 10 | 10 | 10 | 10 | 5 | 10 |
+
+| Trait | Effect |
+|---|---|
+| Homing | Shots turn toward the nearest enemy |
+| Triple | Three shots instead of one, each with full damage |
+| Wave | A copy of the blade flies forward and disappears at its first hit; half damage |
+| Gemini | A second Zero repeats your swing a moment later, where you did it; half damage. Lamp: the light only |
+| Spin | A copy of the blade turns once around Zero; half damage |
+| Giant | The swing and its reach are 1.5 times as large; shields and the Lamp's light are 2 times as large |
+| Reflect | The shield turns enemy shots around, and they hurt enemies. Big beams are not turned |
+| Recoil | The shield does 8 damage to what touches it and pushes it away. Bosses are not pushed |
+| Barrier | The shield blocks what comes from the front |
+| Orbit | Thrown away with SELECT, the weapon circles Zero twice, 8 damage per hit |
+| Heavy | 2x damage; shots and throws fly at half speed (Ice Buster and Water Gun keep theirs) |
+| Rapid | Much shorter cooldown, and bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower); half damage, blades and rods 75% |
+| Wild | Every shot flies off at a random angle, 15 to 45 degrees up or down |
+| Fire, Ice, Thunder | Changes the element: enemies burn, freeze or get shocked. With one of these the Lamp's light does 1 damage |
+| RGB | The Lamp's light runs through the rainbow, and its color decides the element: red burns, yellow and green shock, blue freezes; 1 damage |
+
+- **Shields with Reflect, Recoil, Barrier or Giant float in front of Zero by themselves** until the next draw. You don't
+  hold them: such a shield is always the second weapon, and R does not switch to it.
+- If a weapon can't have a trait of its type, that share becomes "no trait": Lamp Burner gets no Homing or Triple, bombs
+  with power 8 or more no element (they kill most enemies at once), and a blade or rod next to a floating shield no Gemini.
+- "Half" is rounded up, and a changed hit never does less than 1 damage. At point-blank range a shot can still hit with
+  its original element.
+
+**DS and Steam** keep the seven traits of 1.2: Heavy (all weapons), Rapid (shots, throws, blades), Wild and Swift (shots, throws)
+and Fire, Ice, Thunder (shots, Hive Bomb). Swift shots fly twice as fast. Lamp, Met Shield and Lamp Shield do no damage,
+so they get no trait there.
 
 ## For developers
 
