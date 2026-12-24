@@ -137,6 +137,8 @@ local GBA = {
   WLIST    = 0x0202FE48, -- the game's list of weapon objects: +0A free slots, +10 first free, +14 first, +18 last
   ELIST    = 0x0202FEC0, -- the same for the enemies' shots, 24 slots as large as an enemy's
   EWPOOL   = 0x03003920,
+  SLIST    = 0x0202FF10, -- the same for solid objects (moving floors...), 22 slots
+  SPOOL    = 0x02038FD0,
   ZOBJ     = 0x02036600, -- Zero's object
   VRAM     = 0x06010000, -- sprite pictures, 32 bytes per tile
   NOT_SHOT = { [0x08853BAC] = true, [0x08853B4C] = true },  -- hit data of objects that are no attack
@@ -396,6 +398,7 @@ local TRAITS = {
   barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
   reflect  = { id = "reflect",  color = { 0.85, 0.93, 1.00 }, barrier = true, tint = true, reflect = true },
   recoil   = { id = "recoil",   color = { 1.00, 0.45, 0.20 }, barrier = true, tint = true, touch = 8 },  -- damage
+  carpet   = { id = "carpet",   color = { 0.90, 0.40, 1.00 }, barrier = true, tint = true, carpet = true },
   giant3   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, barrier = true, size = 2 },
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
 }
@@ -447,7 +450,7 @@ local function trait_odds(w)
   if w.id == "0312" then                            -- the Lamp is a type of its own
     add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant2, 5)
   elseif w.type == 4 then
-    add(T.reflect, 30); add(T.recoil, 30); add(T.barrier, 20); add(T.giant3, 5)
+    add(T.reflect, 25); add(T.recoil, 25); add(T.barrier, 15); add(T.carpet, 15); add(T.giant3, 5)
   elseif w.type >= 6 then
     add(T.wave, 15); add(T.gemini, 15); add(T.spin, 15); add(T.giant, 5)
     add(w.type == 7 and T.rapid2 or T.rapid3, 15); add(T.heavy2, 15)
@@ -1549,8 +1552,130 @@ function V.reflect_step(shield)
 end
 end
 
+------------------------------------ Carpet
+-- R puts the floating shield in front of Zero (in the air: under him). When he stands on it, it flies. What he stands
+-- on is an unseen object in the game's list of solid objects; the game itself lets him stand on it and carries him.
+(function()   -- a function, because Lua allows only 200 local names in one
+local SOLID, SOLID_N, SOLID_ID = 0xC4, 22, 0xFF       -- size, number, our ID
+local AREA = 0xA0                                     -- unused part of the slot: x, y, width, height
+local WAIT, FLY, SPEED, HALF = 90, 120, 640, 15 * 256 -- frames, frames, 2.5 px per frame, half its width
+-- How each shield lies: angle, pixels from its top side to its middle
+local LIES = { [0] = { 64, 8 }, { 64, 5 }, { 0, 15 }, { 192, 8 }, { 192, 8 } }
+local carpet, used, switch = nil, false, nil
+
+local function solids()
+  local head = A.SLIST + 0x14
+  local out, prev, a = {}, head, M.r32(head)
+  while a ~= head do
+    local off = a - A.SPOOL
+    if off < 0 or off % SOLID ~= 0 or off >= SOLID * SOLID_N or #out >= SOLID_N or M.r32(a + 4) ~= prev then return nil end
+    out[#out + 1] = a
+    prev, a = a, M.r32(a)
+  end
+  if M.r32(A.SLIST + 0x18) ~= prev or #out + r16(A.SLIST + 0x0A) ~= SOLID_N then return nil end
+  return out
+end
+local function ours(a) return M.r32(a + 0x14) == NOP and M.r8(a + 9) == SOLID_ID end
+
+local function new_floor(x, y)
+  local o, free = M.r32(A.SLIST + 0x10), r16(A.SLIST + 0x0A)
+  if not solids() or o == 0 or free < 4 then return nil end
+  local old, id, last = {}, M.r8(o + O.UID), M.r32(A.SLIST + 0x18)
+  M.w32(A.SLIST + 0x10, M.r32(o)); w16(A.SLIST + 0x0A, free - 1)
+  for i = 8, SOLID - 4, 4 do old[i] = M.r32(o + i); M.w32(o + i, 0) end
+  M.w32(o, A.SLIST + 0x14); M.w32(o + 4, last)
+  M.w32(last, o); M.w32(A.SLIST + 0x18, o)
+  M.w8(o + O.UID, id); M.w8(o + O.KIND, 6); M.w8(o + 9, SOLID_ID)
+  M.w8(o + 0x0C, 1); M.w32(o + 0x14, NOP)
+  w16(o + 0x26, 0x8001)                              -- solid from above only
+  M.w32(o + 0x30, o + AREA)
+  w16(o + AREA + 2, 4 * 256); w16(o + AREA + 4, 2 * HALF); w16(o + AREA + 6, 8 * 256)
+  M.w32(o + O.X, x); M.w32(o + O.Y, y)
+  M.w8(o + 0x0B, 8)                                  -- something to stand on
+  return o, old
+end
+
+-- old = nil: left over from a savestate
+local function remove_floor(o, old)
+  if not ours(o) then return end
+  if old then
+    local id = M.r8(o + O.UID)
+    for i = 8, SOLID - 4, 4 do M.w32(o + i, old[i]) end
+    M.w8(o + O.UID, id); M.w8(o + O.KIND, 6)
+  end
+  M.w8(o + O.FLAGS, 0); M.w8(o + 0x0B, 0)
+  M.w32(o + 0x14, FREE)
+end
+
+function V.carpet_forget() carpet, used, switch = nil, false, nil end
+function V.carpet_end(shield)
+  local c = carpet
+  carpet = nil
+  if not c then return end
+  local list = solids()
+  for _, a in ipairs(list or {}) do if a == c.o then remove_floor(a, c.old) end end
+  if shield then
+    for i, v in pairs(c.look) do M.w32(shield + i, v) end
+    M.w8(shield + 0x0B, c.flags2)
+  end
+end
+-- Floors of ours that a savestate brought back
+function V.carpet_clean()
+  for _, a in ipairs(solids() or {}) do
+    if ours(a) and not (carpet and carpet.o == a) then remove_floor(a) end
+  end
+end
+
+function V.carpet_step(shield)
+  local zx, zy = zero_xy()
+  local now, pressed = M.r8(A.TYPEC), false           -- R changes it
+  if switch and now ~= switch then pressed = true end
+  switch = now
+  local walks = M.r8(A.ZMODE1) == 0
+  if carpet and not ours(carpet.o) then V.carpet_end(shield) end
+  if not carpet and walks then used = false end       -- one for each jump
+  if pressed then
+    if carpet then return V.carpet_end(shield) end
+    if used then return end
+    local dir = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 and 1 or -1
+    local x, y = zx + dir * 30 * 256, zy - 14 * 256
+    if not walks then x, y = zx + dir * 6 * 256, zy + 16 * 256 end
+    local o, old = new_floor(x, y)
+    if not o then return end
+    used = true
+    carpet = { o = o, old = old, x = x, y = y, dir = dir, age = 0, fly = nil, speed = 0, stuck = 0, look = {} }
+    for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50 }) do carpet.look[i] = M.r32(shield + i) end
+    carpet.flags2 = M.r8(shield + 0x0B)
+  end
+  local c = carpet
+  if not c then return end
+  c.age = c.age + 1
+  local on = walks and math.abs(zy - c.y) < 256 and math.abs(zx - c.x) < HALF + 6 * 256
+  if on and not c.fly then c.fly = 0 end
+  if c.fly then
+    c.fly = c.fly + 1
+    c.stuck = on and c.speed > 256 and zx == c.zx and c.stuck + 1 or 0   -- Zero is at a wall
+    if c.stuck > 2 then c.wall = true end
+    c.speed = c.wall and 0 or math.min(SPEED, c.fly * 32)
+    c.x = c.x + c.dir * c.speed
+  end
+  c.zx = zx
+  if c.fly and c.fly > FLY or not c.fly and c.age > WAIT then return V.carpet_end(shield) end
+  M.w32(c.o + O.X, c.x); M.w32(c.o + O.Y, c.y)
+  local lies = LIES[S.pair[2].item]
+  M.w32(shield + O.X, c.x); M.w32(shield + O.Y, c.y + lies[2] * 256)
+  M.w32(shield + 0x38, DRAW_SCALED); M.w32(shield + 0x44, M.r32(shield + 0x44) | 0x300)
+  w16(shield + 0x50, 256); w16(shield + 0x52, 256)
+  M.w8(shield + 0x0B, M.r8(shield + 0x0B) | 1)
+  M.w8(shield + 0x24, lies[1])
+  M.w8(shield + O.FLAGS, 0x5F)                        -- the same way round for left and right
+  M.w32(shield + 0x48, M.r32(shield + 0x48) | 0x100000); M.w8(shield + 0x4C, M.r8(shield + 0x4C) | 1)
+end
+end)()
+
 ------------------------------------ all of them
 function V.forget()
+  V.carpet_forget()
   for o in pairs(copies) do copies[o] = nil end
   tracks, swings, waves, spin, gemini, giants, orbit, barrier = {}, {}, {}, nil, nil, {}, nil, nil
   attack, broken, last_weapon = 0, false, nil
@@ -1562,6 +1687,8 @@ local function end_copies(list)
   for _, a in ipairs(list) do live[a] = true end
   for a in pairs(giants) do giant_end(a, live[a]) end
   orbit_end()
+  V.carpet_end(barrier and live[barrier.o] and barrier.o)
+  V.carpet_forget()
   if barrier and live[barrier.o] then M.w32(barrier.o + 0x14, NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
   tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
@@ -1598,7 +1725,8 @@ function V.step()
   for o in pairs(waves) do if not copies[o] then waves[o] = nil end end
   if spin and not copies[spin.o] then spin = nil end
   if orbit and not copies[orbit.o] then orbit = nil end
-  if barrier and not copies[barrier.o] then barrier = nil end
+  if barrier and not copies[barrier.o] then V.carpet_end(); barrier = nil end
+  V.carpet_clean()
   if gemini and gemini.body and not copies[gemini.body] then gemini.body = nil end
 
   local weapon = S.rolls * 2 + S.slot
@@ -1622,6 +1750,7 @@ function V.step()
   if barrier and barrier.age > START then
     if S.traits[2].touch then V.recoil_step(barrier.o, S.traits[2].touch) end
     if S.traits[2].reflect then V.reflect_step(barrier.o) end
+    if S.traits[2].carpet then V.carpet_step(barrier.o) end
   end
 end
 

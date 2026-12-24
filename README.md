@@ -182,9 +182,10 @@ shields keep their own colors.
 | Gemini | | | 15 | 15 | | 15 |
 | Spin | | | 15 | 15 | | |
 | Giant | | | 5 | 5 | 5 | 5 |
-| Reflect | | | | | 30 | |
-| Recoil | | | | | 30 | |
-| Barrier | | | | | 20 | |
+| Reflect | | | | | 25 | |
+| Recoil | | | | | 25 | |
+| Barrier | | | | | 15 | |
+| Carpet | | | | | 15 | |
 | Orbit | 10 | 10 | 10 | 10 | 10 | 10 |
 | Heavy | 10 | 10 | 15 | 15 | | |
 | Rapid | 10 | 10 | 15 | 15 | | |
@@ -204,6 +205,7 @@ shields keep their own colors.
 | Reflect | The shield turns enemy shots around, and they hurt enemies. Big beams are not turned |
 | Recoil | The shield does 8 damage to what touches it and pushes it away. Bosses are not pushed |
 | Barrier | The shield blocks what comes from the front |
+| Carpet | Press R: the shield lies down in front of Zero (in the air: under him). Jump on it and it flies for 2 seconds. R again takes it back; one for each jump |
 | Orbit | Thrown away with SELECT, the weapon circles Zero twice, 8 damage per hit |
 | Heavy | 2x damage; shots and throws fly at half speed (Ice Buster and Water Gun keep theirs) |
 | Rapid | Much shorter cooldown, and bosses can be hit again after 30 frames (or `BOSS_INVINCIBILITY`, if that is lower); half damage, blades and rods 75% |
@@ -211,7 +213,7 @@ shields keep their own colors.
 | Fire, Ice, Thunder | Changes the element: enemies burn, freeze or get shocked. With one of these the Lamp's light does 1 damage |
 | RGB | The Lamp's light runs through the rainbow, and its color decides the element: red burns, yellow and green shock, blue freezes; 1 damage |
 
-- **Shields with Reflect, Recoil, Barrier or Giant float in front of Zero by themselves** until the next draw. You don't
+- **Shields with Reflect, Recoil, Barrier, Carpet or Giant float in front of Zero by themselves** until the next draw. You don't
   hold them: such a shield is always the second weapon, and R does not switch to it.
 - If a weapon can't have a trait of its type, that share becomes "no trait": Lamp Burner gets no Homing or Triple, bombs
   with power 8 or more no element (they kill most enemies at once), and a blade next to a floating shield no Gemini.

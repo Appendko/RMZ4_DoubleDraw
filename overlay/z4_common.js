@@ -34,6 +34,7 @@
     barrier:  { color: '#74c2ff', en: 'Barrier',  ja: 'バリア',     zh: '護盾' },
     reflect:  { color: '#dcecff', en: 'Reflect',  ja: 'リフレクト', zh: '反射' },
     recoil:   { color: '#ff8248', en: 'Recoil',   ja: 'リコイル',   zh: '擊退' },
+    carpet:   { color: '#e67cff', en: 'Carpet',   ja: 'カーペット', zh: '魔毯' },
   };
   function elementOf(w) {
     var d = data.weapons[w.id], t = TRAITS[w.trait];

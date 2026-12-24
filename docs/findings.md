@@ -656,3 +656,10 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - Zero lands on it, is carried along when it moves sideways, jumps off it, and shoots on it. Tried in one place, stage 1.
 - **Ride:** a floating shield is put in front of Zero, waits, and flies up to 2.5 px a frame once he stands on it, also over a gap. All five
   shields. Lists right. Not tried: walls, ceilings, slopes, enemies in the way, a new draw or R while riding, US ROM, mGBA.
+
+## 2026-12-24: Carpet in z4dd.lua (GBA J, BizHawk, hidden)
+- R (the game's own switch byte) puts the floating shield down; waits 90 frames, flies 120 frames at up to 2.5 px. Shields: Reflect 25, Recoil 25,
+  Barrier 15, Carpet 15, Orbit 10, Giant 5, none 5.
+- With the real R button: on the ground, facing left, in the air, over a gap, off it and hit by an enemy on it: right. At a wall it stops.
+- Random play in 16 stages, 720 frames each, 75 carpets, new draws in between: both object lists right in every frame, no script errors.
+- Not tried: US ROM, mGBA, ladders, boss rooms.

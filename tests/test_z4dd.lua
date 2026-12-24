@@ -298,7 +298,7 @@ load_mgba({ TRAITS = true, STREAM_FILE = "", PERIOD = 0.1 })
 S = Z4DD.state
 local seen = {}
 for _ = 1, 600 do seconds(0.1); for i = 1, 2 do seen[S.traits[i].id] = true end end
-for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit", "barrier", "reflect", "recoil" }) do
+for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit", "barrier", "reflect", "recoil", "carpet" }) do
   check(seen[id], "600 rolls: trait '" .. id .. "' seen")
 end
 
@@ -547,7 +547,7 @@ do
   check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") == 10 and share("0304", "") == 50, "Lamp Burner: Homing and Triple become no trait")
   check(share("0503", "homing") == 20 and share("0503", "") == 20, "Egg Bomb: the element's share becomes no trait")
   for _, id in ipairs({ "0400", "0403" }) do
-    check(share(id, "reflect") == 30 and share(id, "recoil") == 30 and share(id, "barrier") == 20 and share(id, "orbit") == 10 and share(id, "giant") == 5
+    check(share(id, "reflect") == 25 and share(id, "recoil") == 25 and share(id, "barrier") == 15 and share(id, "carpet") == 15 and share(id, "orbit") == 10 and share(id, "giant") == 5
       and share(id, "") == 5 and share(id, "heavy") == 0, "shields: odds, no Heavy")
   end
   check(share("0312", "fire") == 15 and share("0312", "ice") == 15 and share("0312", "thunder") == 15 and share("0312", "gemini") == 15
@@ -718,6 +718,49 @@ do
     for _, o in ipairs(ours()) do if r8(o + 9) == 2 then s = o else h = o end end
     return s, h
   end
+  -- Carpet
+  local SH, SP = 0x0202FF10, 0x02038FD0
+  local function solid(i) return SP + i * 0xC4 end
+  local function solid_reset()
+    w32(SH + 0x14, SH + 0x14); w32(SH + 0x18, SH + 0x14); w16(SH + 8, 22); w16(SH + 10, 22); w32(SH + 0x10, solid(0))
+    for i = 0, 21 do
+      for k = 0, 0xC0, 4 do w32(solid(i) + k, 0) end
+      w32(solid(i), i < 21 and solid(i + 1) or 0); w8(solid(i) + 0x1C, 60 + i); w8(solid(i) + 8, 6); w8(solid(i) + 0x40, 0x55)
+    end
+  end
+  local function floor_of() local a = r32(SH + 0x14); return a ~= SH + 0x14 and r32(a + 0x14) == NOP and a or nil end
+  local function press() w8(A.TYPEC, 1 - r8(A.TYPEC)); game(1) end
+  local function carpet_begin()
+    w8(A.TYPEC, 0)
+    begin("0311", Z4DD.normal); S.pair[2] = weapon("0401"); S.traits[2] = T.carpet; w8(Z + 10, 0x15); solid_reset(); game(5)
+    return ours()[1]
+  end
+  local cs = carpet_begin()
+  local x0, y0c = s32(Z + 0x54), s32(Z + 0x58)
+  local draw = r32(cs + 0x38)
+  check(not floor_of() and s32(cs + 0x54) == x0 + 17 * 256, "Carpet: floats like Barrier at first")
+  press(); local fl = floor_of()
+  check(fl and r8(fl + 11) == 8 and r8(fl + 10) == 0 and s32(fl + 0x54) == x0 + 30 * 256 and s32(fl + 0x58) == y0c - 14 * 256, "Carpet: R puts a floor in front of Zero")
+  check(s32(cs + 0x54) == x0 + 30 * 256 and r8(cs + 0x24) == 64 and S.slot == 1, "Carpet: the shield lies there, no switch")
+  game(20); check(s32(fl + 0x54) == x0 + 30 * 256, "Carpet: waits")
+  w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58))
+  local function ride(n) for _ = 1, n do local b = s32(fl + 0x54); game(1); w32(Z + 0x54, s32(Z + 0x54) + s32(fl + 0x54) - b) end end
+  local x1 = s32(fl + 0x54); ride(60); check(s32(fl + 0x54) - x1 > 100 * 256 and s32(cs + 0x54) == s32(fl + 0x54), "Carpet: flies with Zero on it")
+  ride(70); check(not floor_of() and r32(fl + 0x14) == FREE and r8(fl + 11) == 0 and r8(fl + 0x40) == 0x55, "Carpet: ends after 2 seconds, the slot is given back")
+  check(r32(cs + 0x38) == draw and s32(cs + 0x54) == s32(Z + 0x54) + 17 * 256, "Carpet: floats again")
+  carpet_begin(); press(); press(); check(not floor_of(), "Carpet: R again takes it back")
+  carpet_begin(); w8(A.ZMODE + 1, 1); press(); fl = floor_of(); check(fl and s32(fl + 0x58) == s32(Z + 0x58) + 16 * 256, "Carpet: in the air under Zero")
+  game(100); check(not floor_of(), "Carpet: gone when nobody gets on")
+  solid_reset(); press(); check(not floor_of(), "Carpet: one for each jump")
+  w8(A.ZMODE + 1, 0); game(1); press(); check(floor_of(), "Carpet: again after the ground")
+  fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); game(30); local x2 = s32(fl + 0x54); game(5)
+  check(s32(fl + 0x54) == x2, "Carpet: stops when Zero is at a wall")
+  w8(A.ZMODE + 1, 9); game(1); w8(A.ZMODE + 1, 0); check(r32(fl + 0x14) == FREE, "Carpet: dialogue ends it")
+  carpet_begin(); press(); fl = floor_of(); w32(A.IGT, r32(A.IGT) + 500); game(3); check(r32(fl + 0x14) == FREE, "Carpet: a floor from a savestate is freed")
+  carpet_begin(); press(); fl = floor_of(); w32(fl + 4, 0); game(3); check(r8(fl + 9) == 0xFF, "Carpet: a wrong list is left alone")
+  carpet_begin(); press(); fl = floor_of(); S.traits[2] = T.barrier; S.rolls = S.rolls + 1; game(2); check(r32(fl + 0x14) == FREE, "Carpet: a new draw ends it")
+  solid_reset(); w8(A.TYPEC, 0)
+
   local s, h = shield_with(T.recoil)
   check(s and h and r32(h + 0x54) == r32(s + 0x54) and r8(h + 10) == 4 and r8(r32(h + 0x74) + 3) == 8 and r8(r32(h + 0x74)) == 0, "Recoil: an unseen object that hits for 8 at the shield")
   w8(EN + 10, 5); w8(EN + 9, 7); w16(EN + 0xA4, 50); w32(EN + 0x54, 0x24000); w32(h + 0x80, EN + BODYOFF); game(1)
