@@ -566,4 +566,8 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - Works: a free slot with the start function and an owner in ROM whose bytes +0x0C and +0x14E are 0 and +0xC3 the shield number. Two
   frames later the picture (tile 0x30) and hit area are there; then the script moves it (17 px in front, 21 px up).
 - Zero standing still for 420 frames: hit 3 times without, 0 with it; at another place, with an enemy touching him, 4 and 3.
-- In z4dd.lua: all five shields; jumping, facing left, holding up the real one, throwing it away, swap. Not tested: bosses, ladders, US.
+- Final form (user): the shield is the second weapon and floats while Zero uses the first. Works with shots, bombs, blades and rods with
+  their traits, jumping, facing left, R, throwing the other weapon away. Not tested: bosses, ladders, US.
+- The shields' colors are in the ROM, same address in J and US (shield 0-4): 08940F94, 0893DD20, 08947780, 08959BFC, 08941474.
+- Picture memory, all shots but the Lamp and all bombs, 4 savestates (tiles on the screen or changed in 110 frames): 0x2A-0x5F and
+  0x90-0xB7 are free with every one of them.

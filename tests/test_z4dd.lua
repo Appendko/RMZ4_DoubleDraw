@@ -635,16 +635,28 @@ do
   game(60); check(r32(a + 0x14) == NOP and holding(S.pair[1]), "Orbit goes on when the weapon is back")
   game(10); check(r32(a + 0x14) == 0x08040D9D and r8(a + 12) == 2, "Orbit: disappears after two rounds")
 
-  -- Barrier
-  begin("0403", T.barrier); a = live()[1]
+  -- Barrier: the shield is the second weapon and floats while Zero uses the first
+  begin("0311", Z4DD.normal); w32(0x08959BFC + 4, 0x1234); w16(0x07000004, 0x3000); S.pair[2] = weapon("0403"); S.traits[2] = T.barrier; game(1); a = live()[1]
   check(#live() == 1 and r32(a + 0x14) ~= NOP and r32(a + 0x14) >> 24 == 8 and r8(a + 9) == 2, "Barrier: the game starts a shield")
-  game(2); check(#ours() == 1 and r32(a + 0x54) == 0x20000 + 17 * 256 and r8(a + 10) == 0x1F and r32(a + 0xB4) == Z, "Barrier: floats in front of Zero")
+  game(1); game(2); check(#ours() == 1 and r32(a + 0x54) == 0x20000 + 17 * 256 and r8(a + 10) == 0x1F and r32(a + 0xB4) == Z, "Barrier: floats in front of Zero")
+  check(holding(S.pair[1]), "Barrier: Zero holds the other weapon")
+  check(r32(a + 0x48) >> 12 & 15 == 4, "Barrier: drawn with its own color row")
+  check(r32(0x03002D00 + 2 * 32 + 4) == 0x1234, "Barrier: own colors in a row that is not on the screen")
+  w32(0x03002D00 + 2 * 32 + 4, 0x4321); game(1); check(r8(a + 0x22) == 6 and r32(0x03002D00 + 4 * 32 + 4) == 0x1234, "Barrier: next row when the game takes this one")
   w8(Z + 10, 5); w32(Z + 0x54, 0x28000); game(1); check(r32(a + 0x54) == 0x28000 - 17 * 256 and r8(a + 10) == 0x0F, "Barrier: follows him and turns")
-  local real = spawn(); w8(real + 9, 2); game(1); check(r8(a + 10) & 5 == 0, "Barrier: hidden while Zero holds the real one")
-  drop(real); game(1); check(r8(a + 10) & 5 == 5 and #live() == 1, "Barrier: back afterwards, only one")
-  w8(A.WTYPE, 0); game(2); check(#ours() == 0, "Barrier: gone when the shield is thrown away")
-  game(35); check(#ours() == 1, "Barrier: back with the shield")
-  w8(A.TYPEC, 1); game(9); check(#live() == 0, "Barrier: gone after a swap"); w8(A.TYPEC, 0)
+  w8(A.TYPEC, 1); game(20); check(holding(S.pair[1]) and S.slot == 1 and #ours() == 1, "Barrier: R does not switch to the shield")
+  w8(A.WTYPE, 0); game(5); check(#ours() == 1, "Barrier: stays when the other weapon is thrown away")
+  w8(A.TYPEC, 0)
+  local order, both = true, 0
+  for _ = 1, 400 do
+    S.pair = { weapon("0403"), weapon("0311") }; Z4DD.draw_traits()
+    if S.traits[2].barrier then both = both + 1; order = order and S.pair[2].id == "0403" end
+    order = order and not S.traits[1].barrier
+  end
+  local g2 = 0
+  for _ = 1, 400 do S.pair = { weapon("0403"), weapon("0700") }; Z4DD.draw_traits(); if S.traits[2].barrier and S.traits[1].gemini then g2 = g2 + 1 end end
+  check(g2 == 0, "Barrier: no blade with Gemini beside it")
+  check(order and both > 110 and both < 210, "Barrier: the shield is always the second weapon")
 
   -- Rapid rods
   begin("060B", T.rapid3); w8(A.READY, 3); game(12); check(r8(A.READY) == 3, "rapid rod: not before 13 frames")

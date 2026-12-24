@@ -34,8 +34,9 @@ Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which w
   Rod, Drill Rod) need a later cut, or they do not get Rapid.
 - **Giant**: the whole swing is 1.5 times as large, and so is its hit area. Full damage, one hit. Strong, so it is rare (user).
   2x was tried and is too large. Rods made of several parts have to be tested first.
-- **Barrier** (user's idea; shields only): a second shield floats in front of Zero all the time, without B, and blocks what touches it from
-  that side. It is hidden while Zero holds up the real one, and gone when the shield is thrown away or swapped.
+- **Barrier** (user's idea; shields only): the shield floats in front of Zero from the draw to the next one and blocks what touches it from
+  that side, while he uses the other weapon. It is always the second weapon; Zero never holds it and R does not switch to it.
+  It has its own colors. A blade beside it does not get Gemini (their pictures need the same place).
 - **Orbit** (user's idea; a trait like the others, and every weapon can roll it): only a weapon with this trait does it. The attack
   itself is normal; when the weapon is thrown away with SELECT, it circles Zero twice in 80 frames, 8 damage per hit as the game's own throw, then disappears. One at a time: a second
   throw meanwhile is a normal one.

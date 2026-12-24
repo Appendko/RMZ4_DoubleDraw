@@ -142,6 +142,7 @@ local GBA = {
   SHIELD_START = 0x0803D421,  -- first function of a shield
   -- Places in the ROM that look like a Zero who holds shield 0-4 (bytes +0C, +14E: 0; +C3: the shield)
   SHIELD_OWNER = { [0] = 0x0813492C, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08138B0C },
+  SHIELD_COLORS = { [0] = 0x08940F94, 0x0893DD20, 0x08947780, 0x08959BFC, 0x08941474 },  -- 16 x u16 each
 }
 local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
   SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
@@ -1010,7 +1011,7 @@ local function copy_swing(a)
   halve(o, damage_of(a))
   local tiles = nil
   if S.pair[S.slot].type == 7 then     -- the game loads the next picture over this one
-    tiles = next_tiles
+    tiles = S.traits[2].barrier and TILES_B or next_tiles   -- the shield is in the other place
     next_tiles = tiles == TILES_A and TILES_B or TILES_A
     M.put(tile_at(tiles), M.get(tile_at(TILES_BLADE), PICTURE))
     set_tile(o, tiles)
@@ -1247,16 +1248,34 @@ local function orbit_step(list, on)
 end
 
 ------------------------------------ Barrier
--- A second shield floats in front of Zero, without B. The game's own start function makes it: that one
+-- The second weapon, a shield, floats in front of Zero while he uses the first one. The game's own start function makes it: that one
 -- loads the picture and the hit area of the shield its owner holds, so for START frames the owner is a
 -- place in the ROM that looks like a Zero with this shield. Then the shield only follows Zero.
-local START, SHIELD = 2, 0x02
-local function barrier_step(list, on)
-  local w = S.pair[S.slot]
-  if not on or M.r8(A.WTYPE) ~= 4 then             -- another weapon, or thrown away
-    if barrier and barrier.age >= START then release(barrier.o); barrier = nil end
-    if not barrier then return end
+local START, SHIELD = 2, 0x02                      -- its picture comes to TILES_A, at most 28 tiles
+local ROWS = { 3, 4, 6, 7, 1 }                     -- sprite colors that are free most of the time
+local function row_colors(row) return A.WPALETTE + (row - 2) * 32 end
+
+-- The shield keeps its own colors. The game may load others into the row it uses: then it takes the next one.
+local function shield_colors(b)
+  local want, there = A.SHIELD_COLORS[S.pair[2].item], true
+  for i = 0, 28, 4 do there = there and b.row and M.r32(row_colors(b.row) + i) == M.r32(want + i) end
+  if there then return end
+  local used = { [1] = S.traits[1].gemini }
+  for i = 0, 127 do                                -- what is on the screen now
+    local o = 0x07000000 + i * 8
+    if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
   end
+  if b.row and b.moves < #ROWS then used[b.row] = true end
+  for _, row in ipairs(ROWS) do
+    if not used[row] then b.row = row; break end
+  end
+  b.row, b.moves = b.row or ROWS[1], b.moves + 1
+  for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, M.r32(want + i)) end
+  M.w8(b.o + 0x22, b.row); M.w8(b.o + 0x23, b.row)
+  M.w32(b.o + 0x48, M.r32(b.o + 0x48) & ~0xF000 | b.row << 12)
+end
+local function barrier_step(on)
+  if not on then return end                        -- a new draw has ended the old one
   local right, zx, zy = M.r8(A.ZOBJ + O.FLAGS) & 0x10, zero_xy()
   if not barrier then
     local empty = {}
@@ -1266,9 +1285,9 @@ local function barrier_step(list, on)
     M.w8(o + O.KIND, 1); M.w8(o + 9, SHIELD); M.w8(o + O.FLAGS, right)
     M.w32(o + 0x7C, o + O.X)
     M.w32(o + O.X, zx); M.w32(o + O.Y, zy)
-    M.w32(o + 0xB4, A.SHIELD_OWNER[w.item])
+    M.w32(o + 0xB4, A.SHIELD_OWNER[S.pair[2].item])
     M.w32(o + 0x14, A.SHIELD_START)
-    barrier = { o = o, age = 0 }
+    barrier = { o = o, age = 0, moves = 0 }
     return
   end
   local o = barrier.o
@@ -1277,15 +1296,10 @@ local function barrier_step(list, on)
   if barrier.age == START then
     M.w32(o + 0x14, NOP)
     M.w32(o + 0xB4, A.ZOBJ)
-    M.w8(o + 0x22, 2); M.w8(o + 0x23, 2)           -- the weapon's colors
-    M.w32(o + 0x48, M.r32(o + 0x48) & ~0xF000 | 0x2000)
   end
-  local held = false                               -- Zero holds up the real one: hide this one
-  for _, a in ipairs(list) do
-    if a ~= o and M.r8(a + 9) == SHIELD and M.r8(a + O.FLAGS) & 4 == 4 then held = true end
-  end
+  shield_colors(barrier)
   M.w8(o + 0x0C, 1)
-  M.w8(o + O.FLAGS, right | 0x08 | (held and 0 or 7))
+  M.w8(o + O.FLAGS, right | 0x0F)
   M.w32(o + O.X, zx + (right ~= 0 and 17 or -17) * 256)
   M.w32(o + O.Y, zy - 21 * 256)
   M.w32(o + 0x48, M.r32(o + 0x48) & ~0x100000 | (right ~= 0 and 0x100000 or 0))
@@ -1361,7 +1375,7 @@ function V.step()
   gemini_step(list, trait.gemini)
   giant_step(list, trait.giant)
   orbit_step(list, trait.orbit)
-  barrier_step(list, trait.barrier)
+  barrier_step(S.traits[2].barrier)
 end
 
 -- Rapid rods: end the thrust early
@@ -1380,9 +1394,23 @@ function V.finish()
 end
 end   -- visible traits
 
+-- A shield with Barrier floats by itself: it is always the second weapon, and R does not switch to it.
+local function draw_traits()
+  S.traits = roll_traits(S.pair)
+  if S.traits[1].barrier and S.traits[2].barrier then S.traits[1] = NORMAL end   -- a pool of shields only
+  if S.traits[1].barrier then
+    S.pair, S.traits = { S.pair[2], S.pair[1] }, { S.traits[2], S.traits[1] }
+  end
+  if S.traits[2].barrier then
+    S.slot = 1
+    -- the shield's picture is where Gemini keeps a blade's
+    while S.traits[1].gemini and S.pair[1].type == 7 do S.traits[1] = roll_traits({ S.pair[1] })[1] end
+  end
+end
+
 local function roll()
   S.pair = roll_pair(S.pair)
-  S.traits = roll_traits(S.pair)
+  draw_traits()
 end
 
 local function randomizer_step(scene)
@@ -1412,7 +1440,7 @@ local function randomizer_step(scene)
   M.w8(A.ATTACK, ATTACK_C)
 
   -- type C switch: follow it once it has held for SWITCH_FRAMES
-  local want_slot = (M.r8(A.TYPEC) == 0) and 1 or 2
+  local want_slot = (M.r8(A.TYPEC) == 0 or S.traits[2].barrier) and 1 or 2
   if want_slot ~= S.slot then
     switch_hold = switch_hold + 1
     if switch_hold > SWITCH_FRAMES then
@@ -1563,7 +1591,7 @@ local function find_game()
       local before = A.WLIST
       A, O = g[2], g[3]
       if S.pair and before ~= A.WLIST then     -- DS and Steam have other traits than GBA
-        S.traits = roll_traits(S.pair)
+        Z4DD.draw_traits()
         outputs_step(true)
       end
       log(g[1] .. " found: running")
@@ -1704,4 +1732,4 @@ end
 -- For the console and the offline tests.
 Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, stop = stop,
          roll = roll, roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
-         trait_choices = trait_choices, trait_odds = trait_odds, shown_power = shown_power, stream_text = stream_text, dir = DIR }
+         trait_choices = trait_choices, trait_odds = trait_odds, draw_traits = draw_traits, shown_power = shown_power, stream_text = stream_text, dir = DIR }
