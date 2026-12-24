@@ -1579,7 +1579,7 @@ end
 (function()   -- a function, because Lua allows only 200 local names in one
 local SOLID, SOLID_N, SOLID_ID = 0xC4, 22, 0xFF       -- size, number, our ID
 local AREA = 0xA0                                     -- unused part of the slot: x, y, width, height
-local WAIT, FLY, SPEED, HALF = 90, 120, 896, 15 * 256 -- frames, frames, 3.5 px per frame, half its width
+local WAIT, FLY, SPEED, HALF = 90, 600, 896, 15 * 256 -- frames it stays without Zero, frames it flies, 3.5 px per frame, half its width
 local AT_WALL, BLINK = 60, 30                         -- frames it stays at a wall; frames it blinks at the end of a flight
 -- How each shield lies: angle, pixels from its top side to its middle
 local LIES = { [0] = { 64, 8 }, { 64, 5 }, { 0, 15 }, { 192, 8 }, { 192, 8 } }
@@ -1677,6 +1677,7 @@ function V.carpet_step(shield)
   c.age = c.age + 1
   local on = walks and math.abs(zy - c.y) < 256 and math.abs(zx - c.x) < HALF + 6 * 256
   if on and not c.fly then c.fly = 0 end
+  c.off = on and 0 or (c.off or 0) + 1               -- nobody on it
   if c.fly then
     c.fly = c.fly + 1
     c.stuck = on and c.speed > 256 and zx == c.zx and c.stuck + 1 or 0   -- Zero is at a wall
@@ -1685,7 +1686,7 @@ function V.carpet_step(shield)
     c.x = c.x + c.dir * c.speed
   end
   c.zx = zx
-  if c.fly and c.fly > FLY or not c.fly and c.age > WAIT then return V.carpet_end(shield) end
+  if c.fly and c.fly > FLY or c.off > WAIT then return V.carpet_end(shield) end
   M.w32(c.o + O.X, c.x); M.w32(c.o + O.Y, c.y)
   local lies = LIES[S.pair[2].item]
   M.w32(shield + O.X, c.x); M.w32(shield + O.Y, c.y + lies[2] * 256)
@@ -1693,7 +1694,8 @@ function V.carpet_step(shield)
   w16(shield + 0x50, 256); w16(shield + 0x52, 256)
   M.w8(shield + 0x0B, M.r8(shield + 0x0B) | 1)
   M.w8(shield + 0x24, lies[1])
-  local gone = c.fly and FLY - c.fly < (c.wall and AT_WALL + 1 or BLINK) and c.fly % 8 >= 4
+  local ends = c.fly and (FLY - c.fly < (c.wall and AT_WALL + 1 or BLINK) or WAIT - c.off < BLINK)
+  local gone = ends and c.fly % 8 >= 4
   M.w8(shield + O.FLAGS, gone and 0x5E or 0x5F)       -- the same way round for left and right; blinks
   M.w32(shield + 0x48, M.r32(shield + 0x48) | 0x100000); M.w8(shield + 0x4C, M.r8(shield + 0x4C) | 1)
 end

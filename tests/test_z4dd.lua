@@ -746,12 +746,15 @@ do
   w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58))
   local function ride(n) for _ = 1, n do local b = s32(fl + 0x54); game(1); w32(Z + 0x54, s32(Z + 0x54) + s32(fl + 0x54) - b) end end
   local x1 = s32(fl + 0x54); ride(60); check(s32(fl + 0x54) - x1 > 100 * 256 and s32(cs + 0x54) == s32(fl + 0x54), "Carpet: flies with Zero on it")
-  ride(70); check(not floor_of() and r32(fl + 0x14) == FREE and r8(fl + 11) == 0 and r8(fl + 0x40) == 0x55, "Carpet: ends after 2 seconds, the slot is given back")
+  ride(530); check(floor_of() == fl, "Carpet: still flies after 9 seconds"); ride(20); check(not floor_of() and r32(fl + 0x14) == FREE and r8(fl + 11) == 0 and r8(fl + 0x40) == 0x55, "Carpet: ends after 10 seconds, the slot is given back")
   check(r32(cs + 0x38) == draw and s32(cs + 0x54) == s32(Z + 0x54) + 17 * 256, "Carpet: floats again")
   carpet_begin(); press(); fl = floor_of(); w32(A.GMODE, 0x00000500); game(1); w32(A.GMODE, 0x00010101); game(2); igt_running = false; game(30); igt_running = true
   w32(A.GMODE, 0x01000600); game(2); w32(A.GMODE, 0x00000400); game(8)
   check(floor_of() == fl and ours()[1] and r8(ours()[1] + 0x24) == 64 and s32(ours()[1] + 0x54) == s32(fl + 0x54) and #ours() == 1, "Carpet: still there after a pause")
   local before = r32(ours()[1] + 0x38); press(); check(not floor_of() and before == 0x08002E69 and r32(ours()[1] + 0x38) ~= before, "Carpet: and floats again as usual")
+  carpet_begin(); press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); ride(60); w8(A.ZMODE + 1, 1); game(50); w8(A.ZMODE + 1, 0)
+  w32(Z + 0x54, s32(fl + 0x54)); ride(60); check(floor_of() == fl, "Carpet: a jump on it does not end the flight")
+  w8(A.ZMODE + 1, 1); game(85); check(floor_of() == fl, "Carpet: flies on for a moment without Zero"); game(10); check(not floor_of(), "Carpet: gone 1.5 seconds after he left it"); w8(A.ZMODE + 1, 0)
   carpet_begin(); press(); press(); check(not floor_of(), "Carpet: R again takes it back")
   carpet_begin(); w8(A.ZMODE + 1, 1); press(); fl = floor_of(); check(fl and s32(fl + 0x58) == s32(Z + 0x58) + 16 * 256, "Carpet: in the air under Zero")
   game(100); check(not floor_of(), "Carpet: gone when nobody gets on")

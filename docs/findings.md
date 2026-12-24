@@ -680,3 +680,11 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Changed (user):** 3.5 px a frame; at a wall it blinks and is gone after 1 second; a re-draw takes it away at once, also over a pit.
 - Parry on 9 bosses and mini bosses (J) and 3 (US): 4 of 8 damage, as bosses halve it; none pushed.
 - **mGBA 0.11 dev:** all five shields with both traits: 60 fps, 0.2 ms a frame. Not tested: mGBA 0.10.5, ladders.
+
+## 2026-12-24: Carpet flies up to 10 seconds (hidden)
+- User: 2 seconds is too short, 10 or more. FLY = 600 frames. New: without Zero on it, it is gone after 90 frames (before, an empty one flew on).
+- One full ride with buttons (J, stage 1): 637 frames from R to the end, 2052 px. Most rides end earlier at a wall or on higher ground.
+- Long rides: J 55 in 28 places, US 15 in 8 (part of the planned list, the runs hit their time limit): lists right, no script errors.
+- At a boss door the script is stopped while the game moves Zero, so the empty carpet stays that much longer. Harmless.
+- **Jumping on a flying carpet:** it is faster than Zero's walking jump. Straight up or a jump forward: he comes down behind it; a dash jump
+  forward lands on it again (stage 1).
