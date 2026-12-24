@@ -396,6 +396,7 @@ local TRAITS = {
   barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
   reflect  = { id = "reflect",  color = { 0.85, 0.93, 1.00 }, barrier = true, tint = true, reflect = true },
   recoil   = { id = "recoil",   color = { 1.00, 0.45, 0.20 }, barrier = true, tint = true, touch = 8 },  -- damage
+  giant3   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, barrier = true, size = 2 },
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
 }
 local ARC = { ["0307"] = true, ["0310"] = true, ["0311"] = true }  -- shots that fly in an arc
@@ -446,7 +447,7 @@ local function trait_odds(w)
   if w.id == "0312" then                            -- the Lamp is a type of its own
     add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant2, 5)
   elseif w.type == 4 then
-    add(T.reflect, 30); add(T.recoil, 30); add(T.barrier, 20)
+    add(T.reflect, 30); add(T.recoil, 30); add(T.barrier, 20); add(T.giant3, 5)
   elseif w.type >= 6 then
     add(T.wave, 15); add(T.gemini, 15); add(T.spin, 15); add(T.giant, 5)
     add(w.type == 7 and T.rapid2 or T.rapid3, 15); add(T.heavy2, 15)
@@ -1406,7 +1407,33 @@ local function barrier_step(on)
   shield_colors(barrier)
   M.w8(o + 0x0C, 1)
   M.w8(o + O.FLAGS, right | 0x0F)
-  M.w32(o + O.X, zx + (right ~= 0 and 17 or -17) * 256)
+  -- Giant: drawn larger, and its two areas (blocking, touching) larger, in a spare slot
+  local size, out = S.traits[2].size, 17
+  if size and not (barrier.boxes and copies[barrier.boxes]) then
+    barrier.defs = barrier.defs or M.r32(o + O.BODY)
+    barrier.boxes = copy(o)
+    local b = barrier.boxes
+    if b then
+      M.w8(b + O.FLAGS, 0); M.w8(b + O.KIND, 0)
+      for i = 0, 44, 4 do M.w32(b + BOXES + i, M.r32(barrier.defs + i)) end
+      for i = 16, 40, 24 do
+        for k = i, i + 6, 2 do w16(b + BOXES + k, s16(barrier.defs + k) * size) end
+      end
+    end
+  end
+  if size then
+    local b = barrier.boxes
+    M.w32(o + O.BODY, b and b + BOXES or barrier.defs)
+    M.w32(o + 0x78, b and b + BOXES + 24 or barrier.defs + 24)
+    if b then
+      out = 27
+      M.w32(o + 0x38, DRAW_SCALED); M.w32(o + 0x44, M.r32(o + 0x44) | 0x300); M.w8(o + 0x0B, M.r8(o + 0x0B) | 1)
+      M.w8(o + 0x24, 0)
+      M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
+      w16(o + 0x50, round(size * 256)); w16(o + 0x52, round(size * 256))
+    end
+  end
+  M.w32(o + O.X, zx + (right ~= 0 and out or -out) * 256)
   M.w32(o + O.Y, zy - 21 * 256)
   M.w32(o + 0x48, M.r32(o + 0x48) & ~0x100000 | (right ~= 0 and 0x100000 or 0))
   M.w8(o + 0x4C, M.r8(o + 0x4C) & ~1 | (right ~= 0 and 1 or 0))
@@ -1614,7 +1641,7 @@ function V.finish()
 end
 end   -- visible traits
 
--- A shield with Barrier, Reflect or Recoil floats by itself: it is always the second weapon, and R does not switch to it.
+-- A shield with Barrier, Reflect, Recoil or Giant floats by itself: it is always the second weapon, and R does not switch to it.
 local function draw_traits()
   S.traits = roll_traits(S.pair)
   if S.traits[1].barrier and S.traits[2].barrier then S.traits[1] = NORMAL end   -- a pool of shields only

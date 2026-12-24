@@ -547,8 +547,8 @@ do
   check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") == 10 and share("0304", "") == 50, "Lamp Burner: Homing and Triple become no trait")
   check(share("0503", "homing") == 20 and share("0503", "") == 20, "Egg Bomb: the element's share becomes no trait")
   for _, id in ipairs({ "0400", "0403" }) do
-    check(share(id, "reflect") == 30 and share(id, "recoil") == 30 and share(id, "barrier") == 20 and share(id, "orbit") == 10 and share(id, "") == 10
-      and share(id, "heavy") == 0, "shields: odds, no Heavy")
+    check(share(id, "reflect") == 30 and share(id, "recoil") == 30 and share(id, "barrier") == 20 and share(id, "orbit") == 10 and share(id, "giant") == 5
+      and share(id, "") == 5 and share(id, "heavy") == 0, "shields: odds, no Heavy")
   end
   check(share("0312", "fire") == 15 and share("0312", "ice") == 15 and share("0312", "thunder") == 15 and share("0312", "gemini") == 15
     and share("0312", "rgb") == 15 and share("0312", "giant") == 5
@@ -708,7 +708,7 @@ do
   local g2 = 0
   for _ = 1, 400 do S.pair = { weapon("0403"), weapon("0700") }; Z4DD.draw_traits(); if S.traits[2].barrier and S.traits[1].gemini then g2 = g2 + 1 end end
   check(g2 == 0, "Barrier: no blade with Gemini beside it")
-  check(order and both > 290 and both < 350, "Barrier: the shield is always the second weapon")
+  check(order and both > 310 and both < 370, "Barrier: the shield is always the second weapon")
 
   -- Recoil: an unseen object at the shield hits, and what it hits is pushed away
   local EN, BODYOFF = 0x03004B80 + 2 * 0xC4, 0x74
@@ -728,6 +728,16 @@ do
   w8(EN + 10, 0); x1 = s32(EN + 0x54); game(3); check(s32(EN + 0x54) == x1, "Recoil: not an enemy that is gone")
   game(30); w32(h + 0x80, 0x0203A440 + BODYOFF); w32(0x0203A440 + 0x54, 0x24000); game(3); check(s32(0x0203A440 + 0x54) == 0x24000, "Recoil: a boss is not pushed")
   w8(A.ZMODE + 1, 9); game(2); w8(A.ZMODE + 1, 0); check(#live() == 0, "Recoil: gone in a dialogue")
+
+  -- Giant shield: twice as large, and so are its two areas
+  begin("0311", Z4DD.normal); S.pair[2] = weapon("0400"); S.traits[2] = T.giant3; game(1); a = live()[1]
+  for i, v in ipairs({ 2, 0xFFFFFFFF, 0x010001FF, 0, 0x0100FE00, 0x14000C00 }) do w32(BOX + i * 4 - 4, v); w32(BOX + i * 4 + 20, v) end
+  w32(a + 0x74, BOX); w32(a + 0x78, BOX + 24); game(5)
+  b = r32(a + 0x74)
+  check(b >> 24 == 2 and r32(b) == 2 and r32(b + 16) == 0x0200FC00 and r32(b + 20) == 0x28001800 and r32(r32(a + 0x78) + 20) == 0x28001800, "Giant shield: areas twice as large")
+  check(r16(a + 0x50) == 0x200 and r32(a + 0x38) == 0x08002E69 and r32(a + 0x54) == 0x20000 + 27 * 256 and #ours() == 2, "Giant shield: drawn twice as large, further out")
+  game(3); check(r32(a + 0x74) == b and r32(b + 20) == 0x28001800, "Giant shield: stays that size")
+  S.rolls = S.rolls + 1; S.traits[2] = Z4DD.normal; game(3); check(#live() == 0, "Giant shield: gone with the next draw")
 
   -- Reflect: the enemies' shots are a list of their own
   local EL, ES, EDEF = 0x0202FEC0, 0x03003920, 0x08864F64
