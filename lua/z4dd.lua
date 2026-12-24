@@ -397,7 +397,7 @@ local TRAITS = {
   -- Shields that float in front of Zero. tint: in the trait's color, others keep their own
   barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
   reflect  = { id = "reflect",  color = { 0.85, 0.93, 1.00 }, barrier = true, tint = true, reflect = true },
-  recoil   = { id = "recoil",   color = { 1.00, 0.45, 0.20 }, barrier = true, tint = true, touch = 8 },  -- damage
+  recoil   = { id = "recoil",   color = { 1.00, 0.45, 0.20 }, touch = 8 },  -- damage; a parry, see recoil_step
   carpet   = { id = "carpet",   color = { 0.90, 0.40, 1.00 }, barrier = true, tint = true, carpet = true },
   giant3   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, barrier = true, size = 2 },
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
@@ -1460,28 +1460,47 @@ local function new_hitter(shield, damage, width, height)
 end
 local function put(o, x, y) M.w32(o + O.X, round(x)); M.w32(o + O.Y, round(y)) end
 
--- Recoil: the shield hits what it touches, twice a second, and pushes it away. Bosses are not pushed.
-local TOUCH_FRAMES, PUSH, PUSH_END = 30, 5 * 256, 128
-function V.recoil_step(shield, damage)
-  local recoil = barrier.recoil
-  if not recoil or not copies[recoil.o] then
-    local o = new_hitter(shield, damage, 0x1400, 0x1C00)
-    if not o then return end
-    recoil = { o = o, age = 0, pushed = {} }
-    barrier.recoil = recoil
+-- Recoil: a parry. In the first PARRY frames after the shield is raised it hits what it touches, once, and pushes it
+-- away; after that it only blocks. Bosses are not pushed.
+local PARRY, REST, PUSH, PUSH_END = 10, 30, 5 * 256, 128    -- REST: frames from a hit to the next one
+local function pool_enemy(body)
+  local e = body - O.BODY
+  if e >= A.EPOOL and e < A.EPOOL + A.EPOOL_N * A.EPOOL_SIZE and (e - A.EPOOL) % A.EPOOL_SIZE == 0 then return e end
+end
+function V.recoil_step(list, damage)
+  local recoil, shield = V.recoil, nil
+  for _, a in ipairs(list) do
+    if damage and M.r8(a + 9) == SHIELD and M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 5 == 5 and not copies[a] then shield = a end
   end
-  local o = recoil.o
-  put(o, r32s(shield + O.X), r32s(shield + O.Y))
-  recoil.age = recoil.age + 1
-  local body = M.r32(o + O.OPPONENT)
-  if body ~= 0 and not recoil.hit then
-    recoil.hit, recoil.age = true, 0
-    local e = body - O.BODY
-    if e >= A.EPOOL and e < A.EPOOL + A.EPOOL_N * A.EPOOL_SIZE and (e - A.EPOOL) % A.EPOOL_SIZE == 0 then
-      recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) }
+  if not recoil then
+    if not shield then return end
+    recoil = { up = 0, rest = 0, pushed = {} }
+    V.recoil = recoil
+  end
+  recoil.up = shield and recoil.up + 1 or 0
+  recoil.rest = math.max(0, recoil.rest - 1)
+  local now = shield and recoil.up <= PARRY and recoil.rest == 0
+  if recoil.o and not (now and copies[recoil.o]) then
+    if copies[recoil.o] then release(recoil.o) end
+    recoil.o = nil
+  end
+  if now then
+    recoil.o = recoil.o or new_hitter(shield, damage, 0x1400, 0x1C00)
+    -- Blade and Sharp Shield hit for 1 by themselves, and the enemy then takes no other hit: let ours through
+    local own = M.r32(shield + O.OPPONENT)
+    if pool_enemy(own) and M.r8(own + 0x18) & 1 == 1 then
+      M.w8(own + 0x22, 0)
     end
   end
-  if recoil.age >= TOUCH_FRAMES then recoil.hit, recoil.age = false, 0; forget_hits(o) end
+  if recoil.o then
+    put(recoil.o, r32s(shield + O.X), r32s(shield + O.Y))
+    local body = M.r32(recoil.o + O.OPPONENT)
+    if body ~= 0 then
+      recoil.rest = REST
+      local e = pool_enemy(body)
+      if e then recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) } end
+    end
+  end
   for e, p in pairs(recoil.pushed) do
     if math.abs(p.v) < PUSH_END or M.r8(e + O.FLAGS) & 1 == 0 or r16(e + O.HP) == 0 or M.r8(e + 9) ~= p.kind then
       recoil.pushed[e] = nil
@@ -1676,6 +1695,7 @@ end)()
 ------------------------------------ all of them
 function V.forget()
   V.carpet_forget()
+  V.recoil = nil
   for o in pairs(copies) do copies[o] = nil end
   tracks, swings, waves, spin, gemini, giants, orbit, barrier = {}, {}, {}, nil, nil, {}, nil, nil
   attack, broken, last_weapon = 0, false, nil
@@ -1689,6 +1709,7 @@ local function end_copies(list)
   orbit_end()
   V.carpet_end(barrier and live[barrier.o] and barrier.o)
   V.carpet_forget()
+  V.recoil = nil
   if barrier and live[barrier.o] then M.w32(barrier.o + 0x14, NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
   tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
@@ -1746,9 +1767,9 @@ function V.step()
   gemini_step(list, trait.gemini)
   giant_step(list, trait.giant)
   orbit_step(list, trait.orbit)
+  V.recoil_step(list, trait.touch)
   barrier_step(S.traits[2].barrier)
   if barrier and barrier.age > START then
-    if S.traits[2].touch then V.recoil_step(barrier.o, S.traits[2].touch) end
     if S.traits[2].reflect then V.reflect_step(barrier.o) end
     if S.traits[2].carpet then V.carpet_step(barrier.o) end
   end

@@ -203,7 +203,7 @@ shields keep their own colors.
 | Spin | A copy of the blade turns once around Zero; half damage |
 | Giant | The swing and its reach are 1.5 times as large; shields and the Lamp's light are 2 times as large |
 | Reflect | The shield turns enemy shots around, and they hurt enemies. Big beams are not turned |
-| Recoil | The shield does 8 damage to what touches it and pushes it away. Bosses are not pushed |
+| Recoil | A parry: just as you raise the shield (B, the first 10 frames), it does 8 damage to what touches it and pushes it away. Holding it only blocks. Bosses are not pushed |
 | Barrier | The shield blocks what comes from the front |
 | Carpet | Press R: the shield lies down in front of Zero (in the air: under him). Jump on it and it flies for 2 seconds. R again takes it back; one for each jump |
 | Orbit | Thrown away with SELECT, the weapon circles Zero twice, 8 damage per hit |
@@ -213,7 +213,7 @@ shields keep their own colors.
 | Fire, Ice, Thunder | Changes the element: enemies burn, freeze or get shocked. With one of these the Lamp's light does 1 damage |
 | RGB | The Lamp's light runs through the rainbow, and its color decides the element: red burns, yellow and green shock, blue freezes; 1 damage |
 
-- **Shields with Reflect, Recoil, Barrier, Carpet or Giant float in front of Zero by themselves** until the next draw. You don't
+- **Shields with Reflect, Barrier, Carpet or Giant float in front of Zero by themselves** until the next draw. You don't
   hold them: such a shield is always the second weapon, and R does not switch to it.
 - If a weapon can't have a trait of its type, that share becomes "no trait": Lamp Burner gets no Homing or Triple, bombs
   with power 8 or more no element (they kill most enemies at once), and a blade next to a floating shield no Gemini.

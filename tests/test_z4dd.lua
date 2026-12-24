@@ -708,7 +708,7 @@ do
   local g2 = 0
   for _ = 1, 400 do S.pair = { weapon("0403"), weapon("0700") }; Z4DD.draw_traits(); if S.traits[2].barrier and S.traits[1].gemini then g2 = g2 + 1 end end
   check(g2 == 0, "Barrier: no blade with Gemini beside it")
-  check(order and both > 310 and both < 370, "Barrier: the shield is always the second weapon")
+  check(order and both > 200 and both < 280, "Barrier: the shield is always the second weapon")
 
   -- Recoil: an unseen object at the shield hits, and what it hits is pushed away
   local EN, BODYOFF = 0x03004B80 + 2 * 0xC4, 0x74
@@ -761,16 +761,27 @@ do
   carpet_begin(); press(); fl = floor_of(); S.traits[2] = T.barrier; S.rolls = S.rolls + 1; game(2); check(r32(fl + 0x14) == FREE, "Carpet: a new draw ends it")
   solid_reset(); w8(A.TYPEC, 0)
 
-  local s, h = shield_with(T.recoil)
-  check(s and h and r32(h + 0x54) == r32(s + 0x54) and r8(h + 10) == 4 and r8(r32(h + 0x74) + 3) == 8 and r8(r32(h + 0x74)) == 0, "Recoil: an unseen object that hits for 8 at the shield")
+  local s, h
+  local function held(up)                          -- the game's shield, up while B is held
+    if up then a = spawn(BOX); w8(a + 9, 2); w8(a + 10, 0x1F); return a end
+    drop(a)
+  end
+  begin("0400", T.recoil); game(5); check(#live() == 0, "Recoil: does not float")
+  s = held(true); game(2); h = ours()[1]
+  check(#ours() == 1 and r32(h + 0x54) == r32(s + 0x54) and r8(h + 10) == 4 and r8(r32(h + 0x74) + 3) == 8 and r8(r32(h + 0x74)) == 0, "Recoil: an unseen object that hits for 8 at the shield")
   w8(EN + 10, 5); w8(EN + 9, 7); w16(EN + 0xA4, 50); w32(EN + 0x54, 0x24000); w32(h + 0x80, EN + BODYOFF); game(1)
   check(s32(EN + 0x54) == 0x24000 + 5 * 256, "Recoil: the enemy is pushed away from Zero")
-  game(29); local x1 = s32(EN + 0x54); check(x1 > 0x24000 + 25 * 256 and x1 < 0x24000 + 35 * 256, "Recoil: about 30 pixels")
-  game(2); check(r32(h + 0x80) == 0, "Recoil: hits again after 30 frames")
-  w8(EN + 10, 5); w32(EN + 0x54, 0x18000); w32(h + 0x80, EN + BODYOFF); game(3); check(s32(EN + 0x54) < 0x18000, "Recoil: to the left on his left side")
+  game(28); local x1 = s32(EN + 0x54); check(x1 > 0x24000 + 25 * 256 and x1 < 0x24000 + 35 * 256, "Recoil: about 30 pixels")
+  game(20); check(#ours() == 0, "Recoil: once, holding the shield up only blocks")
+  local function parry() held(false); game(2); s = held(true); game(2); h = ours()[1]; return h end
+  parry(); check(#ours() == 1, "Recoil: again when it is raised again"); game(12); check(#ours() == 0, "Recoil: only the first 10 frames")
+  parry(); w8(EN + 10, 5); w32(EN + 0x54, 0x18000); w32(h + 0x80, EN + BODYOFF); game(3); check(s32(EN + 0x54) < 0x18000, "Recoil: to the left on his left side")
+  check(#ours() == 0 and not parry(), "Recoil: not twice within 30 frames")
+  game(30); parry(); w32(s + 0x80, EN + BODYOFF); w8(EN + BODYOFF + 0x18, 1); w8(EN + BODYOFF + 0x22, 1); game(1)
+  check(r8(EN + BODYOFF + 0x22) == 0 and r8(EN + BODYOFF + 0x18) == 1, "Recoil: the shield's own small hit does not stop the real one")
   w8(EN + 10, 0); x1 = s32(EN + 0x54); game(3); check(s32(EN + 0x54) == x1, "Recoil: not an enemy that is gone")
-  game(30); w32(h + 0x80, 0x0203A440 + BODYOFF); w32(0x0203A440 + 0x54, 0x24000); game(3); check(s32(0x0203A440 + 0x54) == 0x24000, "Recoil: a boss is not pushed")
-  w8(A.ZMODE + 1, 9); game(2); w8(A.ZMODE + 1, 0); check(#live() == 0, "Recoil: gone in a dialogue")
+  game(30); parry(); w32(h + 0x80, 0x0203A440 + BODYOFF); w32(0x0203A440 + 0x54, 0x24000); game(3); check(s32(0x0203A440 + 0x54) == 0x24000, "Recoil: a boss is not pushed")
+  game(30); parry(); w8(A.ZMODE + 1, 9); game(2); w8(A.ZMODE + 1, 0); check(#ours() == 0, "Recoil: gone in a dialogue")
 
   -- Giant shield: twice as large, and so are its two areas
   begin("0311", Z4DD.normal); S.pair[2] = weapon("0400"); S.traits[2] = T.giant3; game(1); a = live()[1]

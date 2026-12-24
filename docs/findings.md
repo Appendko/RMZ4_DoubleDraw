@@ -663,3 +663,9 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - With the real R button: on the ground, facing left, in the air, over a gap, off it and hit by an enemy on it: right. At a wall it stops.
 - Random play in 16 stages, 720 frames each, 75 carpets, new draws in between: both object lists right in every frame, no script errors.
 - Not tried: US ROM, mGBA, ladders, boss rooms.
+
+## 2026-12-24: Recoil is a parry (GBA J, BizHawk, hidden)
+- User: Recoil is too strong to float. Zero holds it now, and only the first 10 frames after the shield is raised hit (8) and push; then
+  30 frames without. All five shields with one enemy: pressing hits each time, holding once, an enemy that comes later is only blocked.
+- Blade and Sharp Shield hit for 1 by themselves in the first frame. The enemy's hit body then has +0x22 (level it is protected from) = 1;
+  set to 0, our hit goes through in the next frame and the enemy still flinches (clearing its status too stops that).
