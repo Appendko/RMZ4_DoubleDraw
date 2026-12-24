@@ -769,3 +769,15 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
   stuck. **Time** (one emulator): 0.4-0.6 ms a frame, worst 6 ms; one run had a single 41 ms, the same run again 5 ms. A frame has 16.7 ms.
 - **GBA J:** the same buttons and random numbers before and after these changes: 79 of 80 checks the same; the other one is the byte 0x020366F8.
 - **Still open:** elements at close range; US: save list, Zero 1-3; real hardware and other emulators.
+
+## 2026-12-24: Steam: can the visible traits work there? (offline, from a memory snapshot of stage 1; the game was not running)
+- **Object lists:** same design as GBA/DS, 8-byte pointers. Read from the game's own list functions: 1405078B0 / 140507900 take a free slot,
+  140507950 sets a list up, 140507A10 frees an object. The update loops (14050D2E0, 14050C0B0) call the function at object +20 for every object.
+- **Object fields:** same order as GBA/DS (table in memory_map.md), from the update loop, the normal draw function 140505AB0 and live objects.
+- **Stage blocks:** the 40000 values from 1425E8E24 are the same as in the GBA version in stage 1. The game's own lookup is 1403DFD40: same limits
+  (0x771 wide, 0x4F6 high), and the same special case for the truck stage (4), where x repeats every 0x3C000.
+- **Hit data:** 24 bytes each, same layout.
+- **Timing (known from 1.2):** a frame's work is done in 0.1 ms, then the game waits, so there is time to edit objects between two frames.
+- **Conclusion:** traits that move or copy objects (Homing, Triple, Orbit, Gemini, Reflect, Carpet...) look possible with the same method. Traits that
+  need pictures or scaling (Giant, Wave, Spin, shield tints) need more: the picture memory, draw functions for scaling and the shields' colors were not found.
+- **Not proved:** nothing was written to the game. First test: one harmless object in a new game.

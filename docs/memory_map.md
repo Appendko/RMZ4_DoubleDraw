@@ -232,3 +232,28 @@ Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the s
 | start height of Lamp Burner, Bend Laser | 130, 140 |
 | Zero: tanks, weapon type/sub/item | 130, 134 135 137 |
 | Zero: attack, switch, ammo, display, ready | 153 154 15A 16E 174 |
+
+### Steam: for the visible traits (2.0, read offline from a snapshot, never written)
+
+| What | Address |
+|---|---|
+| List headers, 0x40 bytes each: Zero, weapons, bosses, enemies, enemies' shots, effects, solid objects | 14251EF00 EF40 EF80 EFC0 F000 F040 F080 |
+| In a header: pool, kind, slot size, slots, free slots, first free, first object, last object | +00 u64, +08 0A 0C 0E u16, +18 20 28 u64 |
+| Free this object (update function) | 140507A10 |
+| Do nothing (only a return) | 140507A3B |
+| Normal draw function | 140505AB0 |
+| Stage width, then the block numbers from +4 (u16) | 1425E8E20 |
+| Pointer to the kinds of the blocks | 1425E87E0 |
+| Camera x, y | 1425E8800, 1425E8804 |
+| Held buttons (guess: next to the stage number as on GBA/DS) | 1423FE6C4 |
+
+| Object field | Offset |
+|---|---|
+| next, previous object | 00, 08 |
+| flags (GBA 0B), mode | 13, 18 |
+| update function | 20 |
+| tile add, color add, angle, layer | 38 3A 3C 3D |
+| solid flags, parent, solid box (from the update loop / a platform; flags are a guess) | 40, 48, 58 |
+| draw function, sprites, position pointer | 68, 70, 78 |
+| shape, tile, mirror x/y, frame | 80, 84, 88 89, 8A |
+| hit data, second hit data, position pointer | C8, D0, D8 |
