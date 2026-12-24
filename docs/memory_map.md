@@ -107,8 +107,11 @@ tables and hit data listed here are at the same address, except the dust's funct
 | Zero's picture, the blade's | tiles 00, 60 | 00, 2B (0x2B tile numbers each) |
 | Tiles nothing uses | 30-4F, 90-B7 | 3A0-3FF (stages 1-15, five bosses) |
 | Sprite color rows | dash shadow 12 | dash shadow 6, effects 3 (always on), HUD 8; free: 9 (never seen), 1, 4, 11, 14 (rarely used) |
-| Picture slot of an animated object | | +0x0B bit 4, and u16 +0x26; blades and shields use slot 0x182 = tile 2B |
-| Stage blocks | 02000C68 | 02117E14 (pointer), camera y 02117E28, blocks 02118444 |
+| Picture slot of an animated object | | +0x0B bit 4, and u16 +0x26; blades use slot 0x182 = tile 2B, a floating shield 0x181 = tile 13 (0x18 tile numbers each) |
+| Stage blocks (kind 15 = a bar to hang from). In stage 4 every x is 0x3C0000 px too large; the game uses only the low 16 bits | 02000C68 | 02117E14 (pointer), camera y 02117E28, blocks 02118444 |
+| Zero: weapon types whose pictures are loaded, for the main and the sub weapon (u8 each) | 020366F8 | 0214E8CC (Zero +0x108) |
+| Enemy: status, bits 4-5 (1 shocked, 2 burning, 3 frozen) | +0x97 | +0xA7 |
+| Weapon colors on the screen | 05000240 | 05000240: the buffer is copied to it before the script runs, so the script changes both |
 | Held buttons (u16) | 0202E914 | 021452EC |
 
 ## TODO: from the original script, unverified

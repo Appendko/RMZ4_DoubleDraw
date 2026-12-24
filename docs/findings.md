@@ -691,7 +691,7 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 ## 2026-12-24: Carpet: up, down and momentum (hidden)
 - User: up/down as Rush Jet in MM9/MM10 (much slower than forward), and Zero keeps the carpet's speed in a jump. 1 px against 3.5 px a frame.
 - **The stage's blocks** (J and US the same, layout as in Zero 3): 0x02000C68 pointer to the kinds (u16), camera x, y at +0x10, stage ID at +0x18,
-  0x02001290 = +0x628: u16 width in blocks, u16, then block numbers. Kind: bits 0-3 shape (0 empty, 1 full, 15 ladder), bit 4 spikes, bit 15 open
+  0x02001290 = +0x628: u16 width in blocks, u16, then block numbers. Kind: bits 0-3 shape (0 empty, 1 full, 15 bar to hang from), bit 4 spikes, bit 15 open
   from below. Checked in 10 places: solid under Zero's feet, empty at his body.
 - **Held buttons:** 0x0202E914 (u16, as KEYINPUT but 1 = pressed), J and US.
 - **A floor that lifts Zero into a ceiling kills him** (Zero 3 source; seen in stage 0A with our check switched off). So: no climbing within
@@ -736,4 +736,36 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
   play, no script errors. **Time:** 0.4-0.7 ms a frame, most 10 ms (a blade's picture is copied); a frame has 16.7 ms.
 - **GBA J unchanged:** the same buttons and random numbers with the script before and after: memory the same at 80 checks in 7200 frames;
   once more after the merge, and in 8 carpet rides too.
-- Not tested on the DS: ladders, the parry's 30-frame boss rules in long fights, real hardware or other emulators.
+- Not tested on the DS: real hardware or other emulators. (Bars and long boss fights: next section.)
+
+## 2026-12-24: the DS version, second round (J and US, BizHawk, hidden)
+- "The same" below: Zero's way with the same buttons, with and without the trait, compared in every frame.
+- **There are no vertical ladders in Zero 4.** Block kind 15 is a horizontal bar to hang from. Hanging, attacking, dropping and jumping off with 14
+  trait pairs at two bars on J and one on US: the same. A re-draw while hanging, R next to a bar, and grabbing one from the carpet work.
+- **Fixed, DS and GBA (Carpet):** a bar counted as a ceiling; in stage 4 it could not climb and Zero did not keep its speed (every x there is
+  0x3C0000 px too large; seen on the DS only, GBA fixed the same way); Zero on the outer 9 px of the carpet did not fly with it.
+- **Fixed, DS and GBA (all traits):** after the pause menu the trait's color was gone and floating shields and copies had wrong pictures. The
+  game then draws the weapon as the sub weapon's (byte at 0x020366F8 / Zero +0x108 = 2). The script sets it back to 1. 1.1 and 1.2 lose the
+  color too. Steam: no address yet, not tested.
+- **Fixed, DS only:** a floating shield got a wrong picture when it was drawn while Zero attacked. It now has a picture slot of its own (0x181).
+- **Fixed, DS only:** a weapon flashed in its own colors for a frame whenever its picture changed, and Crossbow never kept its trait color after
+  the first shot. The DS puts the color buffer on the screen before the script runs, so the script now changes the colors on the screen too.
+- **Pictures:** all 445 pairs of weapon and trait, a draw before each, one look each: right on J; US the same picture in all 445. All five
+  shields with the four floating traits, and the next draw without one: nothing left over. At most 112 of the 128 sprites in use, so none is missing.
+- **Elements:** burn, freeze and shock work on 8 kinds of enemies on J and 10 on US, by shots and by the Lamp. Blaze Shot and Ice Buster do the
+  same without a trait. IDs 0A, 3D, 1E are never affected, by those neither.
+- **Known limit:** closer than about 65-70 px, Beam Shot's trait element is missing (J from 70, US from 65, GBA J from 70), as on Steam: the shot
+  hits before the script can write. The damage is right. The Lamp's elements work from 20 px.
+- **Boss fights to the end:** J 3.4 7.4 7.7 8.6 9.6 12.4, US 3.4 4.6 5.7 7.7 8.6 9.6 10.6 12.4 13.5, and the last boss (16.8) on both until the ending
+  starts. Boss timer 60 as in the game, 30 with Rapid or BOSS_INVINCIBILITY 30, 90 with 0. A parry does 4, once.
+- **Bosses without a hit last time:** it was the test. 8.4's core is behind four plates with 64 HP each (they take damage from every trait); 16.7
+  floats and teleports (jumping shots, Homing, Giant and Gemini hit it).
+- **Other scenes:** dash, wall slide, wall jump, crouching with 14 trait pairs: the same in 14 stages on J and 5 on US, under water too (stage 4).
+  Once in the water a blade with Spin or Gemini ended 4 frames later: the game stops for 4 frames, as it does for hits.
+  Lifts in stage 12, also under a flying carpet; an enemy's weapon taken with the bare hand; mission end, base, tank refill; the game's save list
+  and loading (J): fine. In Zero 1-3 and the collection's menu the script writes nothing (J).
+- **Carpet and ceilings:** Up held, or up and down, both ways: J 61 and US 57 rides in 14 stages: never crushed, lists right.
+- **Random play:** 100800 frames each on J and US, new draw every 4 seconds, 48 start places in 16 stages: lists right, no script errors, Zero never
+  stuck. **Time** (one emulator): 0.4-0.6 ms a frame, worst 6 ms; one run had a single 41 ms, the same run again 5 ms. A frame has 16.7 ms.
+- **GBA J:** the same buttons and random numbers before and after these changes: 79 of 80 checks the same; the other one is the byte 0x020366F8.
+- **Still open:** elements at close range; US: save list, Zero 1-3; real hardware and other emulators.
