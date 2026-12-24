@@ -698,3 +698,24 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
   4 px of a block, and not above the screen.
 - Flying up, buttons only: J 82 places, US 16: nobody crushed, lists right, no script errors. Down stops above floors; over water Down can drown him.
 - Jumps straight up in stage 1: 4 of 4 landed on the carpet; holding forward too long walks off its front, holding back leaves it.
+
+## 2026-12-24: the visible traits on the DS (Zero Collection J and US, BizHawk, hidden)
+- **Method:** the DS game has the same objects as GBA with other offsets (memory_map.md). The offsets come from comparing the same weapon in
+  both games' memory, the functions from the DS code. The script has one table per platform; the logic is shared.
+- **Four things were different:** the DS ignores single bytes written to video memory (pictures are now written as 32-bit values); the dash
+  shadow is color row 6; a solid object has its flag and shape elsewhere; the shield's start function crashed the game without a
+  picture slot. That slot is the blade's, so the script moves the shield's picture away and puts the blade's back.
+- **Pictures:** every visible trait with one or two weapons, all five floating shields, Lamp with all six traits, six mixed pairs: right.
+- **Damage** (an enemy held in place, 1000 HP, J; US the same with traits): Homing hits an enemy that the plain shot misses; Triple 6 a shot;
+  Wave 8 at 100 px and rod 1 at 120 px; Spin 8 and 1 behind Zero; Gemini a second hit with half damage; Giant hits at 70 px and 35 px
+  higher; Orbit 8 a round, 2 rounds; Lamp with fire, ice, thunder, RGB 1.
+- **Shields** (a real enemy shot aimed at Zero): without a shield 4 damage; Barrier, Giant and a held shield 0; Reflect sends it back, 8 to the enemy.
+- **Recoil:** all five shields 8 and a push of 30 px, nothing when only held; 4 on J bosses in three of four fights and US bosses in four of six
+  (in the others no weapon of the test reached the boss).
+- **Found: a parry can hit twice** (8 in two frames in a row) on some enemies, also on GBA J (IDs 0B and 2B). Fixed on the DS only
+  (PARRY_ONCE); GBA is unchanged and waits for a decision.
+- **Carpet:** J 22 and US 10 rides, up, down, jumps, dash jump, ceilings, pause, re-draw, savestate, R again, death: lists right, no script errors.
+- **Random play:** J 17600 and US 14400 frames in 15 stages and 16 boss places, new draw every 4 seconds: all lists right in every frame of
+  play, no script errors. **Time:** 0.4-0.7 ms a frame, most 10 ms (a blade's picture is copied); a frame has 16.7 ms.
+- **GBA J unchanged:** the same buttons and random numbers with the script before and after: memory the same at 80 checks in 7200 frames.
+- Not tested on the DS: ladders, the parry's 30-frame boss rules in long fights, real hardware or other emulators.

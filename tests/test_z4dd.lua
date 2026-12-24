@@ -872,7 +872,10 @@ local function load_ds(code, d, overrides)
   memory = {
     read_u8 = function(a, n) bus(n); return r8(a) end,
     read_u32_le = function(a, n) bus(n); return r32(a) end,
-    write_u8 = function(a, v, n) bus(n); writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
+    write_u8 = function(a, v, n) bus(n); assert(a >> 24 ~= 6, "single bytes do not reach the video memory")
+      writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
+    write_u32_le = function(a, v, n) bus(n); w32(a, v) end,
+    read_bytes_as_array = function(a, n, b) bus(b); local t = {}; for i = 1, n do t[i] = r8(a + i - 1) end; return t end,
   }
   event = { onframeend = function(fn) frame_cb = fn end, onexit = function(fn) stop_cb = fn end }
   emu = { getsystemid = function() return "NDS" end }
@@ -929,6 +932,31 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   w8(Z + 0xCC, 5); D.step(3); check(r8(Z + 0xCC) == 5, code .. ": no sub-tank refill in a stage")
   w8(D.STAGE, 0x11); D.step(3)
   check(r8(Z + 0xCC) == 0x20 and r8(Z + 0xCD) == 0xFF, code .. ": base refills owned sub-tanks only")
+  -- the visible traits: the same draw as on GBA, and a floating shield whose picture goes through the blade's place
+  local kinds = {}
+  math.randomseed(4)
+  for _ = 1, 600 do Z4DD.draw_traits(); for i = 1, 2 do kinds[S.traits[i].id] = true end; S.pair = { w("0700"), w("0400") } end
+  check(kinds.wave and kinds.gemini and kinds.spin and kinds.orbit and kinds.reflect and kinds.carpet and not kinds.swift,
+    code .. ": visible traits are drawn")
+  do
+    local H, SZ, V = 0x021480D0 - d, 0xFC, 0x06400000
+    w32(H + 8, 24); w8(H + 0xA, 24); w32(H + 0x10, D.W); w32(H + 0x14, H + 0x14); w32(H + 0x18, H + 0x14)
+    for i = 0, 23 do local a = D.W + i * SZ; for k = 0, SZ - 4, 4 do w32(a + k, 0) end
+      w32(a, i < 23 and a + SZ or 0); w8(a + 8, 1); w8(a + 0x20, i + 1) end
+    w8(D.STAGE, 1); w32(V + 0x2B * 128, 0x11111111); w32(V + 0x3A0 * 128, 0)
+    S.pair = { w("0308"), w("0400") }; S.traits = { Z4DD.normal, Z4DD.traits.barrier }; S.rolls = S.rolls + 1; S.remaining = 9999
+    w8(Z + 0xF0, 0); w32(D.GMODE, 0x300); D.step(1); w32(D.GMODE, 0x400); D.step(1)
+    local o = r32(H + 0x14)
+    check(o == D.W and r32(o + 0x18) == 0x02186801 and r32(o + 0xC4) == 0x021901AC and r8(o + 0x0B) == 4 and r8(o + 0x26) == 0x82,
+      code .. ": the game's own start function makes the floating shield")
+    w32(V + 0x2B * 128, 0x22222222)                -- it loads the shield's picture there
+    w32(o + 0x54, 0x282B); w32(o + 0x84, 0x02191A98); D.step(2)
+    check(r32(V + 0x3A0 * 128) == 0x22222222 and r32(V + 0x2B * 128) == 0x11111111 and r32(o + 0x54) & 0x3FF == 0x3A0,
+      code .. ": the shield's picture is moved away, the blade's comes back")
+    check(r32(o + 0x18) == 0x0200E8DB and r32(o + 0xC4) == Z, code .. ": the shield follows Zero")
+    S.traits = { Z4DD.normal, Z4DD.normal }; S.rolls = S.rolls + 1; D.step(1)
+    check(r32(o + 0x18) == 0x0200E8B9 and r8(o + 0x0A) & 7 == 0, code .. ": a new draw gives the slot back")
+  end
   -- Zero 1-3 or the collection's menu: the same memory holds something else
   D.zero4(false); writes = {}; D.step(200)
   check(next(writes) == nil and S.scene == "waiting" and not S.running, code .. ": nothing written while Zero 4 isn't running")

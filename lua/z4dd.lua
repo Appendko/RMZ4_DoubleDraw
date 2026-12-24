@@ -134,7 +134,7 @@ local GBA = {
                          -- copies this buffer to the palette every frame
   WPOOL_N = 24, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
   -- For the visible traits
-  DRAWN    = true,       -- its traits are checked and can be drawn
+  DRAWN    = true,       -- the visible traits work here
   WLIST    = 0x0202FE48, -- the game's list of weapon objects: +0A free slots, +10 first free, +14 first, +18 last
   ELIST    = 0x0202FEC0, -- the same for the enemies' shots, 24 slots as large as an enemy's
   EWPOOL   = 0x03003920,
@@ -197,7 +197,7 @@ local function ds_map(d)
     -- For the visible traits. The program code and its tables are at the same place in J and US.
     WLIST = 0x021480D0 - d, ELIST = 0x02148154 - d, EWPOOL = 0x0214AEE0 - d, SLIST = 0x021481AC - d, SPOOL = 0x0214FCAC - d,
     ZOBJ = zero, KEYS = 0x021452EC - d, TILEKIND = 0x02117E14 - d, TILES = 0x02118444 - d, CAMERA_Y = 0x02117E28 - d,
-    KINDS_AT = 1,
+    DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
     VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x2B * 128, SHIELD_LOADS = 0x182,
     SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
     NOP = 0x0200E8DB, FREE = 0x0200E8B9,             -- NOP: the end of FREE, only a return
@@ -415,13 +415,13 @@ local TRAITS = {
   thunder  = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1 },
   fire     = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2 },
   ice      = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3 },
-  -- Lamp (GBA only). light: damage for its light, which has none; without damage an element does nothing
+  -- Lamp (not on Steam). light: damage for its light, which has none; without damage an element does nothing
   thunder2 = { id = "thunder",  color = { 0.25, 1.00, 0.25 }, element = 1, light = 1 },
   fire2    = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2, light = 1 },
   ice2     = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3, light = 1 },
   rgb      = { id = "rgb",      color = { 1.00, 0.30, 0.60 }, rgb = 60, light = 1 },
              -- once through the rainbow in 60 frames; the element goes with the color (rgb_step)
-  -- Visible traits (GBA only), see "visible traits" below
+  -- Visible traits (not on Steam), see "visible traits" below
   homing   = { id = "homing",   color = { 0.30, 1.00, 0.45 }, homing = 8 },   -- degrees per frame
   triple   = { id = "triple",   color = { 1.00, 0.60, 0.20 }, triple = 18 },  -- degrees between the shots
   wave     = { id = "wave",     color = { 0.20, 0.95, 0.85 }, wave = true },
@@ -474,12 +474,12 @@ end
 -- Which trait how often: { trait, share }, ...
 local function trait_odds(w)
   local T, old = TRAITS, trait_choices(w)
-  if not A.DRAWN then     -- DS, Steam. No trait: 1 in 10; 1 in 2 when there is only one to choose from
+  if not A.DRAWN then     -- Steam. No trait: 1 in 10; 1 in 2 when there is only one to choose from
     local out = { { NORMAL, 1 } }
     for _, t in ipairs(old) do out[#out + 1] = { t, #old == 1 and 1 or 9 / #old } end
     return out
   end
-  -- GBA: the same percentages for every weapon of a type. A trait that a weapon cannot have is left out
+  -- GBA, DS: the same percentages for every weapon of a type. A trait that a weapon cannot have is left out
   -- here, and its share becomes "no trait".
   local out = { { T.orbit, 10 } }
   local function add(t, share) out[#out + 1] = { t, share } end
@@ -894,7 +894,7 @@ local function tint(color)
   tinted = color ~= nil
 end
 
----------------------------------------------------------------------- visible traits (GBA)
+---------------------------------------------------------------------- visible traits (GBA, DS)
 -- Traits that change what an attack does. Some need more weapon objects than the game made: they
 -- take free slots from the game's own list. Two kinds of them:
 --   Triple:  a copy the game moves itself, like any other shot;
@@ -1539,7 +1539,7 @@ function V.recoil_step(list, damage)
     local body = M.r32(recoil.o + O.OPPONENT)
     if body ~= 0 then
       recoil.rest = REST
-      M.w8(recoil.o + O.FLAGS, 0)                  -- once
+      if A.PARRY_ONCE then M.w8(recoil.o + O.FLAGS, 0) end   -- else some enemies are hit in the next frame too (GBA: still so)
       local e = pool_enemy(body)
       if e then recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) } end
     end
@@ -1904,7 +1904,7 @@ local function trait_frame()
   tint(t.rgb and rainbow(tick % t.rgb / t.rgb) or SETTINGS.TRAIT_COLOR and t.color or nil)
 end
 
--- GBA: Zero is hit (17 frames; mode 04 with 02 after it is his death). Attacks on the screen go on.
+-- GBA, DS: Zero is hit (17 frames; mode 04 with 02 after it is his death). Attacks on the screen go on.
 local function is_hit()
   return A.WLIST and M.r32(A.GMODE) == GMODE_PLAY and M.r8(A.ZMODE1) == 0x04 and M.r8(A.ZMODE1 + 1) < 2
 end
@@ -2083,7 +2083,7 @@ local function find_game()
     if g then
       local before = A.WLIST
       A, O = g[2], g[3]
-      if S.pair and before ~= A.WLIST then     -- DS and Steam have other traits than GBA
+      if S.pair and before ~= A.WLIST then     -- Steam has other traits than GBA and DS
         Z4DD.draw_traits()
         outputs_step(true)
       end

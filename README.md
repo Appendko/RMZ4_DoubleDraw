@@ -17,8 +17,8 @@ The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) an
 New in 1.1: every drawn weapon gets a random **trait** and takes its color (also in
 [Japanese](docs/media/traits_ja.webp) and [Chinese](docs/media/traits_zh.webp)).
 
-New in 2.0, GBA only: traits you can see. Shots home in or come in threes, blades fly off or are repeated by a second
-Zero, shields float in front of him by themselves. DS and Steam keep the traits of 1.2; the tables are under
+New in 2.0, GBA and DS: traits you can see. Shots home in or come in threes, blades fly off or are repeated by a second
+Zero, shields float in front of him by themselves. Steam keeps the traits of 1.2; the tables are under
 [Traits](#traits).
 
 New in 1.2: the DS and Steam collections. Also fixed: in 1.1 the damage of some shots with a trait could pile up from shot
@@ -172,7 +172,7 @@ changed power and element. Traits last until the next draw and are never saved.
 A weapon and its shots take the color of the trait (`TRAIT_COLOR = false` turns this off). Barrier shields and Giant
 shields keep their own colors.
 
-**GBA (2.0).** Chances in percent:
+**GBA and DS (2.0).** Chances in percent:
 
 | Trait | Shots | Bombs | Blades | Rods | Shields | Lamp |
 |---|---|---|---|---|---|---|
@@ -220,7 +220,7 @@ shields keep their own colors.
 - "Half" is rounded up, and a changed hit never does less than 1 damage. At point-blank range a shot can still hit with
   its original element.
 
-**DS and Steam** keep the seven traits of 1.2: Heavy (all weapons), Rapid (shots, throws, blades), Wild and Swift (shots, throws)
+**Steam** keeps the seven traits of 1.2: Heavy (all weapons), Rapid (shots, throws, blades), Wild and Swift (shots, throws)
 and Fire, Ice, Thunder (shots, Hive Bomb). Swift shots fly twice as fast. Lamp, Met Shield and Lamp Shield do no damage,
 so they get no trait there.
 

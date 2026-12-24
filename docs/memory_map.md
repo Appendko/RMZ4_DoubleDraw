@@ -86,6 +86,30 @@ Zero 1-4 share one game code, so the script also checks three objects that only 
 | Zero: attack, switch, ammo, display, ready | DF E0 E6 FA 100 | EF F0 F6 10A 110 |
 From +0x74 on, everything is +0x10. Hit data pointers are 0x02xxxxxx (RAM), not ROM.
 
+### DS: for the visible traits (2.0)
+Checked 2026-12-24 in the running game, J and US (findings.md). J addresses; US = J - 0x1D00 for the data of the running game, and the same
+address for program code, tables and hit data.
+
+| What | GBA | DS J |
+|---|---|---|
+| Object lists (same header as GBA) | 0202FE48 | weapons 021480D0, bosses 021480FC, enemies 02148128, enemies' shots 02148154, effects 02148180, solid 021481AC |
+| Pools of the last kinds | | enemies' shots 0214AEE0, 24 x 0xD4; solid objects 0214FCAC, 22 x 0xD4 |
+| Object fields 0x10-0x25 | 0C 14 20 22 24 25 | 10 18 28 2A 2C 2D (mode, update, tile offset, palette, angle, layer) |
+| Object fields 0x28-0x73 | | +0xC (owner of the draw data 28 -> 34, draw 38 -> 44, sprites 3C -> 48, tile 48 -> 54, size 50 -> 5C) |
+| Solid object: flag in +0x0B, shape, box | 8, 26, 30 | 0x10, 30, 3C |
+| Free an object; a function that only returns | 080055A5; 080055C1 | 0200E8B9; 0200E8DB |
+| Draw: normal, turned, scaled | 0800033D, 08000409, 08002E69 | 0200AD9D, 0200AF75, 0200B375 |
+| Weapon functions: table[id] -> start, main, end | | 020FBE4C; shield 02186801, thrown weapon's end 02189FB9 |
+| Shield start: "owner" with this shield, items 0-4 | in ROM | 021901AC 021905E8 021901C4 02191850 02190DA8 |
+| Shield colors, items 0-4 | in ROM | 0224489C 0223FCDC 0224CA68 0226162C 02244F1C |
+| Sprite pictures | 06010000, 32 bytes per tile | 06400000, 128 bytes per tile number; **single-byte writes are ignored** |
+| Zero's picture, the blade's | tiles 00, 60 | 00, 2B (0x2B tile numbers each) |
+| Tiles nothing uses | 30-4F, 90-B7 | 3A0-3FF (stages 1-15, five bosses) |
+| Sprite color rows | dash shadow 12 | dash shadow 6, effects 3 (always on), HUD 8; free: 9 (never seen), 1, 4, 11, 14 (rarely used) |
+| Picture slot of an animated object | | +0x0B bit 4, and u16 +0x26; blades and shields use slot 0x182 = tile 2B |
+| Stage blocks | 02000C68 | 02117E14 (pointer), camera y 02117E28, blocks 02118444 |
+| Held buttons (u16) | 0202E914 | 021452EC |
+
 ## TODO: from the original script, unverified
 
 "Use in script" says how the old script uses the address.
