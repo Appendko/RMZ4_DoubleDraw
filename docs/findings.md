@@ -648,3 +648,11 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - Not tested in the game: 1.3 in mGBA 0.10.5; Reflect, Recoil and Giant shield on the US ROM; Rapid with the three long rods.
 
 The version called 1.3 in the entries above is released as **2.0** (user, 2026-12-24).
+
+## 2026-12-24: something to stand on (GBA J, BizHawk, throwaway prototype)
+- **Solid objects** are the list 0x0202FF10 (pool 0x02038FD0, 22 slots of 0xC4, kind 6). As in Zero 3 (public decompilation), an object there
+  with flag 8 in +0x0B is something to stand on: +0x26 = shape (1 block; 0x8001 = can be jumped through from below), +0x30 = pointer
+  to x, y, width, height (s16, 256 = 1 pixel). It can be unseen (+0x0A = 0) and needs no code (update function 0x080055C1).
+- Zero lands on it, is carried along when it moves sideways, jumps off it, and shoots on it. Tried in one place, stage 1.
+- **Ride:** a floating shield is put in front of Zero, waits, and flies up to 2.5 px a frame once he stands on it, also over a gap. All five
+  shields. Lists right. Not tried: walls, ceilings, slopes, enemies in the way, a new draw or R while riding, US ROM, mGBA.
