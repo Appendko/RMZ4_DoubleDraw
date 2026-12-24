@@ -122,6 +122,7 @@ local GBA = {
   TYPEC    = 0x020366E0, -- u8 type C switch (R toggles 0/1)
   AMMO     = 0x020366E6, -- u8 uses left of the stolen weapon
   WDISP    = 0x020366FA, -- u8 weapon display; 2 = bare hand
+  LOADED   = 0x020366F8, -- u8 x2 weapon type whose pictures and colors are loaded for the main, the sub weapon
   READY    = 0x02036700, -- u8 x3 weapon action state ("ready" bytes)
   TANKS    = 0x020366BC, -- u8 x4 sub-tanks; 0xFF = not owned, 0x20 = full
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
@@ -192,7 +193,7 @@ local function ds_map(d)
   return {
     IGT = 0x02149F44 - d, GMODE = 0x02147094 - d, ZMODE1 = zero + 0x11, STAGE = 0x021452E8 - d,
     TANKS = zero + 0xCC, WTYPE = zero + 0xD0, WSUB = zero + 0xD1, WITEM = zero + 0xD3,
-    ATTACK = zero + 0xEF, TYPEC = zero + 0xF0, AMMO = zero + 0xF6, WDISP = zero + 0x10A,
+    ATTACK = zero + 0xEF, TYPEC = zero + 0xF0, AMMO = zero + 0xF6, WDISP = zero + 0x10A, LOADED = zero + 0x108,
     READY = zero + 0x110, RECIPES = 0x02149F2C - d,
     WPOOL = 0x0215211C - d, WPOOL_N = 24, WPOOL_SIZE = 0xFC,
     EPOOL = 0x02149FF8 - d, EPOOL_N = 18, EPOOL_SIZE = 0xD4,
@@ -208,7 +209,7 @@ local function ds_map(d)
     DUST_LOOK = { [0x08] = 0x000B0505, [0x10] = 1, [0x14] = 0x00010001, [0x28] = 0x08000000, [0x2C] = 0x100, [0x44] = 0x0200AD9D,
       [0x48] = 0x02270620, [0x50] = 0x1000, [0x54] = 0x889F, [0x58] = 0x00120000, [0x78] = 0x02270B84, [0x7C] = 0x00040011 },
     DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
-    VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x2B * 128, SHIELD_LOADS = 0x182,
+    VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128, SHIELD_LOADS = 0x181,
     SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
     NOP = 0x0200E8DB, FREE = 0x0200E8B9,             -- NOP: the end of FREE, only a return
     DRAW_TURNED = 0x0200AF75, DRAW_SCALED = 0x0200B375,
@@ -1436,9 +1437,8 @@ local function barrier_step(on)
     M.w32(o + O.X, zx); M.w32(o + O.Y, zy)
     M.w32(o + O.OWNER, A.SHIELD_OWNER[S.pair[2].item])
     barrier = { o = o, age = 0, moves = 0 }
-    if A.SHIELD_LOADS then                         -- DS: the picture always goes to the blade's place
+    if A.SHIELD_LOADS then                         -- DS: the picture slot of a saber in the hand, which the Z-Knuckle never uses
       M.w8(o + 0x0B, 4); w16(o + O.PICTURE_SLOT, A.SHIELD_LOADS)
-      barrier.blade = M.get(tile_at(A.TILES_BLADE), A.PICTURE)
     else
       w16(o + O.TILE_ADD, A.TILES_A - A.SHIELD_TILES)
     end
@@ -1451,12 +1451,6 @@ local function barrier_step(on)
   if barrier.age == START then
     M.w32(o + O.UPDATE, A.NOP)
     M.w32(o + O.OWNER, A.ZOBJ)
-    if barrier.blade then                          -- take the shield's picture away from there
-      M.put(tile_at(A.TILES_A), M.get(tile_at(A.TILES_BLADE), A.PICTURE))
-      M.put(tile_at(A.TILES_BLADE), barrier.blade)
-      barrier.blade = nil
-      set_tile(o, A.TILES_A)
-    end
   end
   shield_colors(barrier)
   M.w8(o + O.MODE, 1)
@@ -1991,6 +1985,11 @@ local function randomizer_step(scene)
 
   M.w8(A.AMMO, AMMO_FULL)
   M.w8(A.ATTACK, ATTACK_C)
+  -- After the pause menu the game would draw the Z-Knuckle's weapon with the main weapon's colors and place for pictures;
+  -- the trait colors and the visible traits work with the other ones.
+  if A.LOADED and M.r8(A.LOADED) == NO_WEAPON then
+    M.w8(A.LOADED, 1); M.w8(A.LOADED + 1, NO_WEAPON)
+  end
 
   -- type C switch: follow it once it has held for SWITCH_FRAMES
   local want_slot = (M.r8(A.TYPEC) == 0 or S.traits[2].barrier) and 1 or 2

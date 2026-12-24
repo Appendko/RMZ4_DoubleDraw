@@ -115,6 +115,8 @@ step(1)
 check(holding(p1[1]), "first play frame: weapon 1 written")
 check(r8(A.WSUB) == p1[1].type and r8(A.ATTACK) == 2 and r8(A.AMMO) == 0xFF, "sub = type, attack C, ammo full")
 check(r8(A.WDISP) == p1[1].type, "display set from bare hand")
+w8(0x020366F8, 1); w8(0x020366F9, 0); step(1); check(r8(0x020366F8) == 1 and r8(0x020366F9) == 0, "loaded weapon pictures: left alone")
+w8(0x020366F8, 2); step(1); check(r8(0x020366F8) == 1 and r8(0x020366F9) == 2, "after the pause menu: the weapon goes back to its own colors")
 
 -- countdown: 30 s of play then a new pair; types differ; nothing of the old pair repeats
 seconds(29.9)
@@ -955,7 +957,7 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   w8(Z + 0xCC, 5); D.step(3); check(r8(Z + 0xCC) == 5, code .. ": no sub-tank refill in a stage")
   w8(D.STAGE, 0x11); D.step(3)
   check(r8(Z + 0xCC) == 0x20 and r8(Z + 0xCD) == 0xFF, code .. ": base refills owned sub-tanks only")
-  -- the visible traits: the same draw as on GBA, and a floating shield whose picture goes through the blade's place
+  -- the visible traits: the same draw as on GBA, and a floating shield with a picture slot of its own
   local kinds = {}
   math.randomseed(4)
   for _ = 1, 600 do Z4DD.draw_traits(); for i = 1, 2 do kinds[S.traits[i].id] = true end; S.pair = { w("0700"), w("0400") } end
@@ -970,12 +972,14 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
     S.pair = { w("0308"), w("0400") }; S.traits = { Z4DD.normal, Z4DD.traits.barrier }; S.rolls = S.rolls + 1; S.remaining = 9999
     w8(Z + 0xF0, 0); w32(D.GMODE, 0x300); D.step(1); w32(D.GMODE, 0x400); D.step(1)
     local o = r32(H + 0x14)
-    check(o == D.W and r32(o + 0x18) == 0x02186801 and r32(o + 0xC4) == 0x021901AC and r8(o + 0x0B) == 4 and r8(o + 0x26) == 0x82,
+    check(o == D.W and r32(o + 0x18) == 0x02186801 and r32(o + 0xC4) == 0x021901AC and r8(o + 0x0B) == 4 and r8(o + 0x26) == 0x81 and r8(o + 0x27) == 1,
       code .. ": the game's own start function makes the floating shield")
-    w32(V + 0x2B * 128, 0x22222222)                -- it loads the shield's picture there
-    w32(o + 0x54, 0x282B); w32(o + 0x84, 0x02191A98); D.step(2)
-    check(r32(V + 0x3A0 * 128) == 0x22222222 and r32(V + 0x2B * 128) == 0x11111111 and r32(o + 0x54) & 0x3FF == 0x3A0,
-      code .. ": the shield's picture is moved away, the blade's comes back")
+    w32(V + 0x13 * 128, 0x22222222)                -- it loads the shield's picture there
+    w32(o + 0x54, 0x2813); w32(o + 0x84, 0x02191A98); D.step(2)
+    check(r32(V + 0x13 * 128) == 0x22222222 and r32(V + 0x2B * 128) == 0x11111111 and r32(o + 0x54) & 0x3FF == 0x13,
+      code .. ": the shield's picture stays in its slot, the blade's is left alone")
+    w8(Z + 0x108, 2); w8(Z + 0x109, 0); D.step(1)
+    check(r8(Z + 0x108) == 1 and r8(Z + 0x109) == 2, code .. ": after the menu the weapon goes back to its own colors and slot")
     check(r32(o + 0x18) == 0x0200E8DB and r32(o + 0xC4) == Z, code .. ": the shield follows Zero")
     S.traits = { Z4DD.normal, Z4DD.normal }; S.rolls = S.rolls + 1; D.step(1)
     check(r32(o + 0x18) == 0x0200E8B9 and r8(o + 0x0A) & 7 == 0, code .. ": a new draw gives the slot back")
