@@ -19,7 +19,13 @@ New in 1.1: every drawn weapon gets a random **trait** and takes its color (also
 
 New in 2.0, GBA and DS: traits you can see. Shots home in or come in threes, blades fly off or are repeated by a second
 Zero, shields float in front of him by themselves. Steam keeps the traits of 1.2; the tables are under
-[Traits](#traits).
+[Traits](#traits). 2.0 is not released yet: it is still being tested.
+
+![Shots, bombs and the Lamp: Homing, Triple, Wild, Heavy, Rapid, Fire, Ice, Thunder and RGB](docs/media/traits2_shots_en.webp)
+
+![Blades, rods and shields: Wave, Gemini, Spin, Giant, Orbit, Barrier, Reflect, Recoil and Carpet](docs/media/traits2_melee_en.webp)
+
+The 18 traits of 2.0, one weapon each (recorded on GBA).
 
 New in 1.2: the DS and Steam collections. Also fixed: in 1.1 the damage of some shots with a trait could pile up from shot
 to shot (a Heavy Ice Buster soon did far more than 2x).
