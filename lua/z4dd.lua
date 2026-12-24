@@ -427,17 +427,25 @@ local function trait_odds(w)
     for _, t in ipairs(old) do out[#out + 1] = { t, #old == 1 and 1 or 9 / #old } end
     return out
   end
-  if w.id == "0312" then return { { NORMAL, 1 }, { T.gemini, 1 }, { T.orbit, 1 } } end
-  if w.type == 4 then
-    return { { NORMAL, 20 }, { T.barrier, 40 }, { T.orbit, 20 }, not NO_DAMAGE[w.id] and { T.heavy2, 20 } or nil }
+  -- GBA: the same percentages for every weapon of a type. A trait that a weapon cannot have is left out
+  -- here, and its share becomes "no trait".
+  local out = { { T.orbit, 10 } }
+  local function add(t, share) out[#out + 1] = { t, share } end
+  if w.id == "0312" then add(T.gemini, 15)          -- Lamp: the light only
+  elseif w.type == 4 then
+    out[1][2] = 20
+    add(T.barrier, 40)
+    if not NO_DAMAGE[w.id] then add(T.heavy2, 20) end
+  elseif w.type >= 6 then
+    add(T.wave, 15); add(T.gemini, 15); add(T.spin, 15); add(T.giant, 5)
+    add(w.type == 7 and T.rapid2 or T.rapid3, 15); add(T.heavy2, 15)
+  else
+    if w.id ~= "0304" then add(T.homing, 20); add(T.triple, 20) end   -- not for Lamp Burner
+    for _, t in ipairs(old) do if t ~= T.swift then add(t, 10) end end
   end
-  if w.type >= 6 then
-    return { { NORMAL, 10 }, { T.wave, 15 }, { T.gemini, 15 }, { T.spin, 15 }, { T.giant, 5 }, { T.orbit, 10 },
-             { w.type == 7 and T.rapid2 or T.rapid3, 15 }, { T.heavy2, 15 } }
-  end
-  local out = { { NORMAL, 10 }, { T.orbit, 10 } }
-  if w.id ~= "0304" then out[3], out[4] = { T.homing, 20 }, { T.triple, 20 } end   -- not for Lamp Burner
-  for _, t in ipairs(old) do if t ~= T.swift then out[#out + 1] = { t, 10 } end end
+  local rest = 100
+  for _, o in ipairs(out) do rest = rest - o[2] end
+  add(NORMAL, rest)
   return out
 end
 
@@ -1404,7 +1412,7 @@ local function draw_traits()
   if S.traits[2].barrier then
     S.slot = 1
     -- the shield's picture is where Gemini keeps a blade's
-    while S.traits[1].gemini and S.pair[1].type == 7 do S.traits[1] = roll_traits({ S.pair[1] })[1] end
+    if S.traits[1].gemini and S.pair[1].type == 7 then S.traits[1] = NORMAL end
   end
 end
 

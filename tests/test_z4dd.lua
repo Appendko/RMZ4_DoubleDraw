@@ -533,9 +533,15 @@ do
   end
   check(share("0311", "homing") == 20 and share("0311", "triple") == 20 and share("0311", "orbit") == 10 and share("0311", "") == 10
     and share("0311", "swift") == 0, "shots: odds, no Swift")
-  check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") > 0, "Lamp Burner: no Homing, no Triple")
-  check(share("0403", "barrier") == 40 and share("0403", "heavy") == 20 and share("0403", "orbit") == 20 and share("0400", "heavy") == 0 and share("0400", "barrier") == 50, "shields: odds")
-  check(share("0312", "gemini") == 33 and share("0312", "orbit") == 33, "Lamp: odds")
+  check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") == 10 and share("0304", "") == 50, "Lamp Burner: Homing and Triple become no trait")
+  check(share("0503", "homing") == 20 and share("0503", "") == 20, "Egg Bomb: the element's share becomes no trait")
+  check(share("0403", "barrier") == 40 and share("0403", "heavy") == 20 and share("0403", "orbit") == 20 and share("0403", "") == 20 and share("0400", "heavy") == 0 and share("0400", "barrier") == 40 and share("0400", "") == 40, "shields: odds")
+  check(share("0312", "gemini") == 15 and share("0312", "orbit") == 10 and share("0312", "") == 75, "Lamp: odds")
+  for _, w in ipairs(Z4DD.pool) do
+    local sum = 0
+    for _, o in ipairs(Z4DD.trait_odds(w)) do sum = sum + o[2] end
+    if sum ~= 100 then check(false, w.id .. ": shares add up to " .. sum) end
+  end
 
   -- Triple
   begin("0311", T.triple); w8(A.READY, 3)
