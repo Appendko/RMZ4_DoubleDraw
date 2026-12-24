@@ -375,6 +375,10 @@ local TRAITS = {
   thunder  = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1 },
   fire     = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2 },
   ice      = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3 },
+  -- Lamp (GBA only). light: damage for its light, which has none; without damage an element does nothing
+  thunder2 = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1, light = 2 },
+  fire2    = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2, light = 2 },
+  ice2     = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3, light = 2 },
   -- Visible traits (GBA only), see "visible traits" below
   homing   = { id = "homing",   color = { 0.30, 1.00, 0.45 }, homing = 8 },   -- degrees per frame
   triple   = { id = "triple",   color = { 1.00, 0.60, 0.20 }, triple = 18 },  -- degrees between the shots
@@ -431,7 +435,8 @@ local function trait_odds(w)
   -- here, and its share becomes "no trait".
   local out = { { T.orbit, 10 } }
   local function add(t, share) out[#out + 1] = { t, share } end
-  if w.id == "0312" then add(T.gemini, 15)          -- Lamp: the light only
+  if w.id == "0312" then                            -- the Lamp is a type of its own
+    add(T.fire2, 20); add(T.ice2, 20); add(T.thunder2, 20); add(T.gemini, 20)
   elseif w.type == 4 then
     out[1][2] = 20
     add(T.barrier, 40)
@@ -468,6 +473,7 @@ local function scale(n, mult) return math.max(1, math.floor(n * mult + 0.5)) end
 
 -- "5x4" = 4 hits of 5, "4/7" = two parts: scale the damage, keep the number of hits
 local function shown_power(w, trait)
+  if trait.light then return tostring(trait.light) end
   if not trait.damage then return w.power end
   return (w.power:gsub("(x?)(%d+)", function(x, n)
     n = tonumber(n)
@@ -676,6 +682,9 @@ local function traits_step()
       local over = s.over
       if t.damage and s.natural > 0 and s.natural < 0xFF then
         m.wrote = math.min(0xFE, scale(s.natural, t.damage))
+        M.w8(a + O.DAMAGE, m.wrote); over = over | 1
+      elseif t.light and s.natural == 0xFF then
+        m.wrote = t.light
         M.w8(a + O.DAMAGE, m.wrote); over = over | 1
       elseif s.left then                                -- left behind by the last shot in this slot
         M.w8(a + O.DAMAGE, s.natural); m.wrote = nil

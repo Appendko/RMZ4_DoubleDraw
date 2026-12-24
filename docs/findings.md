@@ -583,3 +583,7 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
   flipped, and turned or scaled GBA sprites cannot be flipped. Draw function 0x08002E69 instead of 0x08000409 makes no difference,
   for blades neither.
 - Taken out again (user): the Lamp counts as a shot, with Gemini and Orbit only.
+
+## 2026-12-24: elements on the Lamp's light (GBA J)
+- Element in +0xAC with bit 1 of +0xAA alone does nothing: the light's damage 0xFF means no hit. With damage 1 or 2 as well, the enemy is
+  hit once per press, and burns, is frozen or shocked as long as the light is on (66 frames; Zero cannot make it longer by holding B).

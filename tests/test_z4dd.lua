@@ -536,7 +536,8 @@ do
   check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") == 10 and share("0304", "") == 50, "Lamp Burner: Homing and Triple become no trait")
   check(share("0503", "homing") == 20 and share("0503", "") == 20, "Egg Bomb: the element's share becomes no trait")
   check(share("0403", "barrier") == 40 and share("0403", "heavy") == 20 and share("0403", "orbit") == 20 and share("0403", "") == 20 and share("0400", "heavy") == 0 and share("0400", "barrier") == 40 and share("0400", "") == 40, "shields: odds")
-  check(share("0312", "gemini") == 15 and share("0312", "orbit") == 10 and share("0312", "") == 75, "Lamp: odds")
+  check(share("0312", "fire") == 20 and share("0312", "ice") == 20 and share("0312", "thunder") == 20 and share("0312", "gemini") == 20
+    and share("0312", "orbit") == 10 and share("0312", "") == 10, "Lamp: odds of its own")
   for _, w in ipairs(Z4DD.pool) do
     local sum = 0
     for _, o in ipairs(Z4DD.trait_odds(w)) do sum = sum + o[2] end
@@ -600,6 +601,14 @@ do
   -- a list that looks wrong
   begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w32(a + 4, 0); step(5)
   check(r16(H + 10) == N - 1, "wrong list: no copies")
+
+  -- Lamp with an element
+  begin("0312", T.ice2); w8(BOX + 3, 0xFF); a = spawn(BOX); w8(A.READY, 3)
+  for i = 1, 6 do w8(a + 10, 0x14 | i & 1); game(1) end
+  check(r8(a + 0xAB) == 2 and r8(a + 0xAC) == 3 and r8(a + 0xAA) == 3, "Lamp with Ice: the light does 2 damage and freezes")
+  check(Z4DD.shown_power(weapon("0312"), T.ice2) == "2", "Lamp with Ice: power 2 on the card")
+  S.traits[1] = Z4DD.normal; w8(a + 10, 0x14); game(1); w8(a + 10, 0x15); game(1)
+  check(r8(a + 0xAA) == 0 and r8(a + 0xAB) == 0xFF, "Lamp without a trait: no damage again")
 
   -- Spin
   begin("0700", T.spin); w8(A.READY, 3); a = spawn(); game(2); o = ours()[1]; game(6)
