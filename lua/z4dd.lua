@@ -113,7 +113,7 @@ end
 local GBA = {
   IGT      = 0x02035918, -- u32 in-game time, frames; stops at title, pause, death, loading
   GMODE    = 0x0202F610, -- u8 x4 game mode; 00 04 00 00 = free play (stage or base)
-  ZMODE1   = 0x0203660D, -- Zero's mode byte 1: 0x04 dying, 0x09 talking, 0x0A teleporting
+  ZMODE1   = 0x0203660D, -- Zero's mode byte 1: 0x04 hit or dying, 0x09 talking, 0x0A teleporting
   STAGE    = 0x0202E910, -- u8 stage; 0x11 = base
   WTYPE    = 0x020366C0, -- u8 weapon type (1 saber, 2 bare knuckle, 3-7 stolen weapon)
   WSUB     = 0x020366C1, -- u8 sub weapon
@@ -1253,15 +1253,17 @@ local function giant_end(a, live)
 end
 
 local function giant_step(list, size)
-  local blade, seen = S.pair[S.slot].type == 7, {}
+  local blade, lamp, seen = S.pair[S.slot].type == 7, S.pair[S.slot].id == "0312", {}
   for _, a in ipairs(list) do
     local g = giants[a]
-    if (size and is_attack(a) and M.r8(a + 0x0C) == 1) or (g and M.r8(a + 0x0C) == 1 and not copies[a]) then
+    if g and M.r8(a + 9) ~= g.id then g = giant_end(a) end   -- the slot has a new object, with its own values
+    -- the Lamp: only its light (the lamp itself has the last weapon's hit data in its first frame)
+    if (size and is_attack(a) and M.r8(a + 0x0C) == 1 and (not lamp or M.r8(a + 9) == LIGHT)) or (g and M.r8(a + 0x0C) == 1 and not copies[a]) then
       seen[a] = true
       local defs = M.r32(a + O.BODY)
       if not g then
         g = { draw = M.r32(a + 0x38), shape = M.r32(a + 0x44), b = M.r8(a + 0x0B), defs = defs,
-              sprites = M.r32(a + 0x3C), age = 0 }
+              sprites = M.r32(a + 0x3C), age = 0, id = M.r8(a + 9) }
         g.boxes = copy(a)
         if not g.boxes then return end
         M.w8(g.boxes + O.FLAGS, 0)
@@ -1503,6 +1505,20 @@ local function roll()
   draw_traits()
 end
 
+-- What the traits do to attacks and to the weapon's colors
+local function trait_frame()
+  local t = S.traits[S.slot]
+  if t.rgb then rgb_step(t) end
+  traits_step()
+  V.step()
+  tint(t.rgb and rainbow(tick % t.rgb / t.rgb) or SETTINGS.TRAIT_COLOR and t.color or nil)
+end
+
+-- GBA: Zero is hit (17 frames; mode 04 with 02 after it is his death). Attacks on the screen go on.
+local function is_hit()
+  return A.WLIST and M.r32(A.GMODE) == GMODE_PLAY and M.r8(A.ZMODE1) == 0x04 and M.r8(A.ZMODE1 + 1) < 2
+end
+
 local function randomizer_step(scene)
   local counting = scene == "play" or (scene == "talk" and not SETTINGS.PAUSE_IN_TALK)
   S.running = counting
@@ -1518,6 +1534,7 @@ local function randomizer_step(scene)
   if scene ~= "play" then
     was_play = false
     if scene == "jump" then forget_objects() end
+    if scene == "talk" and SETTINGS.TRAITS and is_hit() then trait_frame(); return end
     if scene == "talk" then tint(nil) end
     V.wait(scene)
     return
@@ -1554,13 +1571,7 @@ local function randomizer_step(scene)
   if S.traits[S.slot] == TRAITS.rapid3 then V.cut_thrust(S.pair[S.slot].id) end
 
   if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
-  if SETTINGS.TRAITS then
-    if S.traits[S.slot].rgb then rgb_step(S.traits[S.slot]) end
-    traits_step()
-    V.step()
-    local t = S.traits[S.slot]
-    tint(t.rgb and rainbow(tick % t.rgb / t.rgb) or SETTINGS.TRAIT_COLOR and t.color or nil)
-  end
+  if SETTINGS.TRAITS then trait_frame() end
 end
 
 local function extras_step(scene)

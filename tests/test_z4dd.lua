@@ -648,6 +648,13 @@ do
   check(b >> 24 == 2 and r8(b + 3) == 9 and r16(b + 16) == 0x1800 and r16(b + 18) == 0xE800 and r16(b + 24 + 22) == 0x2401, "Giant: every hit box 1.5 times as large, full damage")
   game(2); check(r32(a + 0x74) == b and #ours() == 1, "Giant: stays")
   w8(a + 12, 2); game(2); check(r16(a + 0x50) == 0x100 and r32(a + 0x74) == BOX and #ours() == 0, "Giant: the slot is as before afterwards")
+  -- the game puts a new object (here: the held lamp) into the slot between two looks of the script
+  begin("060B", T.giant); w8(A.READY, 3); a = spawn(BOX); game(2)
+  w8(a + 9, 3); w32(a + 0x74, 0x08853BAC); w32(a + 0x38, 0x1111); w32(a + 0x44, 0x2222); w16(a + 0x50, 0x100); w8(a + 10, 0x15); game(2)
+  check(r32(a + 0x38) == 0x1111 and r32(a + 0x44) == 0x2222 and r16(a + 0x50) == 0x100 and r32(a + 0x74) == 0x08853BAC and #ours() == 0,
+    "Giant: not for a new object in the same slot")
+  begin("0312", T.giant2); a = spawn(BOX); w8(a + 9, 3); w8(A.READY, 3); game(2)   -- in its first frame: still the last weapon's data
+  check(r16(a + 0x50) == 0x100 and #ours() == 0, "Lamp with Giant: never the lamp itself")
   begin("0700", T.giant); w8(A.READY, 3); a = spawn(BOX); w8(a + 0x24, 7); game(1)
   check(r32(a + 0x74) == BOX and r8(a + 0x24) == 0 and #ours() == 2, "Giant: blades keep their data, a second object hits")
   g = ours()[2]; check(r8(g + 10) & 5 == 4 and r32(g + 0x74) >> 24 == 2, "Giant: ...which is not seen")
@@ -681,7 +688,14 @@ do
   w8(Z + 10, 5); w32(Z + 0x54, 0x28000); game(1); check(r32(a + 0x54) == 0x28000 - 17 * 256 and r8(a + 10) == 0x0F, "Barrier: follows him and turns")
   w8(A.TYPEC, 1); game(20); check(holding(S.pair[1]) and S.slot == 1 and #ours() == 1, "Barrier: R does not switch to the shield")
   w8(A.WTYPE, 0); game(5); check(#ours() == 1, "Barrier: stays when the other weapon is thrown away")
-  w8(A.TYPEC, 0)
+  -- hit: 04 with 00 or 01 after it; dying: 04 with 02
+  w8(A.TYPEC, 0); S.traits[1] = T.homing; Z4DD.settings.TRAIT_COLOR = true; game(5); set_pal(1, 0x1234); step(1)
+  local mine = pal(1)
+  w8(A.ZMODE + 1, 4); w8(A.ZMODE + 2, 0); game(1); w8(A.ZMODE + 2, 1); game(5)
+  check(#ours() == 1 and mine ~= 0x1234 and pal(1) == mine, "Zero is hit: the copies and the trait's color stay")
+  writes = {}; w8(A.WTYPE, 0); game(10); check(r8(A.WTYPE) == 0, "Zero is hit: no weapon written")
+  w8(A.ZMODE + 2, 2); game(1); check(#ours() == 0 and pal(1) == 0x1234, "Zero dies: the copies end")
+  w8(A.ZMODE + 1, 0); w8(A.ZMODE + 2, 0); Z4DD.settings.TRAIT_COLOR = false; game(3)
   local order, both = true, 0
   for _ = 1, 400 do
     S.pair = { weapon("0403"), weapon("0311") }; Z4DD.draw_traits()
