@@ -417,4 +417,24 @@ move to [memory_map.md](memory_map.md) "Confirmed".
 - **Death with Save-Assist on:** the in-game time goes back to the checkpoint; the countdown goes on from where it was.
 - **Focus:** the collection opens its menu when its window loses focus; the countdown waits.
 - **Random input:** 3 x 50 s (stages 1, 9, 6), 33 draws: no crash, no error.
-- **Not checked:** other bosses, a normal playthrough, controller, the English edition with writes, other PCs.
+- **Not checked:** a normal playthrough, controller, other PCs.
+- **Elements:** fire, ice and thunder are written to the shots; a shot without a trait afterwards has none. Fire was not seen on an enemy.
+- **English edition:** draws, switch, ammo, free sub-tank, random input 45 s + 40 s (17 draws): no crash.
+- **Bosses (each loaded by writing stage + checkpoint):** 13 measured, in stages 2 to 13. Ten have the 90-frame timer, cut to 60; Rapid's 30
+  was measured on seven of them. Three mini-bosses have no timer (as on DS). The others tried (5:4, 5:7, 7:7, 8:4, 14:3, 15:5, 16:7, 16:8) load, use
+  the same slot and do not crash, but the test could not hit them reliably, so their timers are not measured.
+- **Test artifact:** jumping from stage 4's boss room to stage 5 crashes the game (1411CC7A0, loading graphics). It does the same with
+  the script switched off, so it comes from the jump.
+- **Build check:** the script now compares the program's build time and size (650A33FF, 3DFF000) and writes nothing to another build.
+- **Cheat Engine's window hung** once after the game was restarted with the box ticked, and once in 4 stress runs with a dummy program (old script). The game is
+  now opened from the window's thread only: 0 hangs in 2 full stress runs and 17 real restarts. The cause is not proven (calling openProcess from a worker
+  thread alone did not hang it).
+
+## 2026-12-24: Trait damage piled up from shot to shot (all versions with traits, also the released 1.1)
+
+- **Seen:** on Steam, a shot's damage went 7, 14, 28, 56 with Heavy.
+- **Cause:** the game does not always clear a slot's damage and element when a new shot takes it. The script took its own old value for
+  the game's and scaled it again. A shot without a trait could also keep the last trait's damage or element.
+- **GBA check (BizHawk, 1.1's code against the fix, all shots and bombs):** Heavy Ice Buster 12, 24 ... 254; Search Shot and 2-Way Shot up to 128; Reflect Laser 32;
+  Bend Laser 48. Bombs were not affected. With the fix nothing goes above 2x.
+- **Fix:** the script remembers per slot what it wrote, and starts from the game's value or puts it back.

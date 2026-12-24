@@ -397,6 +397,24 @@ use("0311", T.ice)
 shot(12, 8); step(1)
 check(r8(WOBJ + 0xAC) == 3 and r8(WOBJ + 0xAA) == 2, "ice: element written, damage left alone")
 
+-- a new shot in the same slot where the game left our values of the last shot in place (seen on Steam)
+local function reborn(times)
+  for _ = 1, times or 1 do w8(WOBJ + 0x0A, 0); step(2); w8(WOBJ + 0x0A, 1); step(2) end
+end
+use("0311", T.heavy); shot(30, 8); step(1); reborn(4)
+check(r8(WOBJ + 0xAB) == 16 and r8(WOBJ + 0xAA) == 1, "leftover damage: not doubled again")
+S.traits = { Z4DD.normal, Z4DD.normal }; reborn()
+check(r8(WOBJ + 0xAB) == 8 and r8(WOBJ + 0xAA) == 0, "leftover damage: a shot without a trait gets the normal value back")
+use("0311", T.heavy); shot(31, 1, 9); w8(WOBJ + 0xAB, 2); step(1); reborn(3)
+check(r8(WOBJ + 0xAB) == 4, "leftover damage: base is the value the game had set")
+S.traits = { T.rapid, T.rapid }; reborn()
+check(r8(WOBJ + 0xAB) == 1, "leftover damage: the next trait starts from the game's value")
+S.traits = { Z4DD.normal, Z4DD.normal }; reborn()
+check(r8(WOBJ + 0xAB) == 2 and r8(WOBJ + 0xAA) == 9, "leftover damage: the game's own setting is restored")
+use("0311", T.fire); shot(32, 8); step(1); S.traits = { T.ice, T.ice }; reborn()
+S.traits = { Z4DD.normal, Z4DD.normal }; reborn()
+check(r8(WOBJ + 0xAA) == 0, "leftover element: a shot without a trait has none")
+
 -- hits with the original damage: HP corrected; hits with ours: left alone
 use("0700", T.heavy2)
 set_hp(EOBJ, 300); set_hp(BOSSOBJ, 64); w32(EOBJ + 0x80, WOBJ + 0x74); w32(BOSSOBJ + 0x80, WOBJ + 0x74)
@@ -543,16 +561,19 @@ do
   end
   readInteger = r32
   readSmallInteger = function(a) return r8(a) | r8(a + 1) << 8 end
-  getProcessIDFromProcessName = function() return pid end
-  getOpenedProcessID = function() return pid end
-  openProcess = function() end
+  local worker, opened, from_worker = false, 0, false      -- Z4DD.frame runs in the worker thread
+  local function window_only() if worker then from_worker = true end end
+  getProcessIDFromProcessName = function() window_only(); return pid end
+  getOpenedProcessID = function() return opened end
+  openProcess = function(p) window_only(); opened = p end
   getTickCount = function() return now end
   getAddressSafe = function() end
   getMainForm = function() return { SaveDialog1 = { Filename = "" }, OpenDialog1 = { Filename = tmp .. "/x.CT" } } end
   getAddressList = function() return { getMemoryRecordByID = function() return rec end } end
-  createTimer = function() return {} end
+  local timer = {}
+  createTimer = function() return timer end
   createThread = function() end
-  w8(0x140000000, 0x4D); w8(0x140000001, 0x5A)
+  w8(0x140000000, 0x4D); w8(0x140000001, 0x5A); w32(0x140000178, 0x650A33FF); w32(0x1400001C0, 0x3DFF000)
   w8(W + 0x10, 1); w8(W + 0x30, 1); w8(0x142564A50 + 0x10, 3); w8(0x142564A50 + 0x30, 30)
   w8(BOSS + 0x10, 2); w8(BOSS + 0x30, 29)
   w32(IGT, 5000); w32(GM, 0x400); w8(Z + 0x19, 0); w8(Z + 0x16E, 2); w8(STAGE, 1)
@@ -562,9 +583,13 @@ do
   check(Z4DD.state.pair == nil, "Steam: nothing starts before the box is ticked")
   rec.OnActivate(rec, false)
   local S = Z4DD.state
-  local function st(n, d) for _ = 1, n do w32(IGT, r32(IGT) + (d or 1)); now = now + 17; Z4DD.frame() end end
+  local function st(n, d) for _ = 1, n do w32(IGT, r32(IGT) + (d or 1)); now = now + 17
+    if timer.Enabled then timer.OnTimer(timer) end; worker = true; Z4DD.frame(); worker = false end end
   local function holding(w) return r8(Z + 0x134) == w.type and r8(Z + 0x137) == w.item end
   local function weapon(id) for _, x in ipairs(Z4DD.pool) do if x.id == id then return x end end end
+  w32(0x140000178, 0x660A33FF); now = now + 5000; wrote = {}; st(3)
+  check(next(wrote) == nil, "Steam: another build of the game: nothing written")
+  w32(0x140000178, 0x650A33FF); now = now + 5000
   st(3)
   check(holding(S.pair[1]) and r8(Z + 0x135) == S.pair[1].type and r8(Z + 0x15A) == 0xFF, "Steam: weapon, sub weapon, ammo")
   check(wrote[Z + 0x134] == 4, "Steam: weapon type and item in one write")
@@ -610,6 +635,9 @@ do
   -- another game of the collection, or no game
   w8(W + 0x10, 0); writes = {}; st(50); check(next(writes) == nil and S.scene == "waiting", "Steam: Zero 1-3: nothing written")
   pid = 0; now = now + 2000; st(2); check(next(writes) == nil, "Steam: game closed: nothing written")
+  pid = 98; now = now + 2000; w8(W + 0x10, 1); st(3)
+  check(opened == 98 and next(writes) ~= nil, "Steam: game started again: goes on")
+  check(not from_worker, "Steam: the game is opened from Cheat Engine's window thread only")
   for _, n in ipairs({ "readBytes", "writeBytes", "readInteger", "readSmallInteger", "getProcessIDFromProcessName",
     "getOpenedProcessID", "openProcess", "getTickCount", "getAddressSafe", "getMainForm", "getAddressList",
     "createTimer", "createThread" }) do _G[n] = nil end

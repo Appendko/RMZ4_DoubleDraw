@@ -1,7 +1,8 @@
 # Rockman Zero 4 Double Draw (Z4DD)
 
 A Z-Knuckle weapon randomizer: every 30 seconds of play, Zero gets **two new Z-Knuckle weapons** in
-**Rockman Zero 4** on GBA (**mGBA** or **BizHawk**) or in the DS *Zero Collection* (**BizHawk**), on Windows.
+**Rockman Zero 4** on GBA (**mGBA** or **BizHawk**), in the DS *Zero Collection* (**BizHawk**) or in the Steam
+*Zero/ZX Legacy Collection* (**Cheat Engine**), on Windows.
 R switches between the two. An OBS overlay shows both weapons and the time to the next draw.
 
 ![Countdown bar](docs/media/bar.png)
@@ -16,21 +17,26 @@ The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) an
 New in 1.1: every drawn weapon gets a random **trait** and takes its color (also in
 [Japanese](docs/media/traits_ja.webp) and [Chinese](docs/media/traits_zh.webp)).
 
+New in 1.2: the DS and Steam collections. Also fixed: in 1.1 the damage of some shots with a trait could pile up from shot
+to shot (a Heavy Ice Buster soon did far more than 2x).
+
 Z4DD 1.0 is the first numbered release. It rewrites the original Z4DD script (Ver. 20250607,
 shared before without a release): same idea, checked game addresses, a countdown that only runs while you play, and a browser-source overlay with pictures
-captured from the game. It is one Lua script: no Python or other installs needed.
+captured from the game. It is one Lua script that runs inside the emulator (or, for Steam, inside Cheat Engine):
+no Python needed.
 
-Tested with mGBA 0.10.5, mGBA 0.11 (development build 2026-12-13) and BizHawk 2.11.1, all on
+Tested with mGBA 0.10.5, mGBA 0.11 (development build 2026-12-13), BizHawk 2.11.1 and Cheat Engine 7.7, all on
 Windows 11.
 Supported games (the script finds out by itself which one is running):
 
-| Game | mGBA | BizHawk |
-|---|---|---|
-| GBA *Rockman Zero 4* (J, `B4ZJ`), *Mega Man Zero 4* (US, `B4ZE`) | yes | yes |
-| DS *Rockman Zero Collection* (J, `B6ZJ`), *Mega Man Zero Collection* (US, `B6ZE`), new in 1.2 | no (mGBA can't run DS games) | yes |
+| Game | Runs in |
+|---|---|
+| GBA *Rockman Zero 4* (J, `B4ZJ`), *Mega Man Zero 4* (US, `B4ZE`) | mGBA or BizHawk |
+| DS *Rockman Zero Collection* (J, `B6ZJ`), *Mega Man Zero Collection* (US, `B6ZE`), new in 1.2 | BizHawk (mGBA can't run DS games) |
+| Steam *Mega Man Zero/ZX Legacy Collection*, new in 1.2 | Cheat Engine: see [Steam version](#steam-version) |
 
-In the DS collection, only Zero 4 is changed; during Zero 1-3 and in the menus the script waits.
-With any other game, including the European releases and the Legacy Collection, it writes nothing. The weapon names in the overlay
+In the collections, only Zero 4 is changed; during the other games and in the menus the script waits.
+With any other game, including the European GBA and DS releases, it writes nothing. The weapon names in the overlay
 come from the wikis, so on the US game they can differ from the in-game English names.
 
 ## What it does
@@ -59,6 +65,8 @@ come from the wikis, so on the US game they can differ from the in-game English 
 
 ## Quick start
 
+For the emulators; for Steam see [below](#steam-version).
+
 1. Download the latest zip from the **Releases** page and unpack it. Keep `z4dd.lua` and the
    `overlay/` folder together. Use a folder whose path has no Chinese or Japanese characters
    (the emulators can't open such paths from Lua).
@@ -69,6 +77,33 @@ come from the wikis, so on the US game they can differ from the in-game English 
    first pair goes in as soon as you can move Zero.
 4. To stop: in mGBA close the game or the scripting window; in BizHawk turn the script off in
    the Lua Console. The overlay hides itself.
+
+## Steam version
+
+The Steam game has no scripting of its own, so the script runs in [Cheat Engine](https://www.cheatengine.org/)
+(free). Nothing in the game's folder is changed.
+
+1. **Back up your save** (see the note above): with the game closed, copy
+   `Steam\userdata\<your number>\999020\remote\RZZC\savedata.dat` somewhere safe.
+2. Install Cheat Engine. Its installer may offer other programs: decline them.
+3. Unpack the Z4DD zip and keep `Z4DD_Steam.CT` and the `overlay/` folder together.
+4. Double-click `Z4DD_Steam.CT`. Cheat Engine asks whether to run the table's Lua script: answer **Yes**.
+5. Tick the box in front of *Rockman Zero 4 Double Draw*, then start the game (or the other way round: both work)
+   and play Zero 4. The first pair goes in as soon as you can move Zero.
+6. To stop, untick the box or close Cheat Engine.
+
+Good to know:
+
+- **Close Cheat Engine before you play any online game**: their anti-cheat programs may ban you for having it open.
+- **Settings** and the weapon pool are inside the table: *Table → Show Cheat Table Lua Script*. Untick
+  the box, change them at the top, save the table (*File → Save*) and open it again.
+- 53 weapons instead of 54: the **Gear Bomb** crashes the Steam game, so it is never drawn there. If you steal one
+  from an enemy yourself, don't throw it: wait half a second and your drawn weapon is back.
+- The game's Save-Assist stores the whole state of the game, so it also stores the extras.
+- The first time a weapon with a trait is used, it can show its own colors for a moment.
+- If Cheat Engine's window ever stops answering after you restart the game, close it and open the table again.
+- The script knows one build of the game (the current one, December 2026). After an update of the game it says
+  *this version of the game is not known* and writes nothing: please report it.
 
 ## Overlay (OBS)
 
@@ -103,7 +138,8 @@ If OBS shows an old version after an update, use the Browser Source's
 
 ## Settings
 
-Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings are at the top:
+Open `z4dd.lua` in a text editor (Notepad is fine; save as UTF-8). The settings are at the top. (Steam: the same
+settings are inside the table, see [Steam version](#steam-version).)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -144,7 +180,8 @@ of the draw. If the pool has only one type left, both weapons are of that type.
 ## For developers
 
 - `lua/z4dd.lua` is the script. `lua tests/test_z4dd.lua` runs it against a simulated game
-  (fake mGBA/BizHawk and fake memory); run it after every change.
+  (fake mGBA/BizHawk/Cheat Engine and fake memory); run it after every change.
+- `python tools/build_ct.py` packs the same script into the Cheat Engine table for Steam.
 - Running from the repository: the script writes its files next to itself, so set
   `STREAM_FILE = "../overlay/z4_stream.js"`, or build the release layout.
 - `python tools/build_release.py` builds `work/release/Z4DD-<version>.zip`.

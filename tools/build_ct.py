@@ -29,14 +29,17 @@ def build():
 """
 
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "work", "steam", "ct", "Z4DD_Steam.CT")
+def write(out):
     table = build()
     minidom.parseString(table.encode("utf-8"))    # well-formed?
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\r\n") as f:
         f.write(table)
     print("wrote", out, len(table), "characters")
+
+
+def main():
+    write(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "work", "steam", "ct", "Z4DD_Steam.CT"))
 
 
 if __name__ == "__main__":

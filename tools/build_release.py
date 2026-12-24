@@ -2,7 +2,8 @@
 
 Layout (z4dd.lua next to overlay/, so the script's default STREAM_FILE works):
     Z4DD-<version>/
-        z4dd.lua
+        z4dd.lua        for the emulators
+        Z4DD_Steam.CT   the same script as a Cheat Engine table (tools/build_ct.py)
         README.md, LICENSE
         overlay/  overlay.html, cards.html, deck.html, z4_common.js, weapons.js, CREDITS.md, img/
 
@@ -13,6 +14,8 @@ import os
 import re
 import shutil
 import zipfile
+
+import build_ct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OVERLAY_FILES = ["overlay.html", "cards.html", "deck.html", "z4_common.js", "weapons.js", "CREDITS.md"]
@@ -30,6 +33,7 @@ def main():
     shutil.rmtree(top, ignore_errors=True)
     os.makedirs(os.path.join(top, "overlay"))
     shutil.copy(os.path.join(ROOT, "lua", "z4dd.lua"), top)
+    build_ct.write(os.path.join(top, "Z4DD_Steam.CT"))
     for f in ("README.md", "LICENSE"):
         shutil.copy(os.path.join(ROOT, f), top)
     for f in OVERLAY_FILES:

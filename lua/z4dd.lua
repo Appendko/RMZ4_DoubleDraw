@@ -2,8 +2,10 @@
 -- #  Rockman Zero 4 Double Draw (Z4DD 1.2)                         #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
+-- #  and on Steam: Zero/ZX Legacy Collection (Cheat Engine 7.7,    #
+-- #  as Z4DD_Steam.CT: the same script inside a table)             #
 -- #  Rewrite of Z4DD Ver. 20250607 by Append Huang                 #
--- #  Runs inside mGBA or BizHawk (Lua 5.4); tested with            #
+-- #  Emulators: runs inside mGBA or BizHawk (Lua 5.4); tested with #
 -- #  mGBA 0.10.5, mGBA 0.11 (dev build 2026-12-13), BizHawk 2.11.1 #
 -- ##################################################################
 --
@@ -506,7 +508,10 @@ end
 --    rods: the game sets their hit data again during the swing): correct its HP;
 -- 3. write damage, element and speed for the next frame.
 local shots, enemy_hp = {}, {}
-local function forget_objects() shots, enemy_hp = {}, {} end
+-- What we wrote into each slot of the weapon objects. It outlives the shot: the game does not always
+-- clear the damage and element of a slot, and a new shot must not take our old values for the game's.
+local marks = {}
+local function forget_objects() shots, enemy_hp, marks = {}, {}, {} end
 
 local function r16(a) return M.r8(a) | M.r8(a + 1) << 8 end
 local function r32s(a)
@@ -567,9 +572,16 @@ local function read_shots()
       s.live = live
       s.over = M.r8(a + O.OVERRIDE)
       local d = M.r8(a + O.DAMAGE)
-      s.ours = s.over & 1 == 1 and s.wrote == d and s.defs == defs
-      if not s.ours then s.natural = s.over & 1 == 1 and d or M.r8(defs + 3) end
-      s.defs = defs
+      local m = marks[i] or {}; marks[i] = m
+      s.left = s.over & 1 == 1 and m.wrote == d         -- the damage in there is ours
+      s.ours = s.left and m.defs == defs
+      if s.left and not s.ours then s.natural = M.r8(defs + 3)
+      elseif s.ours then s.natural = m.natural
+      else
+        s.natural = s.over & 1 == 1 and d or M.r8(defs + 3)
+        m.wrote, m.forced = nil, s.over & 1 == 0        -- forced: the game had not set the flag itself
+      end
+      m.natural, m.defs = s.natural, defs
     end
   end
 end
@@ -593,14 +605,23 @@ local function traits_step()
   for i = 0, A.EPOOL_N - 1 do correct_hit(i, A.EPOOL + i * A.EPOOL_SIZE) end
   correct_hit("boss", A.BOSS)
   for i, s in pairs(shots) do
-    local a, t = A.WPOOL + i * A.WPOOL_SIZE, s.trait
+    local a, t, m = A.WPOOL + i * A.WPOOL_SIZE, s.trait, marks[i]
     if s.live then
       local over = s.over
       if t.damage and s.natural > 0 and s.natural < 0xFF then
-        s.wrote = math.min(0xFE, scale(s.natural, t.damage))
-        M.w8(a + O.DAMAGE, s.wrote); over = over | 1
+        m.wrote = math.min(0xFE, scale(s.natural, t.damage))
+        M.w8(a + O.DAMAGE, m.wrote); over = over | 1
+      elseif s.left then                                -- left behind by the last shot in this slot
+        M.w8(a + O.DAMAGE, s.natural); m.wrote = nil
+        if m.forced then over = over & ~1 end
       end
-      if t.element then M.w8(a + O.ELEMENT, t.element); over = over | 2 end
+      if t.element then
+        if over & 2 == 0 or m.element then m.element = t.element end
+        M.w8(a + O.ELEMENT, t.element); over = over | 2
+      elseif m.element then
+        if over & 2 == 2 and M.r8(a + O.ELEMENT) == m.element then over = over & ~2 end
+        m.element = nil
+      end
       if over ~= s.over then M.w8(a + O.OVERRIDE, over) end
       if (t.speed or t.wild) and not s.sped
         and (M.r32(a + O.VX) ~= 0 or (s.wtype == 3 and M.r32(a + O.VY) ~= 0)) then
@@ -865,14 +886,21 @@ end
 ---------------------------------------------------------------------- main
 -- The addresses above are for these games only: with any other game, write nothing.
 local PROCESS = "MZZXLC.exe"
+local ce_code = "none"
+-- Cheat Engine: find and open the game. Only for the window's thread (timer, box). When the worker
+-- thread did it, Cheat Engine's window sometimes hung after the game was restarted.
+local function find_steam()
+  local pid = getProcessIDFromProcessName(PROCESS)
+  if not pid or pid == 0 then ce_code = "none"; return end
+  if getOpenedProcessID() ~= pid then openProcess(pid) end
+  -- the program's build time and size: the addresses are for this build only
+  local time, size = readInteger(0x140000178), readInteger(0x1400001C0)
+  if not time then ce_code = "none"
+  else ce_code = time == 0x650A33FF and size == 0x3DFF000 and "STEAM" or "other build" end
+end
+
 local function game_code()
-  if host == "ce" then
-    -- the first bytes of the program ("MZ"): nil when the game isn't open
-    local pid = getProcessIDFromProcessName(PROCESS)
-    if not pid or pid == 0 then return "none" end
-    if getOpenedProcessID() ~= pid then openProcess(pid) end
-    return readSmallInteger(0x140000000) == 0x5A4D and "STEAM" or "none"
-  end
+  if host == "ce" then return ce_code end
   local at, c = on_ds() and CODE_DS or CODE_GBA, {}
   for i = 0, 3 do
     local b = M.r8(at + i)
@@ -889,14 +917,8 @@ local function zero4_running()
   return true
 end
 
-local code_due, last_code = 0, "none"
 local function find_game()
-  local code
-  if host == "ce" and getTickCount() < code_due then code = last_code
-  else
-    code = game_code()
-    if host == "ce" then code_due, last_code = getTickCount() + 1000, code end
-  end
+  local code = game_code()
   if code ~= warned.game then
     warned.game = code
     warned.zero4 = nil
@@ -907,7 +929,8 @@ local function find_game()
       A, O = g[2], g[3]
       log(g[1] .. " found: running")
     elseif host == "ce" then
-      log("waiting for the game")
+      log(code == "none" and "waiting for the game"
+        or "this version of the game is not known (updated?): doing nothing")
     else
       log("game code " .. code .. " is not Rockman Zero 4 (J) B4ZJ, Mega Man Zero 4 (US) B4ZE, "
         .. "Rockman Zero Collection (J) B6ZJ or Mega Man Zero Collection (US) B6ZE: doing nothing")
@@ -968,12 +991,12 @@ end
 local function start_ce()
   local rec = getAddressList().getMemoryRecordByID(1)
   local OFF = "Rockman Zero 4 Double Draw: tick the box to start"
-  local on = false
+  local on = nil                    -- a new table for each time the box is ticked
   local function loop(thread)
     thread.Priority = "tpHigher"
-    local due = 0
-    while on and not thread.Terminated do
-      local igt = GAMES[last_code] and readInteger(STEAM.IGT)
+    local due, me = 0, on
+    while on and on == me and not thread.Terminated do
+      local igt = GAMES[ce_code] and readInteger(STEAM.IGT)
       local now = getTickCount()
       if igt and igt ~= last_igt or now >= due then
         sleep(1)
@@ -985,7 +1008,12 @@ local function start_ce()
   end
   local view = createTimer(nil, false)
   view.Interval = 250
+  local code_due = 0
   view.OnTimer = function()
+    if getTickCount() >= code_due then
+      code_due = getTickCount() + 1000
+      find_steam()
+    end
     local text = ce_note
     if A == STEAM and last_igt and S.pair and not warned.frame then
       text = string.format("%s / %s  %d s%s", S.pair[1].name, S.pair[2].name, (S.remaining + 59) // 60,
@@ -997,16 +1025,17 @@ local function start_ce()
     if before then return true end
     DIR = script_dir()
     code_due, warned, last_key = 0, {}, nil
+    find_steam()
     start()
     fine_timer(true)
-    on = true
+    on = {}
     createThread(loop)
     view.Enabled = true
     return true
   end
   rec.OnDeactivate = function(_, before)
     if before then return true end
-    on = false
+    on = nil
     view.Enabled = false
     fine_timer(false)
     pcall(restore_colors)
