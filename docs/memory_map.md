@@ -87,8 +87,8 @@ Zero 1-4 share one game code, so the script also checks three objects that only 
 From +0x74 on, everything is +0x10. Hit data pointers are 0x02xxxxxx (RAM), not ROM.
 
 ### DS: for the visible traits (2.0)
-Checked 2026-12-24 in the running game, J and US (findings.md). J addresses; US = J - 0x1D00 for the data of the running game, and the same
-address for program code, tables and hit data.
+Checked 2026-12-24 in the running game, J and US (findings.md). J addresses; US = J - 0x1D00 for the data of the running game. The program code,
+tables and hit data listed here are at the same address, except the dust's function (check others before using them).
 
 | What | GBA | DS J |
 |---|---|---|
@@ -99,6 +99,7 @@ address for program code, tables and hit data.
 | Solid object: flag in +0x0B, shape, box | 8, 26, 30 | 0x10, 30, 3C |
 | Free an object; a function that only returns | 080055A5; 080055C1 | 0200E8B9; 0200E8DB |
 | Draw: normal, turned, scaled | 0800033D, 08000409, 08002E69 | 0200AD9D, 0200AF75, 0200B375 |
+| Effects: pool; the dash dust (ID 5), its update function | 03005950, 64 x 0x84; 080D1DD1 | 0214C2C0, 64 x 0x94; 020A9C95 (**US 020A98CD**) |
 | Weapon functions: table[id] -> start, main, end | | 020FBE4C; shield 02186801, thrown weapon's end 02189FB9 |
 | Shield start: "owner" with this shield, items 0-4 | in ROM | 021901AC 021905E8 021901C4 02191850 02190DA8 |
 | Shield colors, items 0-4 | in ROM | 0224489C 0223FCDC 0224CA68 0226162C 02244F1C |

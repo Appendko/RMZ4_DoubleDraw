@@ -140,6 +140,12 @@ local GBA = {
   EWPOOL   = 0x03003920,
   SLIST    = 0x0202FF10, -- the same for solid objects (moving floors...), 22 slots
   SPOOL    = 0x02038FD0,
+  FLIST    = 0x0202FEE8, -- the same for effects (dust, explosions...), 64 slots
+  FPOOL    = 0x03005950,
+  FPOOL_SIZE = 0x84,
+  DUST     = 0x080D1DD1, -- update function of the dust of a dash, and the other values of such an object
+  DUST_LOOK = { [0x08] = 0x000B0505, [0x0C] = 1, [0x10] = 0x00010001, [0x20] = 0x0E000000, [0x24] = 0x100, [0x38] = 0x0800033D,
+    [0x3C] = 0x08C1C3E0, [0x44] = 0x1000, [0x48] = 0xE8C6, [0x4C] = 0x00120000, [0x6C] = 0x08C3C3E0, [0x70] = 0x00040011 },
   ZOBJ     = 0x02036600, -- Zero's object
   KEYS     = 0x0202E914, -- u16 held buttons (bit 6 up, 7 down)
   TILEKIND = 0x02000C68, -- pointer to the kinds of the stage's blocks (u16 each)
@@ -161,7 +167,7 @@ local GBA = {
   SHIELD_COLORS = { [0] = 0x08940F94, 0x0893DD20, 0x08947780, 0x08959BFC, 0x08941474 },  -- 16 x u16 each
 }
 local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
-  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
+  DUST = 0x080D19DD,  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
   { __index = GBA })
 local GBA_O = {          -- offsets in an object
   KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, X = 0x54, Y = 0x58, VX = 0x5C, VY = 0x60,
@@ -174,7 +180,7 @@ local GBA_O = {          -- offsets in an object
   HITDATA = 0x08,        -- hit data is in ROM: first byte of its address
   -- for the visible traits
   MODE = 0x0C, UPDATE = 0x14, TILE_ADD = 0x20, PALETTE = 0x22, ANGLE = 0x24, LAYER = 0x25, PARENT = 0x28, DRAW = 0x38, SPRITES = 0x3C, SHAPE = 0x44, TILE = 0x48,
-  MIRROR = 0x4C, FRAME = 0x4E, SIZE = 0x50, ANIM = 0x70, BODY2 = 0x78, PLACE = 0x7C, OWNER = 0xB4, SOLID = 0x26, SOLID_FLAG = 8, SOLID_BOX = 0x30,
+  MIRROR = 0x4C, FRAME = 0x4E, SIZE = 0x50, ANIM = 0x70, BODY2 = 0x78, PLACE = 0x7C, OWNER = 0xB4, SOLID = 0x26, SOLID_FLAG = 8, DRAW_AT = 0x40, SOLID_BOX = 0x30,
   -- parts of a slot nothing else uses: larger hit boxes and a list of sprite parts (in a spare slot), hit data, a floor's area
   BOXES = 0x28, PARTS = 0xC0, HIT_BOX = 0xC0, AREA = 0xA0,
 }
@@ -197,6 +203,10 @@ local function ds_map(d)
     -- For the visible traits. The program code and its tables are at the same place in J and US.
     WLIST = 0x021480D0 - d, ELIST = 0x02148154 - d, EWPOOL = 0x0214AEE0 - d, SLIST = 0x021481AC - d, SPOOL = 0x0214FCAC - d,
     ZOBJ = zero, KEYS = 0x021452EC - d, TILEKIND = 0x02117E14 - d, TILES = 0x02118444 - d, CAMERA_Y = 0x02117E28 - d,
+    FLIST = 0x02148180 - d, FPOOL = 0x0214C2C0 - d, FPOOL_SIZE = 0x94,
+    DUST = d == 0 and 0x020A9C95 or 0x020A98CD,      -- this one is not at the same place in US
+    DUST_LOOK = { [0x08] = 0x000B0505, [0x10] = 1, [0x14] = 0x00010001, [0x28] = 0x08000000, [0x2C] = 0x100, [0x44] = 0x0200AD9D,
+      [0x48] = 0x02270620, [0x50] = 0x1000, [0x54] = 0x889F, [0x58] = 0x00120000, [0x78] = 0x02270B84, [0x7C] = 0x00040011 },
     DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
     VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x2B * 128, SHIELD_LOADS = 0x182,
     SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
@@ -212,7 +222,7 @@ local DS_O = {
   BODY = 0x84, OPPONENT = 0x90, HP = 0xB4, OVERRIDE = 0xBA, DAMAGE = 0xBB, ELEMENT = 0xBC,
   LAMP_Y = 0xC8, BEND_Y = 0xD0, HITDATA = 0x02,
   MODE = 0x10, UPDATE = 0x18, PICTURE_SLOT = 0x26, TILE_ADD = 0x28, PALETTE = 0x2A, ANGLE = 0x2C, LAYER = 0x2D, PARENT = 0x34, DRAW = 0x44, SPRITES = 0x48, SHAPE = 0x50, TILE = 0x54,
-  MIRROR = 0x58, FRAME = 0x5A, SIZE = 0x5C, ANIM = 0x7C, BODY2 = 0x88, PLACE = 0x8C, OWNER = 0xC4, SOLID = 0x30, SOLID_FLAG = 0x10, SOLID_BOX = 0x3C,
+  MIRROR = 0x58, FRAME = 0x5A, SIZE = 0x5C, ANIM = 0x7C, BODY2 = 0x88, PLACE = 0x8C, OWNER = 0xC4, SOLID = 0x30, SOLID_FLAG = 0x10, DRAW_AT = 0x4C, SOLID_BOX = 0x3C,
   BOXES = 0x34, PARTS = 0xD0, HIT_BOX = 0xD0, AREA = 0xB0,
 }
 
@@ -1681,14 +1691,59 @@ local function remove_floor(o, old)
   M.w32(o + O.UPDATE, A.FREE)
 end
 
+-- The dust of a dash. The game plays it and frees it.
+local EFFECT_N = 64
+local function dust(x, y, dir)
+  local head, size = A.FLIST + 0x14, A.FPOOL_SIZE
+  local o, free, last = M.r32(A.FLIST + 0x10), r16(A.FLIST + 0x0A), M.r32(A.FLIST + 0x18)
+  local off = o - A.FPOOL
+  if free < 24 or free > EFFECT_N or off < 0 or off % size ~= 0 or off >= size * EFFECT_N or M.r32(last) ~= head then return end
+  local id = M.r8(o + O.UID)
+  M.w32(A.FLIST + 0x10, M.r32(o)); w16(A.FLIST + 0x0A, free - 1)
+  for i = 8, size - 4, 4 do M.w32(o + i, A.DUST_LOOK[i] or 0) end
+  M.w32(o, head); M.w32(o + 4, last)
+  M.w32(last, o); M.w32(A.FLIST + 0x18, o)
+  M.w8(o + O.UID, id); M.w32(o + O.UPDATE, A.DUST); M.w32(o + O.DRAW_AT, o + O.X)
+  M.w32(o + O.X, x); M.w32(o + O.Y, y)
+  if dir > 0 then
+    M.w8(o + O.FLAGS, 0x1B); M.w32(o + O.TILE, A.DUST_LOOK[O.TILE] | 0x100000); M.w8(o + O.MIRROR, 1)
+  end
+end
+
+-- What shows its speed: shadows of the shield where it was some frames ago, and dust
+local SHADOWS, DUST_EVERY = { 4, 8, 12 }, 5
+local function speed_effects(c, shield, dy, hidden)
+  local fast = c.speed > 512 and not hidden
+  c.trail = c.trail or {}
+  c.trail[c.age] = { c.x, c.y + dy }
+  c.trail[c.age - 13] = nil
+  for n, back in ipairs(SHADOWS) do
+    local at, o = fast and c.trail[c.age - back], c.shadows and c.shadows[n]
+    if o and not copies[o] then o = nil end
+    if at and not o then
+      o = copy(shield)
+      c.shadows = c.shadows or {}
+      c.shadows[n] = o
+    end
+    if o then
+      local shown = at and (c.age + n) % (n + 1) == 0        -- the older, the fainter
+      if at then M.w32(o + O.X, at[1]); M.w32(o + O.Y, at[2]) end
+      M.w8(o + O.FLAGS, shown and 0x5B or 0x5A)
+      set_look(o, A.SHADOW_ROW)
+    end
+  end
+  if fast and c.age % DUST_EVERY == 0 then dust(c.x - c.dir * 14 * 256, c.y + 6 * 256, c.dir) end
+end
+
 function V.carpet_forget() carpet, used, switch = nil, false, nil end
-function V.carpet_pause() if carpet then carpet.look = nil end end
+function V.carpet_pause() if carpet then carpet.look, carpet.shadows, carpet.trail = nil, nil, nil end end
 function V.carpet_end(shield)
   local c = carpet
   carpet = nil
   if not c then return end
   local list = solids()
   for _, a in ipairs(list or {}) do if a == c.o then remove_floor(a, c.old) end end
+  for _, o in pairs(c.shadows or {}) do if copies[o] then release(o) end end
   if shield then
     for i, v in pairs(c.look or {}) do M.w32(shield + i, v) end
     M.w8(shield + 0x0B, c.flags2)
@@ -1770,6 +1825,7 @@ function V.carpet_step(shield)
   local gone = ends and c.fly % 8 >= 4
   M.w8(shield + O.FLAGS, gone and 0x5E or 0x5F)       -- the same way round for left and right; blinks
   M.w32(shield + O.TILE, M.r32(shield + O.TILE) | 0x100000); M.w8(shield + O.MIRROR, M.r8(shield + O.MIRROR) | 1)
+  speed_effects(c, shield, lies[2] * 256, gone)
 end
 end)()
 

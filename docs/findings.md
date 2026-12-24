@@ -699,6 +699,21 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - Flying up, buttons only: J 82 places, US 16: nobody crushed, lists right, no script errors. Down stops above floors; over water Down can drown him.
 - Jumps straight up in stage 1: 4 of 4 landed on the carpet; holding forward too long walks off its front, holding back leaves it.
 
+## 2026-12-24: 2.0 script on Steam (new games, save restored)
+- The 2.0 script behaves as 1.2 there: draws, switch, traits; 50 s random play, 8 draws, 13 weapons, no error, no skipped frame.
+- **Elements:** Beam Shot with Fire burns and with Ice freezes an enemy from 80 px. From 45 px neither does: the shot hits before the script can
+  write to it. Damage was right in all. Blaze Shot burns enemies without a trait. Not checked: whether GBA and DS have the same limit.
+- **The game's object lists exist on Steam too** (weapons, enemies, bosses, solid objects), linked as on GBA. Not tried: adding an object.
+
+## 2026-12-24: Carpet: red shadows and dust (hidden)
+- User chose red shadows + dust from four versions. Shadows: three copies of the shield where it was 4, 8 and 12 frames ago, in sprite color row 12
+  (the dash shadow's); the older ones are shown less often. Only faster than 2 px a frame, not while it blinks.
+- **Dust:** the game's own dash dust, effect 0x05 in the effect list 0x0202FEE8 (pool 0x03005950, 64 slots of 0x84). Update function 0x080D1DD1 (J),
+  0x080D19DD (US). Filled with the values of a real one, the game plays it and frees the slot itself. None with fewer than 24 slots free.
+- Tested with buttons, J 23 and US 7 rides: all five shields, shooting, bombs, blades, Triple, Gemini, Wave, a pause, a re-draw, death, savestate, stage change:
+  weapon, solid and effect lists right in every frame, no script errors; at least 11 weapon slots and 43 effect slots stayed free.
+- Zero cannot jump while a blade swings or a bomb is thrown, so R during an attack can waste a carpet. The game's rule.
+
 ## 2026-12-24: the visible traits on the DS (Zero Collection J and US, BizHawk, hidden)
 - **Method:** the DS game has the same objects as GBA with other offsets (memory_map.md). The offsets come from comparing the same weapon in
   both games' memory, the functions from the DS code. The script has one table per platform; the logic is shared.
@@ -715,7 +730,10 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Found: a parry can hit twice** (8 in two frames in a row) on some enemies, also on GBA J (IDs 0B and 2B). Fixed on the DS only
   (PARRY_ONCE); GBA is unchanged and waits for a decision.
 - **Carpet:** J 22 and US 10 rides, up, down, jumps, dash jump, ceilings, pause, re-draw, savestate, R again, death: lists right, no script errors.
+- **Carpet's red shadows and dust** (added after the merge): J and US, right and left: they look right, at least 20 weapon slots and 56 effect
+  slots stayed free. Random play with Carpet only, J 5000 and US 4500 frames: lists right (the effect list too), no script errors.
 - **Random play:** J 17600 and US 14400 frames in 15 stages and 16 boss places, new draw every 4 seconds: all lists right in every frame of
   play, no script errors. **Time:** 0.4-0.7 ms a frame, most 10 ms (a blade's picture is copied); a frame has 16.7 ms.
-- **GBA J unchanged:** the same buttons and random numbers with the script before and after: memory the same at 80 checks in 7200 frames.
+- **GBA J unchanged:** the same buttons and random numbers with the script before and after: memory the same at 80 checks in 7200 frames;
+  once more after the merge, and in 8 carpet rides too.
 - Not tested on the DS: ladders, the parry's 30-frame boss rules in long fights, real hardware or other emulators.
