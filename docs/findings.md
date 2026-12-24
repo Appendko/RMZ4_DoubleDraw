@@ -437,4 +437,5 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   the game's and scaled it again. A shot without a trait could also keep the last trait's damage or element.
 - **GBA check (BizHawk, 1.1's code against the fix, all shots and bombs):** Heavy Ice Buster 12, 24 ... 254; Search Shot and 2-Way Shot up to 128; Reflect Laser 32;
   Bend Laser 48. Bombs were not affected. With the fix nothing goes above 2x.
+- **DS check (J, BizHawk, 7 shots):** the same bug (Heavy Ice Buster up to 254) and the same result with the fix: never above 2x.
 - **Fix:** the script remembers per slot what it wrote, and starts from the game's value or puts it back.
