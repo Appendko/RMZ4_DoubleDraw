@@ -582,3 +582,4 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - Wave works: the light flies off once per press and passes enemies. Spin and Giant do not: the lower half of the light is the upper half
   flipped, and turned or scaled GBA sprites cannot be flipped. Draw function 0x08002E69 instead of 0x08000409 makes no difference,
   for blades neither.
+- Taken out again (user): the Lamp counts as a shot, with Gemini and Orbit only.
