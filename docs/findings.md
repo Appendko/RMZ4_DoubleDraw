@@ -628,3 +628,14 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - **Turning shots around** (Shield Boomerang of Zero 1-2): before a shot touches the shield, turn its speed around, clear flag 4 (it no longer
   hurts Zero) and let an unseen hitter fly with it. Beams of the first mini boss flew back and hit it. Standing still there for 500 frames:
   Zero hit 0 times, 3 with the plain Barrier. Lists right. Not turned in a short look: the shots in stages 5 and 6.
+
+## 2026-12-24: Reflect and Recoil in z4dd.lua (GBA J, BizHawk, hidden)
+- Shields now: Reflect 30, Recoil 30, Barrier 20, Orbit 10, none 10; no Heavy. Both float like Barrier, tinted (silver, orange).
+- A shot is turned when its real way (position now - before) goes towards the shield, so falling shots count too (stage 6).
+- 10 rooms, 600 frames, the same buttons with Barrier / Reflect / Recoil: all object lists right. Reflect: bosses in 01, 04, 06 and 10 (last
+  boss 96 -> 84) hit by their own shots; Zero hit 0 instead of 3 times in 04, otherwise as often or once less. Big beams are not turned.
+- Recoil, 28 places in normal stages: pushed enemies stayed on slopes, steps and in the air. Pushed into a wall (3 tries): the soldier
+  explodes, nothing stays stuck.
+- **2x shield** (throwaway): all five scale cleanly (draw function 0x08002E69, +0x50/+0x52 = 0x200, hit boxes copied to a spare slot at
+  twice the size, 10 px further out). In the one room tried Zero was hit as often as with the normal size (2 and 2).
+- **Idea for later (user):** a thrown-away weapon hangs in the air for a moment as something to jump on (Mario's cap).
