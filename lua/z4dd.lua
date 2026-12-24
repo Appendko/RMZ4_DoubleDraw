@@ -134,6 +134,7 @@ local GBA = {
                          -- copies this buffer to the palette every frame
   WPOOL_N = 24, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
   -- For the visible traits
+  DRAWN    = true,       -- its traits are checked and can be drawn
   WLIST    = 0x0202FE48, -- the game's list of weapon objects: +0A free slots, +10 first free, +14 first, +18 last
   ELIST    = 0x0202FEC0, -- the same for the enemies' shots, 24 slots as large as an enemy's
   EWPOOL   = 0x03003920,
@@ -144,7 +145,14 @@ local GBA = {
   TILEKIND = 0x02000C68, -- pointer to the kinds of the stage's blocks (u16 each)
   CAMERA_Y = 0x02000C7C, -- s32 middle of the screen, 256 = 1 pixel
   TILES    = 0x02001290, -- u16 stage width in blocks of 16 pixels, u16, then the number of every block, row by row
-  VRAM     = 0x06010000, -- sprite pictures, 32 bytes per tile
+  VRAM     = 0x06010000, TILE_SIZE = 32, -- sprite pictures, bytes per tile
+  TILES_BLADE = 0x60, TILES_A = 0x30, TILES_B = 0x90, -- the blade's picture; unused tiles
+  SHADOW_ROW = 12, SHIELD_ROWS = { 3, 4, 6, 7, 1 }, -- sprite colors: dash shadow; free most of the time
+  SHIELD_TILES = 0x30,   -- where the game puts the picture of a shield without an offset
+  KINDS_AT = 4,          -- the pointer in TILEKIND shifted right by 25 (ROM)
+  PICTURE  = 0x30 * 32,  -- bytes: 48 tiles, a blade's or Zero's picture
+  NOP = 0x080055C1, FREE = 0x080055A5,                -- update functions: do nothing / free this object
+  DRAW_TURNED = 0x08000409, DRAW_SCALED = 0x08002E69, -- draw functions
   NOT_SHOT = { [0x08853BAC] = true, [0x08853B4C] = true },  -- hit data of objects that are no attack
   THROWN_END = 0x08040D9D,  -- update function of a thrown-away weapon that disappears
   SHIELD_START = 0x0803D421,  -- first function of a shield
@@ -164,6 +172,11 @@ local GBA_O = {          -- offsets in an object
   DAMAGE = 0xAB, ELEMENT = 0xAC,
   LAMP_Y = 0xB8, BEND_Y = 0xC0,   -- start height of Lamp Burner / Bend Laser
   HITDATA = 0x08,        -- hit data is in ROM: first byte of its address
+  -- for the visible traits
+  MODE = 0x0C, UPDATE = 0x14, TILE_ADD = 0x20, PALETTE = 0x22, ANGLE = 0x24, LAYER = 0x25, PARENT = 0x28, DRAW = 0x38, SPRITES = 0x3C, SHAPE = 0x44, TILE = 0x48,
+  MIRROR = 0x4C, FRAME = 0x4E, SIZE = 0x50, ANIM = 0x70, BODY2 = 0x78, PLACE = 0x7C, OWNER = 0xB4, SOLID = 0x26, SOLID_BOX = 0x30,
+  -- parts of a slot nothing else uses: larger hit boxes and a list of sprite parts (in a spare slot), hit data, a floor's area
+  BOXES = 0x28, PARTS = 0xC0, HIT_BOX = 0xC0, AREA = 0xA0,
 }
 
 -- DS: Rockman Zero Collection / Mega Man Zero Collection. Same data in the same order, at other
@@ -181,12 +194,26 @@ local function ds_map(d)
     WPALETTE = 0x020349F4,
     -- The collection has one game code for Zero 1-4: { object, kind, slot ID } that only Zero 4 has here
     ZERO4 = { { 0x0215211C - d, 1, 1 }, { 0x02149FF8 - d, 3, 30 }, { 0x0214EE78 - d, 2, 29 } },
+    -- For the visible traits. The program code and its tables are at the same place in J and US.
+    WLIST = 0x021480D0 - d, ELIST = 0x02148154 - d, EWPOOL = 0x0214AEE0 - d, SLIST = 0x021481AC - d, SPOOL = 0x0214FCAC - d,
+    ZOBJ = zero, KEYS = 0x021452EC - d, TILEKIND = 0x02117E14 - d, TILES = 0x02118444 - d, CAMERA_Y = 0x02117E28 - d,
+    KINDS_AT = 1,
+    VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x2B * 128, SHIELD_LOADS = 0x182,
+    SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
+    NOP = 0x0200E8DB, FREE = 0x0200E8B9,             -- NOP: the end of FREE, only a return
+    DRAW_TURNED = 0x0200AF75, DRAW_SCALED = 0x0200B375,
+    NOT_SHOT = { [0x021904D4] = true, [0x02190474] = true }, THROWN_END = 0x02189FB9, SHIELD_START = 0x02186801,
+    SHIELD_OWNER = { [0] = 0x021901AC, 0x021905E8, 0x021901C4, 0x02191850, 0x02190DA8 },
+    SHIELD_COLORS = { [0] = 0x0224489C, 0x0223FCDC, 0x0224CA68, 0x0226162C, 0x02244F1C },
   }
 end
 local DS_O = {
   KIND = 0x08, FLAGS = 0x0A, UID = 0x20, X = 0x60, Y = 0x64, VX = 0x68, VY = 0x6C,
   BODY = 0x84, OPPONENT = 0x90, HP = 0xB4, OVERRIDE = 0xBA, DAMAGE = 0xBB, ELEMENT = 0xBC,
   LAMP_Y = 0xC8, BEND_Y = 0xD0, HITDATA = 0x02,
+  MODE = 0x10, UPDATE = 0x18, PICTURE_SLOT = 0x26, TILE_ADD = 0x28, PALETTE = 0x2A, ANGLE = 0x2C, LAYER = 0x2D, PARENT = 0x34, DRAW = 0x44, SPRITES = 0x48, SHAPE = 0x50, TILE = 0x54,
+  MIRROR = 0x58, FRAME = 0x5A, SIZE = 0x5C, ANIM = 0x7C, BODY2 = 0x88, PLACE = 0x8C, OWNER = 0xC4, SOLID = 0x2E, SOLID_BOX = 0x3C,
+  BOXES = 0x34, PARTS = 0xD0, HIT_BOX = 0xD0, AREA = 0xB0,
 }
 
 -- Steam: Mega Man Zero/ZX Legacy Collection (MZZXLC.exe), run from Cheat Engine. The DS version's
@@ -264,7 +291,12 @@ if memory and memory.read_u8 and event then
   M.w8  = function(a, v) memory.write_u8(a, v, BUS) end
   M.w32 = function(a, v) memory.write_u32_le(a, v & 0xFFFFFFFF, BUS) end
   M.get = function(a, n) return memory.read_bytes_as_array(a, n, BUS) end     -- a block of memory...
-  M.put = function(a, block) memory.write_bytes_as_array(a, block, BUS) end   -- ...and back
+  M.put = function(a, block)                                                  -- ...and back
+    if BUS == "System Bus" then memory.write_bytes_as_array(a, block, BUS); return end
+    for i = 1, #block, 4 do                        -- the DS ignores single bytes written to its video memory
+      memory.write_u32_le(a + i - 1, block[i] | block[i + 1] << 8 | block[i + 2] << 16 | block[i + 3] << 24, BUS)
+    end
+  end
 elseif callbacks and callbacks.add then
   host = "mgba"
   -- `emu` is nil until a game runs; the frame callback only fires while one does.
@@ -442,7 +474,7 @@ end
 -- Which trait how often: { trait, share }, ...
 local function trait_odds(w)
   local T, old = TRAITS, trait_choices(w)
-  if not A.WLIST then     -- DS, Steam. No trait: 1 in 10; 1 in 2 when there is only one to choose from
+  if not A.DRAWN then     -- DS, Steam. No trait: 1 in 10; 1 in 2 when there is only one to choose from
     local out = { { NORMAL, 1 } }
     for _, t in ipairs(old) do out[#out + 1] = { t, #old == 1 and 1 or 9 / #old } end
     return out
@@ -870,14 +902,10 @@ end
 -- No object of the game itself has that function, so forgotten copies (savestate) can be told apart.
 local V = {}
 do
-local NOP, FREE = 0x080055C1, 0x080055A5              -- update functions: do nothing / free this object
-local DRAW_TURNED, DRAW_SCALED = 0x08000409, 0x08002E69  -- draw functions
-local SLOT, KEEP_FREE = 0xEC, 6                       -- size of a slot; the game keeps this many for itself
+local KEEP_FREE = 6                                   -- the game keeps this many slots for itself
 local THROWN = 0x0A                                   -- ID of a weapon thrown away with SELECT
 local LIGHT = 0x2F                                    -- ID of the Lamp's light, shown every other frame
-local TILES_BLADE, TILES_A, TILES_B = 0x60, 0x30, 0x90   -- the blade's picture; unused tiles
-local PICTURE = 0x30 * 32                             -- bytes: 48 tiles, a blade's or Zero's picture
-local PAL_SHADOW, PAL_RED = 12, 1                     -- sprite colors: dash shadow (the game's), unused
+local PAL_RED = 1                                     -- sprite colors: a row the game does not use
 local tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
 local barrier = nil
 local attack = 0                                      -- frames since the present attack started
@@ -894,7 +922,7 @@ local function objects()
   local out, prev, a = {}, head, M.r32(head)
   while a ~= head do
     local off = a - A.WPOOL
-    if off < 0 or off % SLOT ~= 0 or off >= SLOT * A.WPOOL_N or #out >= A.WPOOL_N or M.r32(a + 4) ~= prev then
+    if off < 0 or off % A.WPOOL_SIZE ~= 0 or off >= A.WPOOL_SIZE * A.WPOOL_N or #out >= A.WPOOL_N or M.r32(a + 4) ~= prev then
       return nil
     end
     out[#out + 1] = a
@@ -905,7 +933,7 @@ local function objects()
 end
 
 local function moved(v, from, to)   -- a pointer into the object itself moves along
-  if v >= from and v < from + SLOT then return v - from + to end
+  if v >= from and v < from + A.WPOOL_SIZE then return v - from + to end
   return v
 end
 
@@ -914,22 +942,22 @@ local function take(src, record)
   local o, free = M.r32(A.WLIST + 0x10), r16(A.WLIST + 0x0A)
   if o == 0 or free < KEEP_FREE then return nil end
   local old, id, last = {}, M.r8(o + O.UID), M.r32(A.WLIST + 0x18)
-  for i = 8, SLOT - 4, 4 do old[i] = M.r32(o + i) end
+  for i = 8, A.WPOOL_SIZE - 4, 4 do old[i] = M.r32(o + i) end
   M.w32(A.WLIST + 0x10, M.r32(o))
   w16(A.WLIST + 0x0A, free - 1)
   M.w32(o, A.WLIST + 0x14); M.w32(o + 4, last)
   M.w32(last, o); M.w32(A.WLIST + 0x18, o)
-  for i = 8, SLOT - 4, 4 do M.w32(o + i, moved(record and record[i] or M.r32(src + i), src, o)) end
+  for i = 8, A.WPOOL_SIZE - 4, 4 do M.w32(o + i, moved(record and record[i] or M.r32(src + i), src, o)) end
   M.w8(o + O.UID, id)            -- belongs to the slot
   return o, old
 end
 
-local function forget_hits(o) for i = 0x80, 0x9C, 4 do M.w32(o + i, 0) end end
+local function forget_hits(o) for i = O.OPPONENT, O.OPPONENT + 0x1C, 4 do M.w32(o + i, 0) end end
 
 local function copy(src, record)
   local o, old = take(src, record)
   if not o then return nil end
-  M.w32(o + 0x14, NOP)
+  M.w32(o + O.UPDATE, A.NOP)
   forget_hits(o)
   copies[o] = old
   return o
@@ -939,12 +967,12 @@ end
 local function release(o)
   local old = copies[o]
   copies[o] = nil
-  if M.r32(o + 0x14) ~= NOP then return end
+  if M.r32(o + O.UPDATE) ~= A.NOP then return end
   if old then
-    for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50, 0x5C, 0x60, 0xA8, 0xAC }) do M.w32(o + i, old[i]) end
+    for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE, O.VX, O.VY, O.OVERRIDE - 2, O.ELEMENT }) do M.w32(o + i, old[i]) end
   end
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~7)
-  M.w32(o + 0x14, FREE)
+  M.w32(o + O.UPDATE, A.FREE)
 end
 
 local function no_damage(n) return n == 0 or n == 0xFF end
@@ -965,8 +993,8 @@ local function is_attack(a)
     and not A.NOT_SHOT[defs] and M.r8(defs) == 0 and M.r8(defs + 1) == 0
 end
 
-local function set_tile(o, tile) M.w32(o + 0x48, M.r32(o + 0x48) & ~0x3FF | tile) end
-local function tile_at(n) return A.VRAM + n * 32 end
+local function set_tile(o, tile) M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x3FF | tile) end
+local function tile_at(n) return A.VRAM + n * A.TILE_SIZE end
 local function zero_xy() return r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y) end
 
 ------------------------------------ Homing, Triple
@@ -1044,9 +1072,9 @@ end
 local function ready_swings(list)
   local out, seen = {}, {}
   for _, a in ipairs(list) do
-    if is_attack(a) and M.r8(a + O.FLAGS) & 4 == 4 and M.r8(a + 0x0C) == 1 then
+    if is_attack(a) and M.r8(a + O.FLAGS) & 4 == 4 and M.r8(a + O.MODE) == 1 then
       seen[a] = true
-      local anim, picture, s = M.r8(a + 0x70), r16(a + 0x4E), swings[a]
+      local anim, picture, s = M.r8(a + O.ANIM), r16(a + O.FRAME), swings[a]
       if not s or s.anim ~= anim or attack == 1 then s = { anim = anim, still = 0 }; swings[a] = s end
       s.still = (S.pair[S.slot].type == 6 or s.picture == picture) and s.still + 1 or 1
       s.picture = picture
@@ -1060,16 +1088,16 @@ local function ready_swings(list)
   return out
 end
 
-local next_tiles = TILES_A
+local next_tiles = nil                             -- A.TILES_A or A.TILES_B
 local function copy_swing(a)
   local o = copy(a)
   if not o then return nil end
   halve(o, damage_of(a))
   local tiles = nil
   if S.pair[S.slot].type == 7 then     -- the game loads the next picture over this one
-    tiles = S.traits[2].barrier and TILES_B or next_tiles   -- the shield is in the other place
-    next_tiles = tiles == TILES_A and TILES_B or TILES_A
-    M.put(tile_at(tiles), M.get(tile_at(TILES_BLADE), PICTURE))
+    tiles = S.traits[2].barrier and A.TILES_B or next_tiles or A.TILES_A   -- the shield is in the other place
+    next_tiles = tiles == A.TILES_A and A.TILES_B or A.TILES_A
+    M.put(tile_at(tiles), M.get(tile_at(A.TILES_BLADE), A.PICTURE))
     set_tile(o, tiles)
   end
   return o, tiles
@@ -1090,7 +1118,7 @@ local function wave_step()
   for o, w in pairs(waves) do
     w.age = w.age + 1
     -- gone at the first hit, like a bullet
-    if w.age > WAVE_FRAMES or M.r32(o + O.OPPONENT) ~= 0 or M.r32(o + 0x8C) ~= 0 then
+    if w.age > WAVE_FRAMES or M.r32(o + O.OPPONENT) ~= 0 or M.r32(o + O.OPPONENT + 12) ~= 0 then
       release(o); waves[o] = nil
     else
       M.w32(o + O.X, r32s(o + O.X) + w.speed)
@@ -1104,8 +1132,8 @@ local function spin_start(a)
   local o = copy_swing(a)
   if not o then return end
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
-  M.w32(o + 0x38, DRAW_TURNED)
-  M.w32(o + 0x44, M.r32(o + 0x44) | 0x300)
+  M.w32(o + O.DRAW, A.DRAW_TURNED)
+  M.w32(o + O.SHAPE, M.r32(o + O.SHAPE) | 0x300)
   spin = { o = o, age = 0, blade = S.pair[S.slot].type == 7, way = M.r8(o + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
 end
 local function spin_step()
@@ -1120,7 +1148,7 @@ local function spin_step()
   else x, y = spin.way * 30 * math.cos(a), spin.way * 30 * math.sin(a) end
   M.w32(o + O.X, zx + round(x * 256))
   M.w32(o + O.Y, zy + round((y - 18) * 256))
-  M.w8(o + 0x24, math.floor(-part * 256) & 0xFF)
+  M.w8(o + O.ANGLE, math.floor(-part * 256) & 0xFF)
 end
 
 ------------------------------------ Gemini
@@ -1129,18 +1157,18 @@ local DELAY = 24
 local function gemini_record(list)
   local objs = nil
   for _, a in ipairs(list) do
-    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + 9) ~= THROWN and M.r32(a + 0x14) ~= FREE then
+    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + 9) ~= THROWN and M.r32(a + O.UPDATE) ~= A.FREE then
       local t = {}
-      for i = 8, SLOT - 4, 4 do t[i] = M.r32(a + i) end
+      for i = 8, A.WPOOL_SIZE - 4, 4 do t[i] = M.r32(a + i) end
       objs = objs or {}
       objs[a] = t
     end
   end
   if not objs then return nil end
   local zero = {}
-  for i = 0x28, 0x70, 4 do zero[i] = M.r32(A.ZOBJ + i) end
-  return { objs = objs, zero = zero, flags = M.r8(A.ZOBJ + O.FLAGS), picture = M.get(A.VRAM, PICTURE),
-           blade = gemini.blade and M.get(tile_at(TILES_BLADE), PICTURE) }
+  for i = O.PARENT, O.ANIM, 4 do zero[i] = M.r32(A.ZOBJ + i) end
+  return { objs = objs, zero = zero, flags = M.r8(A.ZOBJ + O.FLAGS), picture = M.get(A.VRAM, A.PICTURE),
+           blade = gemini.blade and M.get(tile_at(A.TILES_BLADE), A.PICTURE) }
 end
 
 -- The weapon's colors as reds of the same brightness, like the dash shadow but easier to see
@@ -1155,9 +1183,9 @@ local function red_colors()
 end
 
 local function set_look(o, palette)
-  M.w8(o + 0x22, palette); M.w8(o + 0x23, palette)
-  M.w32(o + 0x48, M.r32(o + 0x48) & ~0xF000 | palette << 12)
-  M.w8(o + 0x25, 0x18)                             -- behind Zero
+  M.w8(o + O.PALETTE, palette); M.w8(o + O.PALETTE + 1, palette)
+  M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0xF000 | palette << 12)
+  M.w8(o + O.LAYER, 0x18)                             -- behind Zero
 end
 
 local function gemini_step(list, on)
@@ -1185,22 +1213,22 @@ local function gemini_step(list, on)
   red_colors()
   for i, v in pairs(f.zero) do M.w32(g.body + i, moved(v, A.ZOBJ, g.body)) end
   M.w8(g.body + O.FLAGS, f.flags & 0x10 | 0x0B)     -- shown, hits nothing
-  set_look(g.body, PAL_SHADOW)
-  set_tile(g.body, TILES_B)
-  M.put(tile_at(TILES_B), f.picture)
-  if f.blade then M.put(tile_at(TILES_A), f.blade) end
+  set_look(g.body, A.SHADOW_ROW)
+  set_tile(g.body, A.TILES_B)
+  M.put(tile_at(A.TILES_B), f.picture)
+  if f.blade then M.put(tile_at(A.TILES_A), f.blade) end
   for a, t in pairs(f.objs) do
     local o = g.parts[a] or copy(a, t)
     g.parts[a] = o
     if o then
       for i, v in pairs(t) do
         -- not: update function, slot ID, memory of its hits
-        if i ~= 0x14 and i ~= 0x1C and (i < 0x80 or i >= 0xA0) then M.w32(o + i, moved(v, a, o)) end
+        if i ~= O.UPDATE and i ~= O.UID and (i < O.OPPONENT or i >= O.OPPONENT + 0x20) then M.w32(o + i, moved(v, a, o)) end
       end
       set_look(o, PAL_RED)
-      if f.blade then set_tile(o, TILES_A) end
+      if f.blade then set_tile(o, A.TILES_A) end
       local defs = t[O.BODY]
-      halve(o, t[0xA8] >> 16 & 1 == 1 and t[0xA8] >> 24 or defs >> 24 == O.HITDATA and M.r8(defs + 3) or 0)
+      halve(o, t[O.OVERRIDE - 2] >> 16 & 1 == 1 and t[O.OVERRIDE - 2] >> 24 or defs >> 24 == O.HITDATA and M.r8(defs + 3) or 0)
     end
   end
 end
@@ -1208,25 +1236,23 @@ end
 ------------------------------------ Giant
 -- The weapon's own object is drawn larger. Its hit boxes are in ROM: larger ones go into a spare
 -- slot. The game sets a blade's hit data again every frame, so a second, unseen object carries them.
-local BOXES = 0x28                                 -- where they are in the spare slot
-local PARTS = 0xC0                                 -- ...and there a list of sprite parts, for the light
 
 -- Half of the light is the other half's picture, mirrored. The game cannot scale mirrored parts (it takes the
 -- mirror bits for the number of a scaling matrix): make a mirrored picture and a list of parts without those
 -- bits. A frame: u16 offset, u8 number of parts. A part: u16 tile, bits 10-11 mirrored, 12-13 size; s8 x, y.
 local function giant_light(a, g)
-  local n = r16(a + 0x4E)
+  local n = r16(a + O.FRAME)
   local at = g.sprites + n * 4
-  local parts, to = g.sprites + r16(at), g.boxes + PARTS
-  local count, base = math.min(8, M.r8(at + 2)), M.r32(a + 0x48) & 0x3FF
+  local parts, to = g.sprites + r16(at), g.boxes + O.PARTS
+  local count, base = math.min(8, M.r8(at + 2)), M.r32(a + O.TILE) & 0x3FF
   M.w32(to, n * 4 + 4 | count << 16)
   for i = 0, count - 1 do
     local p = M.r32(parts + i * 4)
     if p & 0x800 ~= 0 and p & 0xC000 == 0 then     -- a square one, upside down
-      local w, from, up = 1 << (p >> 12 & 3), base + (p & 0x3FF), TILES_B
+      local w, from, up = 1 << (p >> 12 & 3), base + (p & 0x3FF), A.TILES_B
       for t = 0, g.age < 4 and w * w - 1 or -1 do
         for y = 0, 7 do
-          M.w32(tile_at(up + (w - 1 - t // w) * w + t % w) + (7 - y) * 4, M.r32(tile_at(from + t) + y * 4))
+          M.w32(tile_at(up) + ((w - 1 - t // w) * w + t % w) * 32 + (7 - y) * 4, M.r32(tile_at(from) + t * 32 + y * 4))
         end
       end
       p = p & ~0xFFF | up - base
@@ -1234,19 +1260,19 @@ local function giant_light(a, g)
     M.w32(to + 4 + i * 4, p)
   end
   -- The game sets the light's own list again every frame: hide that light and show a copy with our list.
-  M.w32(a + 0x44, g.shape & ~0x300 | 0x200)
+  M.w32(a + O.SHAPE, g.shape & ~0x300 | 0x200)
   g.hitter = g.hitter or copy(a)
   local o = g.hitter
   if not o then return end
-  M.w32(o + 0x3C, to - n * 4)                      -- the game looks there for frame n
-  M.w32(o + 0x38, DRAW_SCALED)
-  M.w32(o + 0x44, g.shape | 0x300)
-  M.w8(o + 0x0B, g.b | 1); M.w8(o + 0x24, 0)
-  w16(o + 0x50, round(g.size * 256)); w16(o + 0x52, round(g.size * 256))
+  M.w32(o + O.SPRITES, to - n * 4)                      -- the game looks there for frame n
+  M.w32(o + O.DRAW, A.DRAW_SCALED)
+  M.w32(o + O.SHAPE, g.shape | 0x300)
+  M.w8(o + 0x0B, g.b | 1); M.w8(o + O.ANGLE, 0)
+  w16(o + O.SIZE, round(g.size * 256)); w16(o + O.SIZE + 2, round(g.size * 256))
   -- the light starts some way in front of its object, and that way grows too: move it back to the lamp
   local back = round((g.size - 1) * 20 * 256)
   M.w32(o + O.X, r32s(a + O.X) - (M.r8(a + O.FLAGS) & 0x10 ~= 0 and back or -back)); M.w32(o + O.Y, M.r32(a + O.Y))
-  M.w32(o + 0x48, M.r32(a + 0x48)); M.w8(o + 0x4C, M.r8(a + 0x4C))
+  M.w32(o + O.TILE, M.r32(a + O.TILE)); M.w8(o + O.MIRROR, M.r8(a + O.MIRROR))
   M.w8(o + O.FLAGS, M.r8(a + O.FLAGS) & ~4 | 0x40)   -- flickers with it, hits nothing
   g.age = g.age + 1
 end
@@ -1256,10 +1282,10 @@ local function giant_end(a, live)
   if g.boxes and copies[g.boxes] then release(g.boxes) end
   if g.hitter and copies[g.hitter] then release(g.hitter) end
   if live then                                     -- the slot: as it was
-    M.w32(a + 0x38, g.draw); M.w32(a + 0x44, g.shape)
+    M.w32(a + O.DRAW, g.draw); M.w32(a + O.SHAPE, g.shape)
     M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~0x40); M.w8(a + 0x0B, g.b)
-    w16(a + 0x50, 0x100); w16(a + 0x52, 0x100)
-    if M.r32(a + O.BODY) >> 24 == 2 then M.w32(a + O.BODY, g.defs) end
+    w16(a + O.SIZE, 0x100); w16(a + O.SIZE + 2, 0x100)
+    if g.boxes and M.r32(a + O.BODY) == g.boxes + O.BOXES then M.w32(a + O.BODY, g.defs) end
   end
 end
 
@@ -1269,20 +1295,20 @@ local function giant_step(list, size)
     local g = giants[a]
     if g and M.r8(a + 9) ~= g.id then g = giant_end(a) end   -- the slot has a new object, with its own values
     -- the Lamp: only its light (the lamp itself has the last weapon's hit data in its first frame)
-    if (size and is_attack(a) and M.r8(a + 0x0C) == 1 and (not lamp or M.r8(a + 9) == LIGHT)) or (g and M.r8(a + 0x0C) == 1 and not copies[a]) then
+    if (size and is_attack(a) and M.r8(a + O.MODE) == 1 and (not lamp or M.r8(a + 9) == LIGHT)) or (g and M.r8(a + O.MODE) == 1 and not copies[a]) then
       seen[a] = true
       local defs = M.r32(a + O.BODY)
       if not g then
-        g = { draw = M.r32(a + 0x38), shape = M.r32(a + 0x44), b = M.r8(a + 0x0B), defs = defs,
-              sprites = M.r32(a + 0x3C), age = 0, id = M.r8(a + 9) }
+        g = { draw = M.r32(a + O.DRAW), shape = M.r32(a + O.SHAPE), b = M.r8(a + 0x0B), defs = defs,
+              sprites = M.r32(a + O.SPRITES), age = 0, id = M.r8(a + 9) }
         g.boxes = copy(a)
         if not g.boxes then return end
         M.w8(g.boxes + O.FLAGS, 0)
         M.w8(g.boxes + O.KIND, 0)
         giants[a] = g
         if M.r8(a + 9) ~= LIGHT then
-          M.w32(a + 0x38, DRAW_SCALED)
-          M.w32(a + 0x44, g.shape | 0x300)
+          M.w32(a + O.DRAW, A.DRAW_SCALED)
+          M.w32(a + O.SHAPE, g.shape | 0x300)
           M.w8(a + 0x0B, g.b | 1)
         end
       end
@@ -1290,12 +1316,12 @@ local function giant_step(list, size)
       g.size = size
       if M.r8(a + 9) == LIGHT then giant_light(a, g); goto next end
       M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) | 0x40)
-      if blade then M.w8(a + 0x24, 0) end           -- another number there, it would tilt the blade
-      w16(a + 0x50, round(size * 256)); w16(a + 0x52, round(size * 256))
+      if blade then M.w8(a + O.ANGLE, 0) end           -- another number there, it would tilt the blade
+      w16(a + O.SIZE, round(size * 256)); w16(a + O.SIZE + 2, round(size * 256))
       local hits = M.r8(a + O.FLAGS) & 4 == 4
-      if hits and defs >> 24 == O.HITDATA and not A.NOT_SHOT[defs] then
+      if hits and defs >> 24 == O.HITDATA and defs ~= g.boxes + O.BOXES and not A.NOT_SHOT[defs] then
         g.defs = defs
-        local to = g.boxes + BOXES
+        local to = g.boxes + O.BOXES
         for b = 0, math.min(7, M.r8(defs + 0x0B)) do
           for i = 0, 12, 4 do M.w32(to + b * 24 + i, M.r32(defs + b * 24 + i)) end
           for i = 16, 22, 2 do
@@ -1323,9 +1349,9 @@ end
 ------------------------------------ Orbit
 local ORBIT_FRAMES, ORBIT_ROUND = 80, 40
 local function orbit_end()
-  if orbit and M.r32(orbit.o + 0x14) == NOP then   -- disappear as the game does it, without an explosion
-    M.w8(orbit.o + 0x0C, 2)
-    M.w32(orbit.o + 0x14, A.THROWN_END)
+  if orbit and M.r32(orbit.o + O.UPDATE) == A.NOP then   -- disappear as the game does it, without an explosion
+    M.w8(orbit.o + O.MODE, 2)
+    M.w32(orbit.o + O.UPDATE, A.THROWN_END)
   end
   if orbit then copies[orbit.o] = nil end
   orbit = nil
@@ -1333,10 +1359,10 @@ end
 local function orbit_step(list, on)
   if on and not orbit then
     for _, a in ipairs(list) do
-      if M.r8(a + 9) == THROWN and M.r8(a + O.FLAGS) & 5 == 5 and M.r8(a + 0x0C) == 1 and not copies[a] then
+      if M.r8(a + 9) == THROWN and M.r8(a + O.FLAGS) & 5 == 5 and M.r8(a + O.MODE) == 1 and not copies[a] then
         orbit = { o = a, age = 0, way = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
         copies[a] = {}
-        M.w32(a + 0x14, NOP)
+        M.w32(a + O.UPDATE, A.NOP)
         break
       end
     end
@@ -1347,15 +1373,14 @@ local function orbit_step(list, on)
   local a, zx, zy = orbit.age / ORBIT_ROUND * 2 * math.pi, zero_xy()
   M.w32(orbit.o + O.X, zx + round(orbit.way * 38 * math.cos(a) * 256))
   M.w32(orbit.o + O.Y, zy + round((34 * math.sin(a) - 20) * 256))
-  M.w8(orbit.o + 0x24, orbit.age * 12 & 0xFF)
+  M.w8(orbit.o + O.ANGLE, orbit.age * 12 & 0xFF)
 end
 
 ------------------------------------ Barrier
 -- The second weapon, a shield, floats in front of Zero while he uses the first one. The game's own start function makes it: that one
 -- loads the picture and the hit area of the shield its owner holds, so for START frames the owner is a
 -- place in the ROM that looks like a Zero with this shield. Then the shield only follows Zero.
-local START, SHIELD = 2, 0x02                      -- its picture comes to TILES_A, at most 28 tiles
-local ROWS = { 3, 4, 6, 7, 1 }                     -- sprite colors that are free most of the time
+local START, SHIELD = 2, 0x02                      -- its picture comes to A.TILES_A, at most 28 tiles
 local function row_colors(row) return A.WPALETTE + (row - 2) * 32 end
 
 -- The shield keeps its own colors. The game may load others into the row it uses: then it takes the next one.
@@ -1379,40 +1404,52 @@ local function shield_colors(b)
     local o = 0x07000000 + i * 8
     if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
   end
-  if b.row and b.moves < #ROWS then used[b.row] = true end
-  for _, row in ipairs(ROWS) do
+  if b.row and b.moves < #A.SHIELD_ROWS then used[b.row] = true end
+  for _, row in ipairs(A.SHIELD_ROWS) do
     if not used[row] then b.row = row; break end
   end
-  b.row, b.moves = b.row or ROWS[1], b.moves + 1
+  b.row, b.moves = b.row or A.SHIELD_ROWS[1], b.moves + 1
   for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, b.colors[i]) end
-  M.w8(b.o + 0x22, b.row); M.w8(b.o + 0x23, b.row)
-  M.w32(b.o + 0x48, M.r32(b.o + 0x48) & ~0xF000 | b.row << 12)
+  M.w8(b.o + O.PALETTE, b.row); M.w8(b.o + O.PALETTE + 1, b.row)
+  M.w32(b.o + O.TILE, M.r32(b.o + O.TILE) & ~0xF000 | b.row << 12)
 end
 local function barrier_step(on)
   if not on then return end                        -- a new draw has ended the old one
   local right, zx, zy = M.r8(A.ZOBJ + O.FLAGS) & 0x10, zero_xy()
   if not barrier then
     local empty = {}
-    for i = 8, SLOT - 4, 4 do empty[i] = 0 end
+    for i = 8, A.WPOOL_SIZE - 4, 4 do empty[i] = 0 end
     local o = copy(A.ZOBJ, empty)
     if not o then return end
     M.w8(o + O.KIND, 1); M.w8(o + 9, SHIELD); M.w8(o + O.FLAGS, right)
-    M.w32(o + 0x7C, o + O.X)
+    M.w32(o + O.PLACE, o + O.X)
     M.w32(o + O.X, zx); M.w32(o + O.Y, zy)
-    M.w32(o + 0xB4, A.SHIELD_OWNER[S.pair[2].item])
-    M.w32(o + 0x14, A.SHIELD_START)
+    M.w32(o + O.OWNER, A.SHIELD_OWNER[S.pair[2].item])
     barrier = { o = o, age = 0, moves = 0 }
+    if A.SHIELD_LOADS then                         -- DS: the picture always goes to the blade's place
+      M.w8(o + 0x0B, 4); w16(o + O.PICTURE_SLOT, A.SHIELD_LOADS)
+      barrier.blade = M.get(tile_at(A.TILES_BLADE), A.PICTURE)
+    else
+      w16(o + O.TILE_ADD, A.TILES_A - A.SHIELD_TILES)
+    end
+    M.w32(o + O.UPDATE, A.SHIELD_START)
     return
   end
   local o = barrier.o
   barrier.age = barrier.age + 1
   if barrier.age < START then return end
   if barrier.age == START then
-    M.w32(o + 0x14, NOP)
-    M.w32(o + 0xB4, A.ZOBJ)
+    M.w32(o + O.UPDATE, A.NOP)
+    M.w32(o + O.OWNER, A.ZOBJ)
+    if barrier.blade then                          -- take the shield's picture away from there
+      M.put(tile_at(A.TILES_A), M.get(tile_at(A.TILES_BLADE), A.PICTURE))
+      M.put(tile_at(A.TILES_BLADE), barrier.blade)
+      barrier.blade = nil
+      set_tile(o, A.TILES_A)
+    end
   end
   shield_colors(barrier)
-  M.w8(o + 0x0C, 1)
+  M.w8(o + O.MODE, 1)
   M.w8(o + O.FLAGS, right | 0x0F)
   -- Giant: drawn larger, and its two areas (blocking, touching) larger, in a spare slot
   local size, out = S.traits[2].size, 17
@@ -1422,43 +1459,42 @@ local function barrier_step(on)
     local b = barrier.boxes
     if b then
       M.w8(b + O.FLAGS, 0); M.w8(b + O.KIND, 0)
-      for i = 0, 44, 4 do M.w32(b + BOXES + i, M.r32(barrier.defs + i)) end
+      for i = 0, 44, 4 do M.w32(b + O.BOXES + i, M.r32(barrier.defs + i)) end
       for i = 16, 40, 24 do
-        for k = i, i + 6, 2 do w16(b + BOXES + k, s16(barrier.defs + k) * size) end
+        for k = i, i + 6, 2 do w16(b + O.BOXES + k, s16(barrier.defs + k) * size) end
       end
     end
   end
   if size then
     local b = barrier.boxes
-    M.w32(o + O.BODY, b and b + BOXES or barrier.defs)
-    M.w32(o + 0x78, b and b + BOXES + 24 or barrier.defs + 24)
+    M.w32(o + O.BODY, b and b + O.BOXES or barrier.defs)
+    M.w32(o + O.BODY2, b and b + O.BOXES + 24 or barrier.defs + 24)
     if b then
       out = 27
-      M.w32(o + 0x38, DRAW_SCALED); M.w32(o + 0x44, M.r32(o + 0x44) | 0x300); M.w8(o + 0x0B, M.r8(o + 0x0B) | 1)
-      M.w8(o + 0x24, 0)
+      M.w32(o + O.DRAW, A.DRAW_SCALED); M.w32(o + O.SHAPE, M.r32(o + O.SHAPE) | 0x300); M.w8(o + 0x0B, M.r8(o + 0x0B) | 1)
+      M.w8(o + O.ANGLE, 0)
       M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
-      w16(o + 0x50, round(size * 256)); w16(o + 0x52, round(size * 256))
+      w16(o + O.SIZE, round(size * 256)); w16(o + O.SIZE + 2, round(size * 256))
     end
   end
   M.w32(o + O.X, zx + (right ~= 0 and out or -out) * 256)
   M.w32(o + O.Y, zy - 21 * 256)
-  M.w32(o + 0x48, M.r32(o + 0x48) & ~0x100000 | (right ~= 0 and 0x100000 or 0))
-  M.w8(o + 0x4C, M.r8(o + 0x4C) & ~1 | (right ~= 0 and 1 or 0))
+  M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x100000 | (right ~= 0 and 0x100000 or 0))
+  M.w8(o + O.MIRROR, M.r8(o + O.MIRROR) & ~1 | (right ~= 0 and 1 or 0))
 end
 
 ------------------------------------ Recoil, Reflect
 -- An unseen object that hits enemies; its hit data (as a blade's) is in a part of the slot nothing else uses.
 do
-local HIT_BOX = 0xC0
 local function new_hitter(shield, damage, width, height)
   local o = copy(shield)
   if not o then return nil end
-  local to = o + HIT_BOX
+  local to = o + O.HIT_BOX
   M.w32(to, damage << 24 | 0x010000); M.w32(to + 4, 0x01000000); M.w32(to + 8, 0x01000000)
   M.w32(to + 12, 1); M.w32(to + 16, 0); M.w32(to + 20, height << 16 | width)
   M.w8(o + 9, 0x20)
-  M.w32(o + O.BODY, to); M.w32(o + 0x78, to)
-  M.w32(o + 0xA8, 0); M.w32(o + 0xAC, 0)
+  M.w32(o + O.BODY, to); M.w32(o + O.BODY2, to)
+  M.w32(o + O.OVERRIDE - 2, 0); M.w32(o + O.ELEMENT, 0)
   M.w8(o + O.FLAGS, 4)
   return o
 end
@@ -1494,7 +1530,7 @@ function V.recoil_step(list, damage)
     local own = M.r32(shield + O.OPPONENT)
     if pool_enemy(own) and M.r8(own + 0x18) & 1 == 1 then
       M.w8(own + 0x22, 0)
-    elseif own == A.BOSS + O.BODY and M.r8(shield + 0x8C) & 4 == 4 then   -- hit in this frame
+    elseif own == A.BOSS + O.BODY and M.r8(shield + O.OPPONENT + 12) & 4 == 4 then   -- hit in this frame
       M.w8(own + 0x20, 0); M.w8(own + 0x22, 0)
     end
   end
@@ -1554,7 +1590,7 @@ function V.reflect_step(shield)
         if o then
           reflect.back[a] = { o = o, x = x, y = y, vx = -vx * BACK_SPEED, vy = -vy * BACK_SPEED, age = 0, defs = defs }
           M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) ~ 0x10)             -- looks the other way
-          M.w32(a + 0x48, M.r32(a + 0x48) ~ 0x100000); M.w8(a + 0x4C, M.r8(a + 0x4C) ~ 1)
+          M.w32(a + O.TILE, M.r32(a + O.TILE) ~ 0x100000); M.w8(a + O.MIRROR, M.r8(a + O.MIRROR) ~ 1)
         end
       end
     end
@@ -1564,7 +1600,7 @@ function V.reflect_step(shield)
     b.age = b.age + 1
     local there = live[a] and M.r8(a + O.FLAGS) & 1 == 1 and M.r32(a + O.BODY) == b.defs
     if not there or not copies[b.o] or b.age > BACK_FRAMES or M.r32(b.o + O.OPPONENT) ~= 0 then
-      if there then M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~7); M.w32(a + 0x14, FREE) end
+      if there then M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~7); M.w32(a + O.UPDATE, A.FREE) end
       if copies[b.o] then release(b.o) end
       reflect.back[a] = nil
     else
@@ -1581,8 +1617,7 @@ end
 -- R puts the floating shield in front of Zero (in the air: under him). When he stands on it, it flies. What he stands
 -- on is an unseen object in the game's list of solid objects; the game itself lets him stand on it and carries him.
 (function()   -- a function, because Lua allows only 200 local names in one
-local SOLID, SOLID_N, SOLID_ID = 0xC4, 22, 0xFF       -- size, number, our ID
-local AREA = 0xA0                                     -- unused part of the slot: x, y, width, height
+local SOLID_N, SOLID_ID = 22, 0xFF                   -- number, our ID
 local WAIT, FLY, SPEED, HALF = 90, 600, 896, 15 * 256 -- frames it stays without Zero, frames it flies, 3.5 px per frame, half its width
 local CLIMB = 256                                     -- up and down, 1 px per frame
 local AT_WALL, BLINK = 60, 30                         -- frames it stays at a wall; frames it blinks at the end of a flight
@@ -1593,7 +1628,7 @@ local carpet, used, switch = nil, false, nil
 -- Is there a wall, floor or ceiling of the stage at x, y? Slopes count as whole blocks. nil: can't tell
 local function block(x, y, thin)                    -- thin: floors open from below count too
   local wide, kinds, tx, ty = r16(A.TILES), M.r32(A.TILEKIND), x >> 12, y >> 12
-  if wide == 0 or wide > 1905 or kinds >> 25 ~= 4 or tx < 0 or ty < 0 or tx >= wide or 2 * (wide * ty + tx) >= 178200 then return nil end
+  if wide == 0 or wide > 1905 or kinds >> 25 ~= A.KINDS_AT or tx < 0 or ty < 0 or tx >= wide or 2 * (wide * ty + tx) >= 178200 then return nil end
   local kind = r16(kinds + 2 * r16(A.TILES + 4 + 2 * (wide * ty + tx)))
   return kind & 15 ~= 0 and (kind & 0x8000 == 0 or thin and kind & 15 ~= 15)
 end
@@ -1606,28 +1641,28 @@ local function solids()
   local out, prev, a = {}, head, M.r32(head)
   while a ~= head do
     local off = a - A.SPOOL
-    if off < 0 or off % SOLID ~= 0 or off >= SOLID * SOLID_N or #out >= SOLID_N or M.r32(a + 4) ~= prev then return nil end
+    if off < 0 or off % A.EPOOL_SIZE ~= 0 or off >= A.EPOOL_SIZE * SOLID_N or #out >= SOLID_N or M.r32(a + 4) ~= prev then return nil end
     out[#out + 1] = a
     prev, a = a, M.r32(a)
   end
   if M.r32(A.SLIST + 0x18) ~= prev or #out + r16(A.SLIST + 0x0A) ~= SOLID_N then return nil end
   return out
 end
-local function ours(a) return M.r32(a + 0x14) == NOP and M.r8(a + 9) == SOLID_ID end
+local function ours(a) return M.r32(a + O.UPDATE) == A.NOP and M.r8(a + 9) == SOLID_ID end
 
 local function new_floor(x, y)
   local o, free = M.r32(A.SLIST + 0x10), r16(A.SLIST + 0x0A)
   if not solids() or o == 0 or free < 4 then return nil end
   local old, id, last = {}, M.r8(o + O.UID), M.r32(A.SLIST + 0x18)
   M.w32(A.SLIST + 0x10, M.r32(o)); w16(A.SLIST + 0x0A, free - 1)
-  for i = 8, SOLID - 4, 4 do old[i] = M.r32(o + i); M.w32(o + i, 0) end
+  for i = 8, A.EPOOL_SIZE - 4, 4 do old[i] = M.r32(o + i); M.w32(o + i, 0) end
   M.w32(o, A.SLIST + 0x14); M.w32(o + 4, last)
   M.w32(last, o); M.w32(A.SLIST + 0x18, o)
   M.w8(o + O.UID, id); M.w8(o + O.KIND, 6); M.w8(o + 9, SOLID_ID)
-  M.w8(o + 0x0C, 1); M.w32(o + 0x14, NOP)
-  w16(o + 0x26, 0x8001)                              -- solid from above only
-  M.w32(o + 0x30, o + AREA)
-  w16(o + AREA + 2, 4 * 256); w16(o + AREA + 4, 2 * HALF); w16(o + AREA + 6, 8 * 256)
+  M.w8(o + O.MODE, 1); M.w32(o + O.UPDATE, A.NOP)
+  w16(o + O.SOLID, 0x8001)                              -- solid from above only
+  M.w32(o + O.SOLID_BOX, o + O.AREA)
+  w16(o + O.AREA + 2, 4 * 256); w16(o + O.AREA + 4, 2 * HALF); w16(o + O.AREA + 6, 8 * 256)
   M.w32(o + O.X, x); M.w32(o + O.Y, y)
   M.w8(o + 0x0B, 8)                                  -- something to stand on
   return o, old
@@ -1638,11 +1673,11 @@ local function remove_floor(o, old)
   if not ours(o) then return end
   if old then
     local id = M.r8(o + O.UID)
-    for i = 8, SOLID - 4, 4 do M.w32(o + i, old[i]) end
+    for i = 8, A.EPOOL_SIZE - 4, 4 do M.w32(o + i, old[i]) end
     M.w8(o + O.UID, id); M.w8(o + O.KIND, 6)
   end
   M.w8(o + O.FLAGS, 0); M.w8(o + 0x0B, 0)
-  M.w32(o + 0x14, FREE)
+  M.w32(o + O.UPDATE, A.FREE)
 end
 
 function V.carpet_forget() carpet, used, switch = nil, false, nil end
@@ -1688,7 +1723,7 @@ function V.carpet_step(shield)
   if not c then return end
   if not c.look then
     c.look, c.flags2 = {}, M.r8(shield + 0x0B)
-    for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50 }) do c.look[i] = M.r32(shield + i) end
+    for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE }) do c.look[i] = M.r32(shield + i) end
   end
   c.age = c.age + 1
   local on = walks and math.abs(zy - c.y) < 640 and math.abs(zx - c.x) < HALF + 6 * 256
@@ -1726,14 +1761,14 @@ function V.carpet_step(shield)
   M.w32(c.o + O.X, c.x); M.w32(c.o + O.Y, c.y)
   local lies = LIES[S.pair[2].item]
   M.w32(shield + O.X, c.x); M.w32(shield + O.Y, c.y + lies[2] * 256)
-  M.w32(shield + 0x38, DRAW_SCALED); M.w32(shield + 0x44, M.r32(shield + 0x44) | 0x300)
-  w16(shield + 0x50, 256); w16(shield + 0x52, 256)
+  M.w32(shield + O.DRAW, A.DRAW_SCALED); M.w32(shield + O.SHAPE, M.r32(shield + O.SHAPE) | 0x300)
+  w16(shield + O.SIZE, 256); w16(shield + O.SIZE + 2, 256)
   M.w8(shield + 0x0B, M.r8(shield + 0x0B) | 1)
-  M.w8(shield + 0x24, lies[1])
+  M.w8(shield + O.ANGLE, lies[1])
   local ends = c.fly and (FLY - c.fly < (c.wall and AT_WALL + 1 or BLINK) or WAIT - c.off < BLINK)
   local gone = ends and c.fly % 8 >= 4
   M.w8(shield + O.FLAGS, gone and 0x5E or 0x5F)       -- the same way round for left and right; blinks
-  M.w32(shield + 0x48, M.r32(shield + 0x48) | 0x100000); M.w8(shield + 0x4C, M.r8(shield + 0x4C) | 1)
+  M.w32(shield + O.TILE, M.r32(shield + O.TILE) | 0x100000); M.w8(shield + O.MIRROR, M.r8(shield + O.MIRROR) | 1)
 end
 end)()
 
@@ -1754,7 +1789,7 @@ local function end_copies(list, paused)             -- paused: the carpet waits 
   orbit_end()
   if paused then V.carpet_pause() else V.carpet_end(barrier and live[barrier.o] and barrier.o); V.carpet_forget() end
   V.recoil = nil
-  if barrier and live[barrier.o] then M.w32(barrier.o + 0x14, NOP) end   -- also in its first frames
+  if barrier and live[barrier.o] then M.w32(barrier.o + O.UPDATE, A.NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
   tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
 end
@@ -1787,7 +1822,7 @@ function V.step()
   -- Ours are the ones that still do nothing and are in the list; others of that kind are left over
   -- from a savestate.
   local idle = {}
-  for _, a in ipairs(list) do if M.r32(a + 0x14) == NOP then idle[a] = true end end
+  for _, a in ipairs(list) do if M.r32(a + O.UPDATE) == A.NOP then idle[a] = true end end
   if barrier and barrier.age < START then idle[barrier.o] = true end
   for o in pairs(copies) do if not idle[o] then copies[o] = nil end end
   for a in pairs(idle) do if not copies[a] then release(a) end end
