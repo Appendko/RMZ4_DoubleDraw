@@ -727,8 +727,8 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Shields** (a real enemy shot aimed at Zero): without a shield 4 damage; Barrier, Giant and a held shield 0; Reflect sends it back, 8 to the enemy.
 - **Recoil:** all five shields 8 and a push of 30 px, nothing when only held; 4 on J bosses in three of four fights and US bosses in four of six
   (in the others no weapon of the test reached the boss).
-- **Found: a parry can hit twice** (8 in two frames in a row) on some enemies, also on GBA J (IDs 0B and 2B). Fixed on the DS only
-  (PARRY_ONCE); GBA is unchanged and waits for a decision.
+- **Found: a parry can hit twice** (8 in two frames in a row) on some enemies, also on GBA J (IDs 0B and 2B). Fixed on the DS and
+  on GBA (PARRY_ONCE): the same test on GBA J in 14 places gives 8 instead of 16 on those two, nothing else changed.
 - **Carpet:** J 22 and US 10 rides, up, down, jumps, dash jump, ceilings, pause, re-draw, savestate, R again, death: lists right, no script errors.
 - **Carpet's red shadows and dust** (added after the merge): J and US, right and left: they look right, at least 20 weapon slots and 56 effect
   slots stayed free. Random play with Carpet only, J 5000 and US 4500 frames: lists right (the effect list too), no script errors.
