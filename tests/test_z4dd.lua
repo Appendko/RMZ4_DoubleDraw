@@ -907,6 +907,7 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   check(D.holding(S.pair[1]), code .. ": weapon written")
   check(r8(Z + 0xD1) == S.pair[1].type and r8(Z + 0xEF) == 2 and r8(Z + 0xF6) == 0xFF, code .. ": sub weapon, attack C, ammo")
   check(r8(Z + 0xCF) == 0 and r8(D.RECIPES) == 0x0F, code .. ": free sub-tank and recipes")
+  S.traits = { Z4DD.normal, Z4DD.normal }          -- R does not switch to a floating shield
   w8(Z + 0xF0, 1); D.step(10)
   check(S.slot == 2 and D.holding(S.pair[2]), code .. ": R switches")
   D.step(120); check(S.rolls == 1, code .. ": new draw after PERIOD")
