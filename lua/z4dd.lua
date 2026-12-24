@@ -720,8 +720,15 @@ local function traits_step()
 end
 
 -- Give the weapon's palette the color of its trait: each color keeps its brightness.
-local function tinted_color(v, color)
-  local light = math.min(31, ((v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31)) / 8)
+-- keep_white (Lamp): the whiter a bright color was, the whiter it stays, or its light would be one flat color.
+local function tinted_color(v, color, keep_white)
+  local r, g, b = v & 31, v >> 5 & 31, v >> 10 & 31
+  local light = math.min(31, (r * 3 + g * 6 + b) / 8)
+  local most = math.max(r, g, b)
+  if keep_white and most >= 24 then
+    local white = math.min(r, g, b) / most
+    color = { color[1] + (1 - color[1]) * white, color[2] + (1 - color[2]) * white, color[3] + (1 - color[3]) * white }
+  end
   return math.floor(light * color[1]) | math.floor(light * color[2]) << 5 | math.floor(light * color[3]) << 10
 end
 
@@ -729,13 +736,14 @@ end
 -- anything that is not our color is one of those.
 local own_color, our_color = {}, {}
 local function tint_step(color)
+  local lamp = S.pair[S.slot].id == "0312"
   for i = 1, 15 do
     local a = A.WPALETTE + i * 2
     local v = r16(a)
     if v ~= our_color[i] then own_color[i] = v end
     local want = own_color[i]
     if color then
-      want = tinted_color(want, color)
+      want = tinted_color(want, color, lamp)
       our_color[i] = want
     else
       our_color[i] = nil

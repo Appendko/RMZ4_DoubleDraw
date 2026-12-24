@@ -464,7 +464,8 @@ check(pal(1) == 0x7FFF, "TRAIT_COLOR off: no color change")
 use("0312", T.rgb)
 local colors, rgb_seen = {}, 0
 for _ = 1, 60 do
-  set_pal(1, 0x7FFF); step(1)
+  set_pal(1, 31 | 31 << 5); set_pal(2, 0x7FFF); step(1)   -- yellow, white
+  if pal(2) ~= 0x7FFF then check(false, "Lamp: the white core of the light stays white") end
   local want = ({ [31] = 2, [31 | 31 << 5] = 1, [31 << 5] = 1, [31 << 10] = 3 })[pal(1)]
   if want then check(T.rgb.element == want, "RGB: the element goes with the color") end
   if not colors[pal(1)] then colors[pal(1)] = true; rgb_seen = rgb_seen + 1 end
