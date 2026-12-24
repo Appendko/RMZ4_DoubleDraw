@@ -233,7 +233,7 @@ Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the s
 | Zero: tanks, weapon type/sub/item | 130, 134 135 137 |
 | Zero: attack, switch, ammo, display, ready | 153 154 15A 16E 174 |
 
-### Steam: for the visible traits (2.0, read offline from a snapshot, never written)
+### Steam: for the visible traits (2.0, read offline; lists, floors, block kinds, camera and buttons checked in the game)
 
 | What | Address |
 |---|---|
@@ -245,7 +245,7 @@ Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the s
 | Stage width, then the block numbers from +4 (u16) | 1425E8E20 |
 | Pointer to the kinds of the blocks | 1425E87E0 |
 | Camera x, y | 1425E8800, 1425E8804 |
-| Held buttons (guess: next to the stage number as on GBA/DS) | 1423FE6C4 |
+| Held buttons (Zero +28A): up 10, right 20, down 40 | 14254138A |
 
 | Object field | Offset |
 |---|---|

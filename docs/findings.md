@@ -781,3 +781,14 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Conclusion:** traits that move or copy objects (Homing, Triple, Orbit, Gemini, Reflect, Carpet...) look possible with the same method. Traits that
   need pictures or scaling (Giant, Wave, Spin, shield tints) need more: the picture memory, draw functions for scaling and the shields' colors were not found.
 - **Not proved:** nothing was written to the game. First test: one harmless object in a new game.
+
+## 2026-12-24: Steam: first writes to the object lists (new game, save restored)
+- **Offline guesses checked:** all seven lists consistent; kinds of the blocks 2000 of 2000 as on GBA; camera right. The guess for the held buttons was
+  wrong: they are at 14254138A (Zero +28A), up 10, right 20, down 40.
+- **Triple:** two copies of the flying shot, moved by hand every frame: Beam Shot seen as three beams in a picture, lists right in every frame, the game frees
+  the copies. The gun is an object of its own (id 03, stays at the muzzle); the flying shot is another one, born about 5 frames later.
+- **Carpet:** a floor object made by hand (flag +13 = 10, u16 +40 = 8001, box pointer +58, update function = only a return): Zero jumps through it from
+  below, stands on it, and the game carries him. 150 frames right, left, up and down: never more than 2 pixels off.
+- **Buster:** after one copied buster shot the buster did not fire any more (8 tries). Cause not proved; the randomizer never uses the buster.
+- **Functions seen:** shield raised 140450B70, shield put away 14046F360 (guess), effects of a dash 02 05 06.
+- **Not tested:** hits by copies, bosses, long play, pictures and scaling. The game did not crash in about 30 minutes.
