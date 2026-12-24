@@ -174,7 +174,7 @@ local GBA_O = {          -- offsets in an object
   HITDATA = 0x08,        -- hit data is in ROM: first byte of its address
   -- for the visible traits
   MODE = 0x0C, UPDATE = 0x14, TILE_ADD = 0x20, PALETTE = 0x22, ANGLE = 0x24, LAYER = 0x25, PARENT = 0x28, DRAW = 0x38, SPRITES = 0x3C, SHAPE = 0x44, TILE = 0x48,
-  MIRROR = 0x4C, FRAME = 0x4E, SIZE = 0x50, ANIM = 0x70, BODY2 = 0x78, PLACE = 0x7C, OWNER = 0xB4, SOLID = 0x26, SOLID_BOX = 0x30,
+  MIRROR = 0x4C, FRAME = 0x4E, SIZE = 0x50, ANIM = 0x70, BODY2 = 0x78, PLACE = 0x7C, OWNER = 0xB4, SOLID = 0x26, SOLID_FLAG = 8, SOLID_BOX = 0x30,
   -- parts of a slot nothing else uses: larger hit boxes and a list of sprite parts (in a spare slot), hit data, a floor's area
   BOXES = 0x28, PARTS = 0xC0, HIT_BOX = 0xC0, AREA = 0xA0,
 }
@@ -212,7 +212,7 @@ local DS_O = {
   BODY = 0x84, OPPONENT = 0x90, HP = 0xB4, OVERRIDE = 0xBA, DAMAGE = 0xBB, ELEMENT = 0xBC,
   LAMP_Y = 0xC8, BEND_Y = 0xD0, HITDATA = 0x02,
   MODE = 0x10, UPDATE = 0x18, PICTURE_SLOT = 0x26, TILE_ADD = 0x28, PALETTE = 0x2A, ANGLE = 0x2C, LAYER = 0x2D, PARENT = 0x34, DRAW = 0x44, SPRITES = 0x48, SHAPE = 0x50, TILE = 0x54,
-  MIRROR = 0x58, FRAME = 0x5A, SIZE = 0x5C, ANIM = 0x7C, BODY2 = 0x88, PLACE = 0x8C, OWNER = 0xC4, SOLID = 0x2E, SOLID_BOX = 0x3C,
+  MIRROR = 0x58, FRAME = 0x5A, SIZE = 0x5C, ANIM = 0x7C, BODY2 = 0x88, PLACE = 0x8C, OWNER = 0xC4, SOLID = 0x30, SOLID_FLAG = 0x10, SOLID_BOX = 0x3C,
   BOXES = 0x34, PARTS = 0xD0, HIT_BOX = 0xD0, AREA = 0xB0,
 }
 
@@ -1539,6 +1539,7 @@ function V.recoil_step(list, damage)
     local body = M.r32(recoil.o + O.OPPONENT)
     if body ~= 0 then
       recoil.rest = REST
+      M.w8(recoil.o + O.FLAGS, 0)                  -- once
       local e = pool_enemy(body)
       if e then recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) } end
     end
@@ -1664,7 +1665,7 @@ local function new_floor(x, y)
   M.w32(o + O.SOLID_BOX, o + O.AREA)
   w16(o + O.AREA + 2, 4 * 256); w16(o + O.AREA + 4, 2 * HALF); w16(o + O.AREA + 6, 8 * 256)
   M.w32(o + O.X, x); M.w32(o + O.Y, y)
-  M.w8(o + 0x0B, 8)                                  -- something to stand on
+  M.w8(o + 0x0B, O.SOLID_FLAG)                       -- something to stand on
   return o, old
 end
 
