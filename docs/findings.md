@@ -439,3 +439,116 @@ move to [memory_map.md](memory_map.md) "Confirmed".
   Bend Laser 48. Bombs were not affected. With the fix nothing goes above 2x.
 - **DS check (J, BizHawk, 7 shots):** the same bug (Heavy Ice Buster up to 254) and the same result with the fix: never above 2x.
 - **Fix:** the script remembers per slot what it wrote, and starts from the game's value or puts it back.
+
+## 2026-12-24: How the game's own aiming shots find a target (J ROM, code + BizHawk)
+
+- **Which:** of the 15 weapons traced, only Search Shot (0309), IM Shot (0306) and Tri Shot (030B) look for an enemy. They look once, when the shot
+  is fired, and then fly straight; Search Shot does not curve. Hive Bomb's small shots spread in fixed directions.
+- **Rule (0803AD84, called when a shot is made):** start from a point 48 pixels in front of the shot, take the nearest object of the enemy list
+  that has flags 1 and 4 (alive, can be hit) and is on screen (0801CB30). A table at 088537A8 (148 enemy kinds) has a small
+  function per kind that gives the point to aim at, or says "not now". The angle (0-255, 0810D338) from the shot to that point becomes the speed.
+  No target: straight ahead. The list is the enemies' only, so by this code bosses are not aimed at (not tested on a boss).
+- **For Z4DD:** Lua can't safely call these functions in the middle of a frame, but the rule is short enough to copy: enemy positions and flags are
+  already read, and Wild already turns shots.
+
+## 2026-12-24: Homing, Triple and Boomerang tried (GBA J, throwaway script)
+All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px higher.
+- The weapon list header is at 0x0202FE48: 24 slots of 0xEC bytes (our script scans only the first 16).
+- **Triple works.** At the end of a frame the script takes a free slot the way the game does (0x080054CC),
+  copies the new shot (pointers into itself moved along, the slot's own ID kept) and turns the copy's
+  path by 18 degrees. The list's links and free count were right in every frame, for every weapon.
+  Not useful on Lamp Burner (copies stay in one line and the enemy takes fewer hits: 16 -> 4).
+  Bombs that burst into many parts can fill all 24 slots (Burst Bomb, Balloon Bomb, Egg Bomb).
+- **Homing works.** The game's own step is kept in length and turned toward the nearest enemy, at most
+  8 degrees per frame. No speed is written, so it also works on shots that ignore half of their speed.
+  Raised enemy: of the 19 weapons that missed it, 16 hit it with Homing. Not Lamp Burner, 0300 and 0312.
+- **Boomerang** (turn back after 22 frames): almost no weapon gained hits; most shots end at the first hit.
+- Not tested yet: bosses, walls, mGBA, longer play.
+
+## 2026-12-24: flying slash for blades and rods tried (GBA J, throwaway script)
+- A blade or rod is its own weapon object: +0x14 is its update function, +0x48 (low 10 bits) its first picture tile,
+  +0x4C (high half) its animation frame.
+- Copy it in mid-swing, give the copy a function that only returns (0x080055C1), move it by script (5 px per frame,
+  36 frames), then set the game's own free function (0x080055A5). Lists right in every frame.
+- Enemy 90 px away, two presses 60 frames apart: all 5 blades and 12 rods hit it; without the trait only Tang Rod reaches it.
+  Damage is the weapon's own. The slash passes through; blades copied at the first full picture hit twice
+  (13 frames apart), copied one picture later once.
+- Blades: the game loads each swing picture into tiles 0x60-0x8F, so the copy broke up. Fix: copy those 48 tiles to
+  0x30-0x5F and point the copy there, one frame after the animation frame changes (then the picture is loaded).
+  0x2A-0x5F stayed unused with every blade in 5 savestates; shots do use it.
+- Rods need no picture copy. Shields: no copy was made (no attack object), so not for them.
+- Not tested yet: swapping weapons while a slash flies, jumping/dashing/wall swings, facing left, bosses, other stages, mGBA.
+
+## 2026-12-24: flying slash at half damage, and more melee ideas (GBA J, throwaway scripts)
+- Half damage on the copy (+0xAB, with bit 0 of +0xAA): every hit of the flying part does half, 5 blades and 6 rods.
+- Enemy 34 px away: the flying part adds no hit (the enemy is still invincible from the swing). It adds reach only.
+- Jumping swings and facing left: the slash flies the right way (jumping rods pass over a standing enemy).
+- **Orbit** (copy circles Zero, 100 frames, half damage): works on 5 blades and 4 rods; 2-3 extra hits on an enemy beside Zero.
+- **Echo** (the swing's picture comes back after 26 frames where Zero is then, half damage): one extra hit, all but
+  Mega Hammer (its own swing is slow, no extra hit seen).
+- **Hang** (copy stays): never hit the same enemy again, also with the copy's hit memory (+0x80-0x9F) cleared. Dropped.
+- **Back slash** (mirrored copy; flip = 0x100000 in +0x48, bit 0 of +0x4C, 0x10 in the flags): blades already hit behind
+  Zero with their own swing. Dropped.
+- **Flying slash that ends at its first hit** (user's idea): clear +0x80-0x9F in the copy; when the game sets +0x80 (opponent)
+  or +0x8C (status), free the copy. 5 blades and 12 rods: one half-damage hit per swing, gone on the next frame
+  (blades hit twice without it). Lists right. Not tested: two enemies in line, enemies that block the hit.
+
+## 2026-12-24: Shadow (Echo with a second Zero), user's idea (GBA J, throwaway script)
+- While a blade or rod object lives, the script records it and Zero's sprite each frame, and plays the record back
+  24 frames later at the recorded place, through spare weapon slots: one for Zero's body (no hitbox), one per weapon object.
+- Zero: sprite at +0x28-0x73 of 0x02036600, tiles 0x00-0x2F, color row 0. The shadow uses tiles 0x90-0xBF (unused with
+  blades and rods in 5 savestates) and color row 1 (buffer 0x03002CE0, WPALETTE - 0x20), filled with dark blue shades of row 0.
+  The blade's pictures are played back in tiles 0x30-0x5F.
+- 5 blades and 3 rods: the whole swing is repeated and hits for half damage. Lists right in every frame. Long Snapper
+  needs 13 of the 24 slots.
+- Not tested yet: air/dash/wall swings, weapon swap during the replay, screen changes, other stages, speed in mGBA
+  (about 3 KB read and written per frame during a swing).
+- Which swings exist (low byte of +0x70 = animation number; ground, jump, dash, crouch):
+  - blades: Zero plays 1-2-3 on the ground, dashing and crouching, 3-4-5 in the air, the same for all five. The blade's own
+    animation is a base plus 0,1,2 (ground) or 3,4,5 (air): Mega Axe 03, Mega Hammer 2A, Flame Sword 34, Iron Pipe 3E,
+    Death Pierce 48. The length differs. Landing in mid-swing changes to the ground swing (Mega Hammer).
+  - 4 rods: Zero plays 2 standing, dashing and in the air (another picture in the air), 3 crouching. The rod's animation does not change
+    (Electric Rod: 0D, crouching 0E; its crouch swing looked different: 5 objects, 3 left at frame 89, not looked into).
+  - The recorded shadow repeated all of these. Not tried: walls, ladders.
+- Dash shadow: the game draws Zero's own tiles again with sprite color row 12 (flat reds, always loaded; seen in one savestate).
+  The Shadow works with that row (palette bits of +0x48, and +0x22/+0x23): no colors to write, row 1 not needed.
+- Shadow weapon: color row 1 (buffer 0x03002CE0) filled with reds by the brightness of the weapon's own colors. The slash stays easy to
+  see; with row 12 it was too dark. In a weapon object, +0x24 is the rotation and +0x25 the drawing order: 0x10 as usual,
+  0x18 puts the shadow behind Zero.
+- Gemini (the shadow's name now) with other weapons (one savestate): works on Lamp, Lamp Burner (10 hits of 3, then 6 more of 2; up
+  to 19 of 24 slots) and Lamp Shield. Damage 0xFF in the hit data means "no damage": it must not be halved (Lamp did 128 per hit until fixed).
+- Lamp's light cone is object ID 0x2F and is shown every other frame; record objects also while they are not shown.
+- For shots, tiles 0xB0-0xB9 were in use in 3 of 5 savestates, so the shadow Zero needs another place there; color row 1 is unchecked.
+
+## 2026-12-24: spin (Orbit done right) and elements on melee (GBA J, throwaway script)
+- **Spin**: the copied slash turns once around Zero in 30 frames, clockwise when he faces right, half damage. +0x24 is the angle
+  (0-255); it needs flag 0x40, the rotating draw function 0x08000409 in +0x38 (blades have 0x0800033D) and 0x300 in +0x44.
+  The hit area turns too. 5 blades, 2 rods. Enemy 34 px in front: one more half hit, except Mega Hammer. Enemy 60 px behind:
+  hit by Flame Sword, Death Pierce, Iron Pipe. Small gaps show between the parts of the big slashes while they turn.
+- **Elements on blades and rods do not work**: the swing hits in its first frame, before the script can set the element.
+- Not tested: facing left, jumping, other stages, bosses.
+
+## 2026-12-24: Giant, and Orbit for a thrown-away weapon (GBA J, throwaway scripts)
+- **Giant**: the game can scale a blade or rod: draw function 0x08002E69 in +0x38, 0x300 in +0x44, flag 0x40, bit 0 of +0x0B,
+  size in +0x50/+0x52 (0x100 = 1x). Blades also need +0x24 = 0 (they keep another number there, it would tilt them).
+- Hit area: 24 bytes per box, x/y/width/height as s16 (1/256 px) at +0x10, number of boxes that follow at +0x0B (up to 8 in all).
+  Rods: a scaled copy in RAM (a spare weapon slot) can be set in +0x74. Blades: the game sets +0x74 again every frame,
+  so an invisible second object carries the scaled boxes. Full damage, no double hit.
+- Reach (enemy distance in steps of 15 px; 1x / 1.5x / 2x): Flame Sword, Death Pierce, Iron Pipe 50/80/110; Mega Axe, Mega
+  Hammer 50/65/95; Steel Claw 65/80/95; MagPunch 50/50/65. The first frame of a swing still has the normal area.
+  Uses 2-3 slots. Rods made of several parts are not tested.
+- **SELECT**: the weapon becomes weapon object ID 0x0A (kind 1, function 0x08040D55), visible from frame 8, speed (704, -768);
+  8 damage with every weapon tried, then it explodes.
+- **Orbit** (user's idea: for the thrown-away weapon): catch that object (function = return only), circle Zero twice in 80 frames with
+  +0x24 turning, then give it its function and speed back: it flies off and explodes. Shot, bomb, rod, blade, shield all work.
+  Enemy 44 px away: 3 hits of 8 instead of 1 (also when Zero walks past). Lists right. Not tested: with z4dd.lua, which gives
+  the weapon back after 0.5 s; facing left; walls.
+- Orbit without the fly-off: state 2 (+0x0C = 2, function 0x08040D9D) after the second circle: the weapon disappears without an
+  explosion, 2 hits of 8 instead of 3 (the third came from the fly-off). Lists right, 5 weapons.
+
+## 2026-12-24: Rapid for rods (user's question)
+- 1.2 left it out because its cooldown cut gave Steel Claw only 9 hits instead of 8: it waits for the end of the thrust (ready1 = 2).
+- New try: write 1 to 0x02036700 13 frames after the attack starts. Mashing B for 240 frames, enemy 34 px away: every rod makes 15 thrusts
+  instead of 3-10 (Steel Claw, Heat Sabre 9 -> 15; Long Snapper 3 -> 15), with 12-15 hits. Three blades: 6-9 -> 15. No stuck Zero, lists right.
+- Drill Rod loses (45 small hits -> 30): it hits all through its long thrust. Long Snapper, Tang Rod and Drill Rod are cut before they are
+  fully out, so they lose reach (not measured). They need a later cut or no Rapid.
