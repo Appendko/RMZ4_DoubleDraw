@@ -62,6 +62,8 @@ local function load_mgba(overrides)
     read8 = function(self, a) return r8(a) end,
     read32 = function(self, a) return r32(a) end,
     write8 = function(self, a, v) writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
+    write32 = function(self, a, v) writes[a] = (writes[a] or 0) + 1; w32(a, v) end,
+    readRange = function(self, a, n) local t = {}; for i = 1, n do t[i] = string.char(r8(a + i - 1)) end; return table.concat(t) end,
   }
   callbacks = { add = function(self, name, fn)
     if name == "frame" then frame_cb = fn elseif name == "shutdown" then stop_cb = fn end
@@ -295,9 +297,9 @@ game_reset()
 load_mgba({ TRAITS = true, STREAM_FILE = "", PERIOD = 0.1 })
 S = Z4DD.state
 local seen = {}
-for _ = 1, 200 do seconds(0.1); for i = 1, 2 do seen[S.traits[i].id] = true end end
-for _, id in ipairs({ "", "heavy", "swift", "rapid", "wild", "fire", "ice", "thunder" }) do
-  check(seen[id], "200 rolls: trait '" .. id .. "' seen")
+for _ = 1, 600 do seconds(0.1); for i = 1, 2 do seen[S.traits[i].id] = true end end
+for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit" }) do
+  check(seen[id], "600 rolls: trait '" .. id .. "' seen")
 end
 
 game_reset()
@@ -458,6 +460,186 @@ w8(A.TYPEC, 0); step(9); check(pal(1) ~= 0x1234, "...and tinted again after the 
 w8(A.ZMODE + 1, 0x09); step(1); check(pal(1) == 0x1234, "dialogue: own colors back")
 use("0311", T.swift); Z4DD.settings.TRAIT_COLOR = false; set_pal(1, 0x7FFF); step(3)
 check(pal(1) == 0x7FFF, "TRAIT_COLOR off: no color change")
+
+---------------------------------------------------------------- visible traits (GBA)
+do
+  local H, POOL0, Z, N = 0x0202FE48, 0x02038110, 0x02036600, 24
+  local NOP, FREE, GAMEFN, BOX = 0x080055C1, 0x080055A5, 0x08040001, 0x08855100
+  local function r16(a) return r8(a) | r8(a + 1) << 8 end
+  local function s32(a) local v = r32(a); return v >= 0x80000000 and v - 0x100000000 or v end
+  local function w16(a, v) w8(a, v); w8(a + 1, v >> 8) end
+  local function slot(i) return POOL0 + i * 0xEC end
+  local function list_reset()
+    w32(H + 0x14, H + 0x14); w32(H + 0x18, H + 0x14); w16(H + 8, N); w16(H + 10, N); w32(H + 0x10, slot(0))
+    for i = 0, N - 1 do
+      for k = 0, 0xE8, 4 do w32(slot(i) + k, 0) end
+      w32(slot(i), i < N - 1 and slot(i + 1) or 0); w8(slot(i) + 0x1C, i + 1)
+    end
+  end
+  local function live()
+    local out, prev, a = {}, H + 0x14, r32(H + 0x14)
+    while a ~= H + 0x14 do
+      if r32(a + 4) ~= prev or #out > N then return nil end
+      out[#out + 1] = a; prev, a = a, r32(a)
+    end
+    if r32(H + 0x18) ~= prev or #out + r16(H + 10) ~= N then return nil end
+    return out
+  end
+  local function drop(a)                 -- the game frees an object
+    w32(r32(a + 4), r32(a))
+    if r32(a) == H + 0x14 then w32(H + 0x18, r32(a + 4)) else w32(r32(a) + 4, r32(a + 4)) end
+    w32(a, r32(H + 0x10)); w32(H + 0x10, a); w16(H + 10, r16(H + 10) + 1)
+    w8(a + 10, 0)
+  end
+  local function spawn(defs, x, y)
+    local a = r32(H + 0x10)
+    w32(H + 0x10, r32(a)); w16(H + 10, r16(H + 10) - 1)
+    local last = r32(H + 0x18)
+    w32(a, H + 0x14); w32(a + 4, last); w32(last, a); w32(H + 0x18, a)
+    w8(a + 8, 1); w8(a + 9, 1); w8(a + 10, 0x15); w8(a + 11, 0); w8(a + 12, 1); w32(a + 0x14, GAMEFN)
+    w32(a + 0x74, defs or DEFS); w32(a + 0x7C, a + 0x54); w32(a + 0x54, x or r32(Z + 0x54)); w32(a + 0x58, y or r32(Z + 0x58))
+    w32(a + 0x48, 0x2060); w16(a + 0x50, 0x100); w16(a + 0x52, 0x100); w8(a + 0xAA, 0)
+    return a
+  end
+  local ok_list = true
+  local function game(n)                 -- game frames: free what wants to be freed, then the script
+    for _ = 1, n or 1 do
+      for _, a in ipairs(live() or {}) do if r32(a + 0x14) == FREE then drop(a) end end
+      step(1)
+      ok_list = ok_list and live() ~= nil
+    end
+  end
+  local function ours() local t = {}; for _, a in ipairs(live() or {}) do if r32(a + 0x14) == NOP then t[#t + 1] = a end end; return t end
+  local function begin(id, trait)
+    use(id, trait)
+    list_reset()
+    w32(Z + 0x54, 0x20000); w32(Z + 0x58, 0x18000); w8(Z + 10, 0x15)
+    w8(DEFS, 0); w8(DEFS + 1, 0); w8(DEFS + 3, 9); w8(DEFS + 11, 0)
+    w8(BOX, 0); w8(BOX + 1, 0); w8(BOX + 3, 9); w8(BOX + 11, 1)
+    for b = 0, 1 do for i, v in ipairs({ 0x1000, 0xF000, 0x2000, 0x1801 }) do w16(BOX + b * 24 + 14 + i * 2, v) end end
+    w8(A.READY, 1); w8(A.ZMODE + 1, 9); step(1); w8(A.ZMODE + 1, 0); game(2)
+  end
+  local T = Z4DD.traits
+
+  -- odds
+  local function share(id, tid)
+    local sum, own = 0, 0
+    for _, o in ipairs(Z4DD.trait_odds(weapon(id))) do sum = sum + o[2]; if o[1].id == tid then own = own + o[2] end end
+    return math.floor(own / sum * 100 + 0.5)
+  end
+  for _, id in ipairs({ "0700", "060B" }) do
+    check(share(id, "wave") == 15 and share(id, "gemini") == 15 and share(id, "spin") == 15 and share(id, "giant") == 5
+      and share(id, "orbit") == 10 and share(id, "rapid") == 15 and share(id, "heavy") == 15 and share(id, "") == 10, id .. ": odds")
+  end
+  check(share("0311", "homing") == 20 and share("0311", "triple") == 20 and share("0311", "orbit") == 10 and share("0311", "") == 10
+    and share("0311", "swift") == 0, "shots: odds, no Swift")
+  check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") > 0, "Lamp Burner: no Homing, no Triple")
+  check(share("0403", "heavy") == 33 and share("0403", "orbit") == 33 and share("0400", "heavy") == 0 and share("0400", "orbit") == 50, "shields: odds")
+  check(share("0312", "gemini") == 33 and share("0312", "orbit") == 33, "Lamp: odds")
+
+  -- Triple
+  begin("0311", T.triple); w8(A.READY, 3)
+  local a = spawn(); game(1)
+  check(#live() == 1, "Triple: no copy in the shot's first frame")
+  w32(a + 0x54, r32(a + 0x54) + 1000); game(1)
+  check(#live() == 3, "Triple: two copies")
+  local l, y0 = live(), 0x18000
+  check(s32(l[2] + 0x58) == y0 - 309 and s32(l[3] + 0x58) == y0 + 309 and s32(l[2] + 0x54) == 0x20000 + 951, "Triple: 18 degrees up and down")
+  check(r32(l[2] + 0x7C) == l[2] + 0x54 and r8(l[2] + 0x1C) == 2 and r32(l[2] + 0x14) == GAMEFN, "Triple: a shot of its own")
+  for _ = 1, 5 do for _, o in ipairs(live()) do w32(o + 0x54, r32(o + 0x54) + 1000) end; game(1) end
+  check(#live() == 3 and s32(l[3] + 0x58) == y0 + 6 * 309 and s32(l[1] + 0x58) == y0, "Triple: paths stay apart, copies make no copies")
+  begin("0311", T.triple); w8(A.READY, 1); a = spawn(); game(1); w32(a + 0x54, r32(a + 0x54) + 1000); game(3)
+  check(#live() == 1, "Triple: not for objects that appear without an attack")
+  begin("0311", T.triple); w8(A.READY, 3); a = spawn(nil, 0x30000); game(1); w32(a + 0x54, 0x30400); game(3)
+  check(#live() == 1, "Triple: not far from Zero (parts of a bomb)")
+  begin("0311", T.triple); w8(A.READY, 3); a = spawn(); for _ = 1, 18 do spawn(0x08853BAC) end
+  game(1); w32(a + 0x54, r32(a + 0x54) + 1000); game(1)
+  check(#live() == 19, "Triple: no copy with fewer than 6 free slots")
+
+  -- Homing
+  begin("0311", T.homing); a = spawn(); set_hp(EOBJ, 10); w8(EOBJ + 10, 5); w32(EOBJ + 0x54, 0x20000 + 20000); w32(EOBJ + 0x58, 0x18000 + 4096 - 20000)
+  game(1); w32(a + 0x54, 0x20000 + 1000); game(1)
+  check(s32(a + 0x58) == 0x18000 - 139 and s32(a + 0x54) == 0x20000 + 990, "Homing: turns by 8 degrees, same step")
+  set_hp(EOBJ, 0); local y = s32(a + 0x58); begin("0311", T.homing); a = spawn(); game(1); w32(a + 0x54, 0x20000 + 1000); game(1)
+  check(s32(a + 0x58) == 0x18000, "Homing: straight on without an enemy")
+
+  -- Wave
+  local TILE = 0x06010000
+  begin("0700", T.wave); w32(TILE + 0x60 * 32, 0x12345678); w8(A.READY, 3); a = spawn(); game(1)
+  check(#ours() == 0, "Wave: waits for the picture"); game(1)
+  local o = ours()[1]
+  check(#ours() == 1 and r8(o + 0xAB) == 5 and r8(o + 0xAA) == 1 and r8(a + 0xAA) == 0, "Wave: half damage (9 -> 5), the swing keeps its own")
+  local tile = r32(o + 0x48) & 0x3FF
+  check((tile == 0x30 or tile == 0x90) and r32(TILE + tile * 32) == 0x12345678, "Wave: own picture")
+  local x = r32(o + 0x54); game(3); check(r32(o + 0x54) == x + 3 * 1280 and #ours() == 1, "Wave: 5 px per frame, one per swing")
+  igt_running = false; writes = {}; game(5); igt_running = true; game(1)
+  check(next(writes) == nil or r32(o + 0x54) == x + 4 * 1280, "Wave: a pause stops it")
+  w32(o + 0x80, EOBJ); game(2); check(#ours() == 0 and #live() == 1, "Wave: gone at the first hit")
+  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 10, 5); game(2); o = ours()[1]; x = r32(o + 0x54); game(1)
+  check(r32(o + 0x54) == x - 1280, "Wave: to the left"); game(40); check(#ours() == 0, "Wave: ends after 36 frames")
+  w8(a + 0x70, 1); game(2); check(#ours() == 1, "Wave: again with the next swing")
+  w8(A.ZMODE + 1, 9); game(1); w8(A.ZMODE + 1, 0); game(1); check(#ours() == 0, "dialogue ends the copies")
+  begin("060B", T.wave); w8(A.READY, 3); a = spawn(); game(2); check(#ours() == 0, "Wave: rods after 3 frames"); game(1)
+  check(#ours() == 1 and r32(ours()[1] + 0x48) & 0x3FF == 0x60, "Wave: rods keep their picture")
+  w8(A.TYPEC, 1); game(9); check(#ours() == 0 and #live() == 1, "a swap ends the copies"); w8(A.TYPEC, 0)
+
+  -- the slot gets its old values back
+  begin("060B", T.wave); w8(A.READY, 3); w8(slot(1) + 0xAB, 0x77); a = spawn(); game(3); o = ours()[1]; check(o == slot(1), "the first free slot is taken")
+  Z4DD.stop(); check(r32(o + 0x14) == FREE and r8(o + 0xAB) == 0x77, "script stop: copies freed, old values back")
+
+  -- a savestate with a copy in it
+  begin("0311", T.heavy); a = spawn(); w32(a + 0x14, NOP); w32(A.IGT, r32(A.IGT) + 500); game(3)
+  check(#live() == 0, "a copy from a savestate is freed")
+
+  -- a list that looks wrong
+  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w32(a + 4, 0); step(5)
+  check(r16(H + 10) == N - 1, "wrong list: no copies")
+
+  -- Spin
+  begin("0700", T.spin); w8(A.READY, 3); a = spawn(); game(2); o = ours()[1]; game(6)
+  check(r8(o + 10) & 0x40 == 0x40 and r32(o + 0x38) == 0x08000409 and r8(o + 0xAB) == 5, "Spin: drawn turned, half damage")
+  w32(Z + 0x54, 0x28000); game(8)          -- halfway round, Zero has moved
+  check(math.abs(s32(o + 0x54) - 0x28000) < 2 and math.abs(s32(o + 0x58) - (0x18000 - 36 * 256)) < 2 and r8(o + 0x24) == 0x80, "Spin: above Zero after half a turn")
+  game(17); check(#ours() == 0, "Spin: one turn")
+
+  -- Gemini
+  begin("0700", T.gemini); w32(TILE, 0xABCD); w32(TILE + 0x60 * 32, 0x5555); w32(Z + 0x48, 0x0400); w8(A.READY, 3)
+  a = spawn(); game(1); w32(TILE, 0); w32(TILE + 0x60 * 32, 0); w32(Z + 0x54, 0x30000); game(23)
+  check(#ours() == 0, "Gemini: nothing before 24 frames"); game(1)
+  local g = ours()
+  check(#g == 2, "Gemini: a second Zero and the blade")
+  check(s32(g[1] + 0x54) == 0x20000 and r8(g[1] + 10) & 4 == 0 and r32(g[1] + 0x48) & 0xF3FF == 0xC090 and r32(TILE + 0x90 * 32) == 0xABCD, "Gemini: body in the recorded place and picture")
+  check(r32(g[2] + 0x48) & 0xF3FF == 0x1030 and r32(TILE + 0x30 * 32) == 0x5555 and r8(g[2] + 0xAB) == 5 and r8(g[2] + 0x25) == 0x18, "Gemini: blade in red, half damage, behind Zero")
+  drop(a); game(26); check(#ours() == 0 and #live() == 0, "Gemini: gone with the end of the swing")
+  begin("0312", T.gemini); a = spawn(BOX); w8(BOX + 3, 0xFF); game(25); g = ours()
+  check(#g == 2 and r8(g[2] + 0xAA) == 0 and r32(g[1] + 0x48) & 0x3FF == 0x7E, "Lamp with Gemini: still no damage, other tiles")
+
+  -- Giant
+  begin("060B", T.giant); w8(A.READY, 3); a = spawn(BOX); game(1)
+  local b = r32(a + 0x74)
+  check(r16(a + 0x50) == 0x180 and r32(a + 0x38) == 0x08002E69 and r8(a + 10) & 0x40 ~= 0, "Giant: drawn 1.5 times as large")
+  check(b >> 24 == 2 and r8(b + 3) == 9 and r16(b + 16) == 0x1800 and r16(b + 18) == 0xE800 and r16(b + 24 + 22) == 0x2401, "Giant: every hit box 1.5 times as large, full damage")
+  game(2); check(r32(a + 0x74) == b and #ours() == 1, "Giant: stays")
+  w8(a + 12, 2); game(2); check(r16(a + 0x50) == 0x100 and r32(a + 0x74) == BOX and #ours() == 0, "Giant: the slot is as before afterwards")
+  begin("0700", T.giant); w8(A.READY, 3); a = spawn(BOX); w8(a + 0x24, 7); game(1)
+  check(r32(a + 0x74) == BOX and r8(a + 0x24) == 0 and #ours() == 2, "Giant: blades keep their data, a second object hits")
+  g = ours()[2]; check(r8(g + 10) & 5 == 4 and r32(g + 0x74) >> 24 == 2, "Giant: ...which is not seen")
+  drop(a); game(2); check(#live() == 0, "Giant: all gone")
+
+  -- Orbit
+  local function thrown() local t = spawn(); w8(t + 9, 10); w32(t + 0x14, 0x08040D55); return t end
+  begin("0403", T.heavy2); a = thrown(); game(3); check(r32(a + 0x14) == 0x08040D55, "no Orbit without the trait")
+  begin("0403", T.orbit); a = thrown(); w8(A.WTYPE, 0); game(10)
+  check(r32(a + 0x14) == NOP and math.abs(s32(a + 0x54) - 0x20000) < 9 and math.abs(s32(a + 0x58) - (0x18000 + 14 * 256)) < 9, "Orbit: a quarter round after 10 frames")
+  local second = thrown(); game(1); check(r32(second + 0x14) == 0x08040D55, "Orbit: one at a time"); drop(second)
+  game(60); check(r32(a + 0x14) == NOP and holding(S.pair[1]), "Orbit goes on when the weapon is back")
+  game(10); check(r32(a + 0x14) == 0x08040D9D and r8(a + 12) == 2, "Orbit: disappears after two rounds")
+
+  -- Rapid rods
+  begin("060B", T.rapid3); w8(A.READY, 3); game(12); check(r8(A.READY) == 3, "rapid rod: not before 13 frames")
+  game(1); check(r8(A.READY) == 1, "rapid rod: thrust cut after 13 frames")
+  check(ok_list, "the list was right in every frame")
+end
 
 ---------------------------------------------------------------- BizHawk host
 game_reset()

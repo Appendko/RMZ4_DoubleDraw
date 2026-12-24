@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 1.2)                         #
+-- #  Rockman Zero 4 Double Draw (Z4DD 1.3)                         #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
 -- #  and on Steam: Zero/ZX Legacy Collection (Cheat Engine 7.7,    #
@@ -23,7 +23,7 @@ local SETTINGS = {
   BUFFER         = 0.5,   -- 武器被丟掉/換掉後幾秒補回 / seconds before a lost weapon comes back
   PAUSE_IN_TALK  = true,  -- 對話/選單中倒數暫停 / countdown waits during dialogue and menus
   TRAITS         = true,  -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
-                          -- a random trait: heavy, swift, rapid, wild, fire, ice, thunder or none
+                          -- a random trait, or none (list: README)
   TRAIT_COLOR    = true,  -- 有特性的武器會變色 / a weapon with a trait gets the trait's color in the game
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
@@ -127,13 +127,21 @@ local GBA = {
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
   -- Objects (Zero 3 decomp layout, checked in Zero 4: docs/findings.md)
-  WPOOL    = 0x02038110, -- weapon objects (shots, blades...), 16 slots
+  WPOOL    = 0x02038110, -- weapon objects (shots, blades...), 24 slots
   EPOOL    = 0x03004B80, -- enemy objects, 18 slots
   BOSS     = 0x0203A440, -- boss object
   WPALETTE = 0x03002D00, -- u16 x16 colors of Zero's weapon and its shots (sprite palette 2); the game
                          -- copies this buffer to the palette every frame
-  WPOOL_N = 16, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
+  WPOOL_N = 24, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
+  -- For the visible traits
+  WLIST    = 0x0202FE48, -- the game's list of weapon objects: +0A free slots, +10 first free, +14 first, +18 last
+  ZOBJ     = 0x02036600, -- Zero's object
+  VRAM     = 0x06010000, -- sprite pictures, 32 bytes per tile
+  NOT_SHOT = { [0x08853BAC] = true, [0x08853B4C] = true },  -- hit data of objects that are no attack
+  THROWN_END = 0x08040D9D,  -- update function of a thrown-away weapon that disappears
 }
+local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9 },
+  { __index = GBA })
 local GBA_O = {          -- offsets in an object
   KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, X = 0x54, Y = 0x58, VX = 0x5C, VY = 0x60,
   BODY = 0x74,           -- hit body; its first word points to the hit data in ROM
@@ -194,7 +202,7 @@ local STEAM_O = {
 local GAMES = {
   STEAM = { "Mega Man Zero/ZX Legacy Collection (Steam)", STEAM, STEAM_O },
   B4ZJ = { "Rockman Zero 4 (J)", GBA, GBA_O },
-  B4ZE = { "Mega Man Zero 4 (US)", GBA, GBA_O },
+  B4ZE = { "Mega Man Zero 4 (US)", GBA_US, GBA_O },
   B6ZJ = { "Rockman Zero Collection (J, DS)", ds_map(0), DS_O },
   B6ZE = { "Mega Man Zero Collection (US, DS)", ds_map(0x1D00), DS_O },
 }
@@ -241,12 +249,20 @@ if memory and memory.read_u8 and event then
   M.r8  = function(a) return memory.read_u8(a, BUS) end
   M.r32 = function(a) return memory.read_u32_le(a, BUS) end
   M.w8  = function(a, v) memory.write_u8(a, v, BUS) end
+  M.w32 = function(a, v) memory.write_u32_le(a, v & 0xFFFFFFFF, BUS) end
+  M.get = function(a, n) return memory.read_bytes_as_array(a, n, BUS) end     -- a block of memory...
+  M.put = function(a, block) memory.write_bytes_as_array(a, block, BUS) end   -- ...and back
 elseif callbacks and callbacks.add then
   host = "mgba"
   -- `emu` is nil until a game runs; the frame callback only fires while one does.
   M.r8  = function(a) return emu:read8(a) end
   M.r32 = function(a) return emu:read32(a) end
   M.w8  = function(a, v) emu:write8(a, v) end
+  M.w32 = function(a, v) emu:write32(a, v & 0xFFFFFFFF) end
+  M.get = function(a, n) return emu:readRange(a, n) end
+  M.put = function(a, block)
+    for i = 1, #block, 4 do emu:write32(a + i - 1, (string.unpack("<I4", block, i))) end
+  end
 elseif readBytes and openProcess and getMainForm then
   host = "ce"
   MAX_STEP = 15
@@ -354,6 +370,15 @@ local TRAITS = {
   thunder  = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1 },
   fire     = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2 },
   ice      = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3 },
+  -- Visible traits (GBA only), see "visible traits" below
+  homing   = { id = "homing",   color = { 0.30, 1.00, 0.45 }, homing = 8 },   -- degrees per frame
+  triple   = { id = "triple",   color = { 1.00, 0.60, 0.20 }, triple = 18 },  -- degrees between the shots
+  wave     = { id = "wave",     color = { 0.20, 0.95, 0.85 }, wave = true },
+  gemini   = { id = "gemini",   color = { 1.00, 0.35, 0.40 }, gemini = true },
+  spin     = { id = "spin",     color = { 0.75, 1.00, 0.25 }, spin = true },
+  giant    = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 1.5 },
+  orbit    = { id = "orbit",    color = { 0.50, 0.58, 1.00 }, orbit = true },
+  rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
 }
 local ARC = { ["0307"] = true, ["0310"] = true, ["0311"] = true }  -- shots that fly in an arc
 local SHORT_RANGE = { ["0307"] = true, ["0310"] = true }  -- a slower shot would not reach anything
@@ -388,13 +413,39 @@ local function trait_choices(w)
   return out
 end
 
--- No trait: 1 in 10; 1 in 2 when there is only one trait to choose from
+-- Which trait how often: { trait, share }, ...
+local function trait_odds(w)
+  local T, old = TRAITS, trait_choices(w)
+  if not A.WLIST then     -- DS, Steam. No trait: 1 in 10; 1 in 2 when there is only one to choose from
+    local out = { { NORMAL, 1 } }
+    for _, t in ipairs(old) do out[#out + 1] = { t, #old == 1 and 1 or 9 / #old } end
+    return out
+  end
+  if w.id == "0312" then return { { NORMAL, 1 }, { T.gemini, 1 }, { T.orbit, 1 } } end
+  if w.type == 4 then
+    return { { NORMAL, 1 }, { T.orbit, 1 }, not NO_DAMAGE[w.id] and { T.heavy2, 1 } or nil }
+  end
+  if w.type >= 6 then
+    return { { NORMAL, 10 }, { T.wave, 15 }, { T.gemini, 15 }, { T.spin, 15 }, { T.giant, 5 }, { T.orbit, 10 },
+             { w.type == 7 and T.rapid2 or T.rapid3, 15 }, { T.heavy2, 15 } }
+  end
+  local out = { { NORMAL, 10 }, { T.orbit, 10 } }
+  if w.id ~= "0304" then out[3], out[4] = { T.homing, 20 }, { T.triple, 20 } end   -- not for Lamp Burner
+  for _, t in ipairs(old) do if t ~= T.swift then out[#out + 1] = { t, 10 } end end
+  return out
+end
+
 local function roll_traits(pair)
   local out = {}
   for i, w in ipairs(pair) do
-    local c = SETTINGS.TRAITS and trait_choices(w) or {}
-    local none = #c == 0 or math.random(#c == 1 and 2 or 10) == 1
-    out[i] = none and NORMAL or c[math.random(#c)]
+    local odds, sum = SETTINGS.TRAITS and trait_odds(w) or { { NORMAL, 1 } }, 0
+    for _, o in ipairs(odds) do sum = sum + o[2] end
+    local at = math.random() * sum
+    for _, o in ipairs(odds) do
+      out[i] = o[1]
+      at = at - o[2]
+      if at < 0 then break end
+    end
   end
   return out
 end
@@ -511,6 +562,7 @@ local shots, enemy_hp = {}, {}
 -- What we wrote into each slot of the weapon objects. It outlives the shot: the game does not always
 -- clear the damage and element of a slot, and a new shot must not take our old values for the game's.
 local marks = {}
+local copies = {}         -- weapon objects made and moved by the visible traits: address -> the slot's old values
 local function forget_objects() shots, enemy_hp, marks = {}, {}, {} end
 
 local function r16(a) return M.r8(a) | M.r8(a + 1) << 8 end
@@ -561,7 +613,7 @@ local function read_shots()
     local a = A.WPOOL + i * A.WPOOL_SIZE
     local defs = M.rp(a + O.BODY)
     clear_speed(shots[i], a)
-    if M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= O.HITDATA or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
+    if copies[a] or M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= O.HITDATA or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
       shots[i] = nil                       -- not an attack of Zero's
     else
       -- The ID byte belongs to the slot, not to the shot: a slot that comes back to life is a new shot
@@ -750,6 +802,528 @@ local function tint(color)
   tinted = color ~= nil
 end
 
+---------------------------------------------------------------------- visible traits (GBA)
+-- Traits that change what an attack does. Some need more weapon objects than the game made: they
+-- take free slots from the game's own list. Two kinds of them:
+--   Triple:  a copy the game moves itself, like any other shot;
+--   others:  a copy with an update function that only returns, moved by this script (in `copies`).
+-- No object of the game itself has that function, so forgotten copies (savestate) can be told apart.
+local V = {}
+do
+local NOP, FREE = 0x080055C1, 0x080055A5              -- update functions: do nothing / free this object
+local DRAW_TURNED, DRAW_SCALED = 0x08000409, 0x08002E69  -- draw functions
+local SLOT, KEEP_FREE = 0xEC, 6                       -- size of a slot; the game keeps this many for itself
+local THROWN = 0x0A                                   -- ID of a weapon thrown away with SELECT
+local TILES_BLADE, TILES_A, TILES_B, TILES_LAMP = 0x60, 0x30, 0x90, 0x7E  -- the blade's picture; unused tiles
+local PICTURE = 0x30 * 32                             -- bytes: 48 tiles, a blade's or Zero's picture
+local PAL_SHADOW, PAL_RED = 12, 1                     -- sprite colors: dash shadow (the game's), unused
+local tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
+local attack = 0                                      -- frames since the present attack started
+local broken = false                                  -- the list looked wrong: no copies until the next scene
+local last_weapon, stopped_for = nil, 0
+
+local function w16(a, v) M.w8(a, v & 0xFF); M.w8(a + 1, v >> 8 & 0xFF) end
+local function s16(a) local v = r16(a); return v >= 0x8000 and v - 0x10000 or v end
+local function round(v) return math.floor(v + 0.5) end
+
+-- All live weapon objects, or nil if the list is not as expected
+local function objects()
+  local head = A.WLIST + 0x14
+  local out, prev, a = {}, head, M.r32(head)
+  while a ~= head do
+    local off = a - A.WPOOL
+    if off < 0 or off % SLOT ~= 0 or off >= SLOT * A.WPOOL_N or #out >= A.WPOOL_N or M.r32(a + 4) ~= prev then
+      return nil
+    end
+    out[#out + 1] = a
+    prev, a = a, M.r32(a)
+  end
+  if M.r32(A.WLIST + 0x18) ~= prev or #out + r16(A.WLIST + 0x0A) ~= A.WPOOL_N then return nil end
+  return out
+end
+
+local function moved(v, from, to)   -- a pointer into the object itself moves along
+  if v >= from and v < from + SLOT then return v - from + to end
+  return v
+end
+
+-- A free slot, linked in at the end as the game does it, with the values of src
+local function take(src)
+  local o, free = M.r32(A.WLIST + 0x10), r16(A.WLIST + 0x0A)
+  if o == 0 or free < KEEP_FREE then return nil end
+  local old, id, last = {}, M.r8(o + O.UID), M.r32(A.WLIST + 0x18)
+  for i = 8, SLOT - 4, 4 do old[i] = M.r32(o + i) end
+  M.w32(A.WLIST + 0x10, M.r32(o))
+  w16(A.WLIST + 0x0A, free - 1)
+  M.w32(o, A.WLIST + 0x14); M.w32(o + 4, last)
+  M.w32(last, o); M.w32(A.WLIST + 0x18, o)
+  for i = 8, SLOT - 4, 4 do M.w32(o + i, moved(M.r32(src + i), src, o)) end
+  M.w8(o + O.UID, id)            -- belongs to the slot
+  return o, old
+end
+
+local function forget_hits(o) for i = 0x80, 0x9C, 4 do M.w32(o + i, 0) end end
+
+local function copy(src)
+  local o, old = take(src)
+  if not o then return nil end
+  M.w32(o + 0x14, NOP)
+  forget_hits(o)
+  copies[o] = old
+  return o
+end
+
+-- The game frees the slot in its next frame. The next object there must not inherit what we changed.
+local function release(o)
+  local old = copies[o]
+  copies[o] = nil
+  if M.r32(o + 0x14) ~= NOP then return end
+  if old then
+    for _, i in ipairs({ 0x24, 0x38, 0x44, 0x50, 0x5C, 0x60, 0xA8, 0xAC }) do M.w32(o + i, old[i]) end
+  end
+  M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~7)
+  M.w32(o + 0x14, FREE)
+end
+
+local function no_damage(n) return n == 0 or n == 0xFF end
+local function halve(o, n)
+  if no_damage(n) then return end
+  M.w8(o + O.DAMAGE, (n + 1) // 2)
+  M.w8(o + O.OVERRIDE, M.r8(o + O.OVERRIDE) | 1)
+end
+local function damage_of(o)
+  if M.r8(o + O.OVERRIDE) & 1 == 1 then return M.r8(o + O.DAMAGE) end
+  return M.r8(M.r32(o + O.BODY) + 3)
+end
+
+local function is_attack(a)
+  local defs = M.r32(a + O.BODY)
+  return not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 1 == 1 and defs >> 24 == O.HITDATA
+    and not A.NOT_SHOT[defs] and M.r8(defs) == 0 and M.r8(defs + 1) == 0
+end
+
+local function set_tile(o, tile) M.w32(o + 0x48, M.r32(o + 0x48) & ~0x3FF | tile) end
+local function tile_at(n) return A.VRAM + n * 32 end
+local function zero_xy() return r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y) end
+
+------------------------------------ Homing, Triple
+local function nearest_enemy(x, y)
+  local best, best_d = nil, (200 * 256) ^ 2
+  local function look(a)
+    if M.r8(a + O.FLAGS) & 5 ~= 5 or r16(a + O.HP) == 0 then return end
+    local ex, ey = r32s(a + O.X), r32s(a + O.Y) - 16 * 256
+    local d = (ex - x) ^ 2 + (ey - y) ^ 2
+    if d < best_d then best, best_d = { ex, ey }, d end
+  end
+  for i = 0, A.EPOOL_N - 1 do look(A.EPOOL + i * A.EPOOL_SIZE) end
+  look(A.BOSS)
+  return best
+end
+local function half_turn(a) return (a + math.pi) % (2 * math.pi) - math.pi end
+
+-- The game moves the shot; its step keeps its length and gets another direction.
+local function steer(list, trait)
+  local seen, new = {}, {}
+  local zx, zy = zero_xy()
+  for _, a in ipairs(list) do
+    if is_attack(a) and (tracks[a] or trait.homing or trait.triple) then
+      seen[a] = true
+      local x, y, t = r32s(a + O.X), r32s(a + O.Y), tracks[a]
+      if not t then
+        t = { x = x, y = y, turn = 0, age = 0, homing = trait.homing }
+        -- Triple: only what was fired just now, not the parts of a bursting bomb
+        t.triple = trait.triple and attack > 0 and attack < 20
+          and math.abs(x - zx) < 64 * 256 and math.abs(y - zy) < 64 * 256 and trait.triple
+        tracks[a] = t
+      end
+      t.age = t.age + 1
+      local twins = {}                             -- copies made in this frame
+      if t.triple and t.age == 2 then
+        for _, d in ipairs({ -t.triple, t.triple }) do
+          local o = take(a)
+          if o then twins[o] = { x = x, y = y, turn = math.rad(d), age = 2 } end
+        end
+      end
+      local dx, dy = x - t.x, y - t.y
+      local step = math.sqrt(dx * dx + dy * dy)
+      if step > 32 and step < 24 * 256 then
+        local way = math.atan(dy, dx)
+        if t.homing then
+          t.cap = t.cap or math.max(step, 512)
+          step = math.min(step, t.cap)
+          local goal = nearest_enemy(t.x, t.y)
+          if goal then
+            local most = math.rad(t.homing)
+            local miss = half_turn(math.atan(goal[2] - t.y, goal[1] - t.x) - way - t.turn)
+            t.turn = half_turn(t.turn + math.max(-most, math.min(most, miss)))
+          end
+        end
+        if t.turn ~= 0 then
+          x, y = round(t.x + step * math.cos(way + t.turn)), round(t.y + step * math.sin(way + t.turn))
+          M.w32(a + O.X, x); M.w32(a + O.Y, y)
+        end
+        for o, n in pairs(twins) do                -- the same step in their direction
+          n.x, n.y = round(t.x + step * math.cos(way + n.turn)), round(t.y + step * math.sin(way + n.turn))
+          M.w32(o + O.X, n.x); M.w32(o + O.Y, n.y)
+        end
+      end
+      for o, n in pairs(twins) do new[o] = n end
+      t.x, t.y = x, y
+    end
+  end
+  for a in pairs(tracks) do if not seen[a] then tracks[a] = nil end end
+  for o, n in pairs(new) do tracks[o] = n end
+end
+
+------------------------------------ Wave, Spin
+-- Blades and rods whose picture is complete: once per swing. A blade's picture is loaded one frame
+-- after its animation frame changes; a rod is out after three frames.
+local function ready_swings(list)
+  local out, seen = {}, {}
+  for _, a in ipairs(list) do
+    if is_attack(a) and M.r8(a + O.FLAGS) & 4 == 4 and M.r8(a + 0x0C) == 1 then
+      seen[a] = true
+      local anim, picture, s = M.r8(a + 0x70), r16(a + 0x4E), swings[a]
+      if not s or s.anim ~= anim or attack == 1 then s = { anim = anim, still = 0 }; swings[a] = s end
+      s.still = s.picture == picture and s.still + 1 or 1
+      s.picture = picture
+      if not s.done and s.still == (S.pair[S.slot].type == 7 and 2 or 3) then
+        s.done = true
+        out[#out + 1] = a
+      end
+    end
+  end
+  for a in pairs(swings) do if not seen[a] then swings[a] = nil end end
+  return out
+end
+
+local next_tiles = TILES_A
+local function copy_swing(a)
+  local o = copy(a)
+  if not o then return nil end
+  halve(o, damage_of(a))
+  local tiles = nil
+  if S.pair[S.slot].type == 7 then     -- the game loads the next picture over this one
+    tiles = next_tiles
+    next_tiles = tiles == TILES_A and TILES_B or TILES_A
+    M.put(tile_at(tiles), M.get(tile_at(TILES_BLADE), PICTURE))
+    set_tile(o, tiles)
+  end
+  return o, tiles
+end
+
+local WAVE_SPEED, WAVE_FRAMES = 5 * 256, 36
+local function wave_start(a)
+  local o, tiles = copy_swing(a)
+  if not o then return end
+  if tiles then
+    for other, w in pairs(waves) do
+      if w.tiles == tiles then release(other); waves[other] = nil end
+    end
+  end
+  waves[o] = { tiles = tiles, age = 0, speed = M.r8(o + O.FLAGS) & 0x10 ~= 0 and WAVE_SPEED or -WAVE_SPEED }
+end
+local function wave_step()
+  for o, w in pairs(waves) do
+    w.age = w.age + 1
+    -- gone at the first hit, like a bullet
+    if w.age > WAVE_FRAMES or M.r32(o + O.OPPONENT) ~= 0 or M.r32(o + 0x8C) ~= 0 then
+      release(o); waves[o] = nil
+    else
+      M.w32(o + O.X, r32s(o + O.X) + w.speed)
+    end
+  end
+end
+
+local SPIN_FRAMES = 30
+local function spin_start(a)
+  if spin then return end
+  local o = copy_swing(a)
+  if not o then return end
+  M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
+  M.w32(o + 0x38, DRAW_TURNED)
+  M.w32(o + 0x44, M.r32(o + 0x44) | 0x300)
+  spin = { o = o, age = 0, blade = S.pair[S.slot].type == 7, way = M.r8(o + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
+end
+local function spin_step()
+  if not spin then return end
+  local o = spin.o
+  spin.age = spin.age + 1
+  if spin.age > SPIN_FRAMES then release(o); spin = nil; return end
+  local part = spin.way * spin.age / SPIN_FRAMES
+  local a, zx, zy = part * 2 * math.pi, zero_xy()
+  local x, y                                       -- from a point 18 px above Zero's feet
+  if spin.blade then x, y = -18 * math.sin(a), 18 * math.cos(a)
+  else x, y = spin.way * 30 * math.cos(a), spin.way * 30 * math.sin(a) end
+  M.w32(o + O.X, zx + round(x * 256))
+  M.w32(o + O.Y, zy + round((y - 18) * 256))
+  M.w8(o + 0x24, math.floor(-part * 256) & 0xFF)
+end
+
+------------------------------------ Gemini
+-- While an attack lives, Zero and the weapon are recorded; DELAY frames later the record is played.
+local DELAY = 24
+local function gemini_record(list)
+  local objs = nil
+  for _, a in ipairs(list) do
+    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + 9) ~= THROWN and M.r32(a + 0x14) ~= FREE then
+      local t = {}
+      for i = 8, SLOT - 4, 4 do t[i] = M.r32(a + i) end
+      objs = objs or {}
+      objs[a] = t
+    end
+  end
+  if not objs then return nil end
+  local zero = {}
+  for i = 0x28, 0x70, 4 do zero[i] = M.r32(A.ZOBJ + i) end
+  return { objs = objs, zero = zero, flags = M.r8(A.ZOBJ + O.FLAGS), picture = M.get(A.VRAM, PICTURE),
+           blade = gemini.blade and M.get(tile_at(TILES_BLADE), PICTURE) }
+end
+
+-- The weapon's colors as reds of the same brightness, like the dash shadow but easier to see
+local function red_colors()
+  local to = A.WPALETTE - 0x20
+  for i = 1, 15 do
+    local v = r16(A.WPALETTE + i * 2)
+    local l = math.min(1, ((v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31)) / 310)
+    w16(to + i * 2, math.floor(14 + 17 * math.min(1, l * 1.4)) | math.floor(27 * l ^ 1.6) << 5
+      | math.floor(4 + 23 * l ^ 1.6) << 10)
+  end
+end
+
+local function set_look(o, palette)
+  M.w8(o + 0x22, palette); M.w8(o + 0x23, palette)
+  M.w32(o + 0x48, M.r32(o + 0x48) & ~0xF000 | palette << 12)
+  M.w8(o + 0x25, 0x18)                             -- behind Zero
+end
+
+local function gemini_step(list, on)
+  if not gemini then
+    if not on then return end
+    gemini = { frames = {}, now = 0, parts = {}, blade = S.pair[S.slot].type == 7,
+               tiles = S.pair[S.slot].id == "0312" and TILES_LAMP or TILES_B }
+  end
+  local g = gemini
+  g.now = g.now + 1
+  g.frames[g.now] = gemini_record(list)
+  local f = g.frames[g.now - DELAY]
+  g.frames[g.now - DELAY] = nil
+  for a, o in pairs(g.parts) do
+    if not f or not f.objs[a] or not copies[o] then
+      if copies[o] then release(o) end
+      g.parts[a] = nil
+    end
+  end
+  if not f then
+    if g.body then release(g.body); g.body = nil end
+    return
+  end
+  if not g.body then g.body = list[1] and copy(list[1]) end
+  if not g.body then return end
+  red_colors()
+  for i, v in pairs(f.zero) do M.w32(g.body + i, moved(v, A.ZOBJ, g.body)) end
+  M.w8(g.body + O.FLAGS, f.flags & 0x10 | 0x0B)     -- shown, hits nothing
+  set_look(g.body, PAL_SHADOW)
+  set_tile(g.body, g.tiles)
+  M.put(tile_at(g.tiles), f.picture)
+  if f.blade then M.put(tile_at(TILES_A), f.blade) end
+  for a, t in pairs(f.objs) do
+    local o = g.parts[a] or copy(g.body)
+    g.parts[a] = o
+    if o then
+      for i, v in pairs(t) do
+        -- not: update function, slot ID, memory of its hits
+        if i ~= 0x14 and i ~= 0x1C and (i < 0x80 or i >= 0xA0) then M.w32(o + i, moved(v, a, o)) end
+      end
+      set_look(o, PAL_RED)
+      if f.blade then set_tile(o, TILES_A) end
+      local defs = t[O.BODY]
+      halve(o, t[0xA8] >> 16 & 1 == 1 and t[0xA8] >> 24 or defs >> 24 == O.HITDATA and M.r8(defs + 3) or 0)
+    end
+  end
+end
+
+------------------------------------ Giant
+-- The weapon's own object is drawn larger. Its hit boxes are in ROM: larger ones go into a spare
+-- slot. The game sets a blade's hit data again every frame, so a second, unseen object carries them.
+local BOXES = 0x28                                 -- where they are in the spare slot
+local function giant_end(a, live)
+  local g = giants[a]
+  giants[a] = nil
+  if g.boxes and copies[g.boxes] then release(g.boxes) end
+  if g.hitter and copies[g.hitter] then release(g.hitter) end
+  if live then                                     -- the slot: as it was
+    M.w32(a + 0x38, g.draw); M.w32(a + 0x44, g.shape)
+    M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~0x40); M.w8(a + 0x0B, g.b)
+    w16(a + 0x50, 0x100); w16(a + 0x52, 0x100)
+    if M.r32(a + O.BODY) >> 24 == 2 then M.w32(a + O.BODY, g.defs) end
+  end
+end
+
+local function giant_step(list, size)
+  local blade, seen = S.pair[S.slot].type == 7, {}
+  for _, a in ipairs(list) do
+    local g = giants[a]
+    if (size and is_attack(a) and M.r8(a + 0x0C) == 1) or (g and M.r8(a + 0x0C) == 1 and not copies[a]) then
+      seen[a] = true
+      local defs = M.r32(a + O.BODY)
+      if not g then
+        g = { draw = M.r32(a + 0x38), shape = M.r32(a + 0x44), b = M.r8(a + 0x0B), defs = defs }
+        g.boxes = copy(a)
+        if not g.boxes then return end
+        M.w8(g.boxes + O.FLAGS, 0)
+        M.w8(g.boxes + O.KIND, 0)
+        giants[a] = g
+        M.w32(a + 0x38, DRAW_SCALED)
+        M.w32(a + 0x44, g.shape | 0x300)
+        M.w8(a + 0x0B, g.b | 1)
+      end
+      size = size or g.size
+      g.size = size
+      M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) | 0x40)
+      if blade then M.w8(a + 0x24, 0) end           -- another number there, it would tilt the blade
+      w16(a + 0x50, round(size * 256)); w16(a + 0x52, round(size * 256))
+      local hits = M.r8(a + O.FLAGS) & 4 == 4
+      if hits and defs >> 24 == O.HITDATA and not A.NOT_SHOT[defs] then
+        g.defs = defs
+        local to = g.boxes + BOXES
+        for b = 0, math.min(7, M.r8(defs + 0x0B)) do
+          for i = 0, 12, 4 do M.w32(to + b * 24 + i, M.r32(defs + b * 24 + i)) end
+          for i = 16, 22, 2 do
+            w16(to + b * 24 + i, math.max(-32768, math.min(32767, math.floor(s16(defs + b * 24 + i) * size))))
+          end
+        end
+        if not blade then M.w32(a + O.BODY, to)
+        else
+          g.hitter = g.hitter or copy(a)
+          if g.hitter then
+            M.w32(g.hitter + O.BODY, to)
+            M.w32(g.hitter + O.X, M.r32(a + O.X)); M.w32(g.hitter + O.Y, M.r32(a + O.Y))
+          end
+        end
+      end
+      if g.hitter then M.w8(g.hitter + O.FLAGS, M.r8(a + O.FLAGS) & 0x32 | (hits and 4 or 0)) end
+    end
+  end
+  local live = {}
+  for _, a in ipairs(list) do live[a] = true end
+  for a in pairs(giants) do if not seen[a] then giant_end(a, live[a]) end end
+end
+
+------------------------------------ Orbit
+local ORBIT_FRAMES, ORBIT_ROUND = 80, 40
+local function orbit_end()
+  if orbit and M.r32(orbit.o + 0x14) == NOP then   -- disappear as the game does it, without an explosion
+    M.w8(orbit.o + 0x0C, 2)
+    M.w32(orbit.o + 0x14, A.THROWN_END)
+  end
+  if orbit then copies[orbit.o] = nil end
+  orbit = nil
+end
+local function orbit_step(list, on)
+  if on and not orbit then
+    for _, a in ipairs(list) do
+      if M.r8(a + 9) == THROWN and M.r8(a + O.FLAGS) & 5 == 5 and M.r8(a + 0x0C) == 1 and not copies[a] then
+        orbit = { o = a, age = 0, way = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
+        copies[a] = {}
+        M.w32(a + 0x14, NOP)
+        break
+      end
+    end
+  end
+  if not orbit then return end
+  orbit.age = orbit.age + 1
+  if orbit.age > ORBIT_FRAMES then return orbit_end() end
+  local a, zx, zy = orbit.age / ORBIT_ROUND * 2 * math.pi, zero_xy()
+  M.w32(orbit.o + O.X, zx + round(orbit.way * 38 * math.cos(a) * 256))
+  M.w32(orbit.o + O.Y, zy + round((34 * math.sin(a) - 20) * 256))
+  M.w8(orbit.o + 0x24, orbit.age * 12 & 0xFF)
+end
+
+------------------------------------ all of them
+function V.forget()
+  for o in pairs(copies) do copies[o] = nil end
+  tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
+  attack, broken, last_weapon = 0, false, nil
+end
+
+-- End every copy, give the weapon its own look back
+local function end_copies(list)
+  local live = {}
+  for _, a in ipairs(list) do live[a] = true end
+  for a in pairs(giants) do giant_end(a, live[a]) end
+  orbit_end()
+  for o in pairs(copies) do release(o) end
+  tracks, swings, waves, spin, gemini = {}, {}, {}, nil, nil
+end
+
+-- Not in play: a pause changes nothing, everything else ends the copies
+function V.wait(scene)
+  if not A.WLIST then return end
+  if scene == "stopped" then stopped_for = stopped_for + 1; return end
+  if scene == "jump" then V.forget()               -- other objects now
+  elseif next(copies) then
+    local list = objects()
+    if list then end_copies(list) end
+    V.forget()
+  end
+  broken = false
+end
+
+function V.step()
+  if not A.WLIST or broken then return end
+  local list = objects()
+  if not list then
+    V.forget()
+    broken = true
+    return
+  end
+  -- Ours are the ones that still do nothing and are in the list; others of that kind are left over
+  -- from a savestate.
+  local idle = {}
+  for _, a in ipairs(list) do if M.r32(a + 0x14) == NOP then idle[a] = true end end
+  for o in pairs(copies) do if not idle[o] then copies[o] = nil end end
+  for a in pairs(idle) do if not copies[a] then release(a) end end
+  for o in pairs(waves) do if not copies[o] then waves[o] = nil end end
+  if spin and not copies[spin.o] then spin = nil end
+  if orbit and not copies[orbit.o] then orbit = nil end
+  if gemini and gemini.body and not copies[gemini.body] then gemini.body = nil end
+
+  local weapon = S.rolls * 2 + S.slot
+  if (last_weapon and weapon ~= last_weapon) or stopped_for > 10 then end_copies(list) end
+  last_weapon, stopped_for = weapon, 0
+
+  local trait = S.traits[S.slot]
+  attack = M.r8(A.READY) == 0x03 and attack + 1 or 0
+  steer(list, trait)
+  if trait.wave or trait.spin then
+    for _, a in ipairs(ready_swings(list)) do
+      if trait.wave then wave_start(a) else spin_start(a) end
+    end
+  end
+  wave_step()
+  spin_step()
+  gemini_step(list, trait.gemini)
+  giant_step(list, trait.giant)
+  orbit_step(list, trait.orbit)
+end
+
+-- Rapid rods: end the thrust early
+local CUT, thrust = 13, 0
+local CUT_AT = {}
+function V.cut_thrust(id)
+  thrust = M.r8(A.READY) == 0x03 and M.r8(A.WTYPE) == 6 and thrust + 1 or 0
+  if thrust >= (CUT_AT[id] or CUT) then M.w8(A.READY, 0x01); thrust = 0 end
+end
+
+-- The script stops
+function V.finish()
+  if not A.WLIST or not next(copies) then return end
+  local list = objects()
+  if list then end_copies(list) end
+end
+end   -- visible traits
+
 local function roll()
   S.pair = roll_pair(S.pair)
   S.traits = roll_traits(S.pair)
@@ -771,6 +1345,7 @@ local function randomizer_step(scene)
     was_play = false
     if scene == "jump" then forget_objects() end
     if scene == "talk" then tint(nil) end
+    V.wait(scene)
     return
   end
   local resumed = not was_play
@@ -802,10 +1377,12 @@ local function randomizer_step(scene)
   end
   M.w8(A.WSUB, M.r8(A.WTYPE))
   release_stuck()
+  if S.traits[S.slot] == TRAITS.rapid3 then V.cut_thrust(S.pair[S.slot].id) end
 
   if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
   if SETTINGS.TRAITS then
     traits_step()
+    V.step()
     tint(SETTINGS.TRAIT_COLOR and S.traits[S.slot].color or nil)
   end
 end
@@ -924,9 +1501,15 @@ local function find_game()
     warned.zero4 = nil
     last_igt, was_play, tinted, own_color, our_color = nil, false, false, {}, {}
     forget_objects()
+    V.forget()
     local g = GAMES[code]
     if g then
+      local before = A.WLIST
       A, O = g[2], g[3]
+      if S.pair and before ~= A.WLIST then     -- DS and Steam have other traits than GBA
+        S.traits = roll_traits(S.pair)
+        outputs_step(true)
+      end
       log(g[1] .. " found: running")
     elseif host == "ce" then
       log(code == "none" and "waiting for the game"
@@ -958,6 +1541,7 @@ local function frame()
 end
 
 local function stop()
+  pcall(V.finish)
   if SETTINGS.STREAM_FILE ~= "" then write_file(SETTINGS.STREAM_FILE, stream_text(false)) end
 end
 
@@ -1064,4 +1648,4 @@ end
 -- For the console and the offline tests.
 Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, stop = stop,
          roll = roll, roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
-         trait_choices = trait_choices, shown_power = shown_power, stream_text = stream_text, dir = DIR }
+         trait_choices = trait_choices, trait_odds = trait_odds, shown_power = shown_power, stream_text = stream_text, dir = DIR }
