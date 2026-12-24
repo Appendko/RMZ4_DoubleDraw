@@ -249,11 +249,16 @@ local STEAM = {
   BOSS = 0x1425440C0, BOSS_INV = 0x1425440C0 + 0xFC,
   WSLOTS = 0x1426342F0,    -- sprite colors, 16 x u16 per slot; the weapon's slot changes with each load
   ZERO4 = { { 0x142541460, 1, 1 }, { 0x142564A50, 3, 30 }, { 0x1425440C0, 2, 29 } },
-  -- For the visible traits. HAS: those that work here
-  HAS = { homing = true, triple = true, orbit = true, reflect = true, recoil = true, barrier = true, carpet = true },
+  -- For the visible traits. The pictures are where the DS has them, in memory the game asks for: VRAM_AT is a pointer to its owner
+  VRAM_AT = 0x142A00A40, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128,
+  SHADOW_ROW = 6, RED_ROW = 4,
+  FLIST = 0x14251F040, FPOOL = 0x142568140, FPOOL_SIZE = 0xE8, DUST = 0x1401287D0,
+  -- the pointers to its pictures (+70, +B8) are taken from an effect that is always there: DUST_LIKE, its update function
+  DUST_LIKE = 0x140125780, DUST_LOOK = { [0x10] = 0x000B0505, [0x18] = 0x0001000100000001, [0x38] = 0x0000010008000000,
+    [0x68] = 0x140505AB0, [0x80] = 0x0000889F00001000, [0x88] = 0x120000, [0xC0] = 0x00040011 },
   PARRY_ONCE = true, ZOBJ = STEAM_ZERO, NOT_SHOT = {},
   WLIST = 0x14251EF40, ELIST = 0x14251F000, EWPOOL = 0x142566280, ESIZE = 0x148, SLIST = 0x14251F080, SPOOL = 0x142544250, SSIZE = 0x168,
-  NOP = 0x140507A3B, FREE = 0x140507A10, DRAW_SCALED = 0x140506E40, THROWN_END = 0x14045BC20,
+  NOP = 0x140507A3B, FREE = 0x140507A10, DRAW_SCALED = 0x140506E40, DRAW_TURNED = 0x140506E40, THROWN_END = 0x14045BC20,
   SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, SHIELD_ROWS = { 9, 4, 1, 11, 14 }, OAM = 0x14261F000,
   -- constant data that looks like a Zero who holds shield 0-4 (+18: 0 or 1, +137: the shield, +1CA: 0 or 1, else the game crashes)
   SHIELD_OWNER = { [0] = 0x141CA04A0, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
@@ -268,7 +273,7 @@ local STEAM_O = {
   LIST = LIST8, FLAGS2 = 0x13, STATUS = 0xF4, MODE = 0x18, UPDATE = 0x20, PICTURE_SLOT = 0x36, TILE_ADD = 0x38, PALETTE = 0x3A,
   ANGLE = 0x3C, LAYER = 0x3D, PARENT = 0x48, DRAW = 0x68, DRAW_AT = 0x78, SHAPE = 0x80, TILE = 0x84, MIRROR = 0x88, FRAME = 0x8A,
   SIZE = 0x8C, ANIM = 0xC0, BODY2 = 0xD0, PLACE = 0xD8, OWNER = 0x128, CALLBACK = 0x100, SOLID = 0x40, SOLID_FLAG = 0x10, SOLID_BOX = 0x58,
-  HIT_BOX = 0x150, AREA = 0x140,
+  HIT_BOX = 0x150, AREA = 0x140, BOXES = 0x48, PARTS = 0x130,
 }
 
 local GAMES = {
@@ -376,6 +381,8 @@ elseif readBytes and openProcess and getMainForm then
   end
   M.w32 = function(a, v) M.wn(a, bytes({}, v, 4)) end
   M.wp  = function(a, v) M.wn(a, bytes({}, v, 8)) end
+  M.get = function(a, n) return readBytes(a, n, true) end
+  M.put = function(a, block) if block then writeBytes(a, block) end end
   M.fill = function(a, n, unit, value)
     local out = {}
     for i = 0, n - unit, unit do bytes(out, value(i), unit) end
@@ -462,13 +469,13 @@ local TRAITS = {
   thunder  = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1 },
   fire     = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2 },
   ice      = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3 },
-  -- Lamp (not on Steam). light: damage for its light, which has none; without damage an element does nothing
+  -- Lamp. light: damage for its light, which has none; without damage an element does nothing
   thunder2 = { id = "thunder",  color = { 0.25, 1.00, 0.25 }, element = 1, light = 1 },
   fire2    = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2, light = 1 },
   ice2     = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3, light = 1 },
   rgb      = { id = "rgb",      color = { 1.00, 0.30, 0.60 }, rgb = 60, light = 1 },
              -- once through the rainbow in 60 frames; the element goes with the color (rgb_step)
-  -- Visible traits (not on Steam), see "visible traits" below
+  -- Visible traits, see "visible traits" below
   homing   = { id = "homing",   color = { 0.30, 1.00, 0.45 }, homing = 8 },   -- degrees per frame
   triple   = { id = "triple",   color = { 1.00, 0.60, 0.20 }, triple = 18 },  -- degrees between the shots
   wave     = { id = "wave",     color = { 0.20, 0.95, 0.85 }, wave = true },
@@ -523,10 +530,8 @@ local function trait_odds(w)
   local T, old = TRAITS, trait_choices(w)
   -- The same percentages for every weapon of a type. A trait that a weapon cannot have is left out
   -- here, and its share becomes "no trait".
-  -- Steam (A.HAS): the traits that don't work there yet are left out too.
   local out = {}
-  local function works(t) return not A.HAS or A.HAS[t.id] or not (t.light or t.wave or t.gemini or t.spin or t.giant or t.size) end
-  local function add(t, share) if works(t) then out[#out + 1] = { t, share } end end
+  local function add(t, share) out[#out + 1] = { t, share } end
   add(T.orbit, 10)
   if w.id == "0312" then                            -- the Lamp is a type of its own
     add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant2, 5)
@@ -860,9 +865,9 @@ local function bytes_at(a, n)
   return table.concat(out)
 end
 local function recolor(list, own, color)
-  local out = {}
+  local out, lamp = {}, S.pair[S.slot].id == "0312"
   for i = 1, #own, 2 do
-    local v = tinted_color(own:byte(i) | own:byte(i + 1) << 8, color)
+    local v = tinted_color(own:byte(i) | own:byte(i + 1) << 8, color, lamp)
     out[#out + 1] = v & 0xFF; out[#out + 1] = v >> 8
   end
   local ours = string.char(table.unpack(out))
@@ -891,6 +896,8 @@ local function tint_steam(color)
     if color then for own, list in pairs(spots[id] or {}) do recolor(list, own, color) end end
   end
   if not color or M.r8(A.READY) ~= 0x03 or tick < search_due then return end   -- learn during attacks
+  -- RGB: the colors on the screen can still be the last ones of ours
+  if S.traits[S.slot].rgb and next(spots[id] or {}) then return end
   local own, tried = nil, {}
   for i = 0, A.WPOOL_N - 1 do
     local a = A.WPOOL + i * A.WPOOL_SIZE
@@ -921,8 +928,13 @@ local function tint_steam(color)
 end
 
 -- RGB: red, yellow, green, cyan, blue, magenta and back
-local function rainbow(part)
+local rainbows = {}
+local function rainbow(t)
+  -- Steam: every change writes to all pictures of the weapon, so only every 4 frames
+  local part = (A.WSLOTS and tick // 4 * 4 or tick) % t.rgb / t.rgb
+  if rainbows[part] then return rainbows[part] end
   local out = {}
+  rainbows[part] = out
   for i = 1, 3 do
     out[i] = math.max(0, math.min(1, math.abs((part * 6 + 8 - i * 2) % 6 - 3) - 1))
   end
@@ -956,7 +968,6 @@ do
 local KEEP_FREE = 6                                   -- the game keeps this many slots for itself
 local THROWN = 0x0A                                   -- ID of a weapon thrown away with SELECT
 local LIGHT = 0x2F                                    -- ID of the Lamp's light, shown every other frame
-local PAL_RED = 1                                     -- sprite colors: a row the game does not use
 local tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
 local barrier = nil
 local attack = 0                                      -- frames since the present attack started
@@ -1049,6 +1060,7 @@ local function release(o)
       M.wp(o + i, old[i] or 0)
     end
   end
+  M.w8(o + O.KIND, 1)                                -- all objects of this list have it
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~7)
   M.wp(o + O.UPDATE, A.FREE)
 end
@@ -1072,7 +1084,8 @@ local function is_attack(a)
 end
 
 local function set_tile(o, tile) M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x3FF | tile) end
-local function tile_at(n) return A.VRAM + n * A.TILE_SIZE end
+local function tile_at(n) return (A.VRAM or M.rp(M.rp(A.VRAM_AT) + 0x50) + 0x400000) + n * A.TILE_SIZE end
+local function row_colors(row) return (A.WSLOTS and A.WSLOTS + 64 or A.WPALETTE) + (row - 2) * 32 end
 local function zero_xy() return r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y) end
 
 ------------------------------------ Homing, Triple
@@ -1212,6 +1225,9 @@ local function spin_start(a)
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
   M.wp(o + O.DRAW, A.DRAW_TURNED)
   M.w32(o + O.SHAPE, M.r32(o + O.SHAPE) | 0x300)
+  if A.DRAW_TURNED == A.DRAW_SCALED then           -- Steam: turned by the function that can also scale
+    M.w8(o + O.FLAGS2, M.r8(o + O.FLAGS2) | 1); w16(o + O.SIZE, 0x100); w16(o + O.SIZE + 2, 0x100)
+  end
   spin = { o = o, age = 0, blade = S.pair[S.slot].type == 7, way = M.r8(o + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
 end
 local function spin_step()
@@ -1237,23 +1253,29 @@ local function gemini_record(list)
   for _, a in ipairs(list) do
     if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.ID) ~= THROWN and M.rp(a + O.UPDATE) ~= A.FREE then
       local t = {}
-      for i = 8, A.WPOOL_SIZE - 4, 4 do t[i] = M.r32(a + i) end
+      for i = O.LIST.DATA, A.WPOOL_SIZE - O.LIST.UNIT, O.LIST.UNIT do t[i] = M.rp(a + i) end
       objs = objs or {}
       objs[a] = t
     end
   end
   if not objs then return nil end
   local zero = {}
-  for i = O.PARENT, O.ANIM, 4 do zero[i] = M.r32(A.ZOBJ + i) end
-  return { objs = objs, zero = zero, flags = M.r8(A.ZOBJ + O.FLAGS), picture = M.get(A.VRAM, A.PICTURE),
+  for i = O.PARENT, O.ANIM, O.LIST.UNIT do zero[i] = M.rp(A.ZOBJ + i) end
+  return { objs = objs, zero = zero, flags = M.r8(A.ZOBJ + O.FLAGS), picture = M.get(tile_at(0), A.PICTURE),
            blade = gemini.blade and M.get(tile_at(A.TILES_BLADE), A.PICTURE) }
 end
 
 -- The weapon's colors as reds of the same brightness, like the dash shadow but easier to see
-local function red_colors()
-  local to = A.WPALETTE - 0x20
+local function red_colors(objs)
+  local from, to = row_colors(2), row_colors(A.RED_ROW or 1)
+  if A.WSLOTS then                                 -- Steam: the weapon's colors are in row 1 or 2
+    for _, t in pairs(objs) do
+      local row = t[O.PALETTE // 8 * 8] >> (O.SLOT % 8 * 8) & 0xFF
+      if row == 1 or row == 2 then from = row_colors(row) end
+    end
+  end
   for i = 1, 15 do
-    local v = r16(A.WPALETTE + i * 2)
+    local v = r16(from + i * 2)
     local l = math.min(1, ((v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31)) / 310)
     w16(to + i * 2, math.floor(14 + 17 * math.min(1, l * 1.4)) | math.floor(27 * l ^ 1.6) << 5
       | math.floor(4 + 23 * l ^ 1.6) << 10)
@@ -1288,8 +1310,8 @@ local function gemini_step(list, on)
   end
   if not g.body then g.body = copy(next(f.objs)) end   -- the swing itself may be over: from its record
   if not g.body then return end
-  red_colors()
-  for i, v in pairs(f.zero) do M.w32(g.body + i, moved(v, A.ZOBJ, g.body)) end
+  red_colors(f.objs)
+  for i, v in pairs(f.zero) do M.wp(g.body + i, moved(v, A.ZOBJ, g.body)) end
   M.w8(g.body + O.FLAGS, f.flags & 0x10 | 0x0B)     -- shown, hits nothing
   set_look(g.body, A.SHADOW_ROW)
   set_tile(g.body, A.TILES_B)
@@ -1301,12 +1323,13 @@ local function gemini_step(list, on)
     if o then
       for i, v in pairs(t) do
         -- not: update function, slot ID, memory of its hits
-        if i ~= O.UPDATE and i ~= O.UID and (i < O.OPPONENT or i >= O.OPPONENT + 0x20) then M.w32(o + i, moved(v, a, o)) end
+        if i ~= O.UPDATE and i ~= O.UID and (i < O.OPPONENT or i >= (O.CALLBACK and O.CALLBACK + 8 or O.OPPONENT + 0x20)) then M.wp(o + i, moved(v, a, o)) end
       end
-      set_look(o, PAL_RED)
+      set_look(o, A.RED_ROW or 1)
       if f.blade then set_tile(o, A.TILES_A) end
       local defs = t[O.BODY]
-      halve(o, t[O.OVERRIDE - 2] >> 16 & 1 == 1 and t[O.OVERRIDE - 2] >> 24 or defs >> 24 == O.HITDATA and M.r8(defs + 3) or 0)
+      local function old(i) return t[i // O.LIST.UNIT * O.LIST.UNIT] >> i % O.LIST.UNIT * 8 & 0xFF end
+      halve(o, old(O.OVERRIDE) & 1 == 1 and old(O.DAMAGE) or defs >> 24 == O.HITDATA and M.r8(defs + 3) or 0)
     end
   end
 end
@@ -1459,7 +1482,6 @@ end
 -- loads the picture and the hit area of the shield its owner holds, so for START frames the owner is a
 -- place in the ROM that looks like a Zero with this shield. Then the shield only follows Zero.
 local START, SHIELD = 2, 0x02                      -- its picture comes to A.TILES_A, at most 28 tiles
-local function row_colors(row) return (A.WSLOTS and A.WSLOTS + 64 or A.WPALETTE) + (row - 2) * 32 end
 
 -- The shield keeps its own colors. The game may load others into the row it uses: then it takes the next one.
 local function shield_colors(b)
@@ -1478,7 +1500,7 @@ local function shield_colors(b)
   local there = b.row ~= nil
   for i = 0, 28, 4 do there = there and M.r32(row_colors(b.row) + i) == b.colors[i] end
   if there then return end
-  local used = { [1] = S.traits[1].gemini }
+  local used = { [A.RED_ROW or 1] = S.traits[1].gemini }
   for i = 0, 127 do                                -- what is on the screen now
     local o = (A.OAM or 0x07000000) + i * 8
     if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
@@ -1756,18 +1778,27 @@ end
 -- The dust of a dash. The game plays it and frees it.
 local EFFECT_N = 64
 local function dust(x, y, dir)
-  if not A.DUST then return end                      -- Steam: not yet
   local size, free = A.FPOOL_SIZE, r16(A.FLIST + O.LIST.FREE)
   local off = M.rp(A.FLIST + O.LIST.FIRST_FREE) - A.FPOOL
   if free > EFFECT_N or off < 0 or off % size ~= 0 or off >= size * EFFECT_N
     or M.rp(M.rp(A.FLIST + O.LIST.LAST)) ~= A.FLIST + O.LIST.HEAD then return end
   local o, _, id = free_slot(A.FLIST, size, 24)
   if not o then return end
+  if A.DUST_LIKE then
+    local like = M.rp(A.FLIST + O.LIST.HEAD)
+    for _ = 1, EFFECT_N do
+      if like < A.FPOOL or like >= A.FPOOL + size * EFFECT_N then return end   -- the end of the list
+      if M.rp(like + O.UPDATE) == A.DUST_LIKE then break end
+      like = M.rp(like)
+    end
+    if M.rp(like + O.UPDATE) ~= A.DUST_LIKE then return end
+    A.DUST_LOOK[O.SPRITES], A.DUST_LOOK[0xB8] = M.rp(like + O.SPRITES), M.rp(like + 0xB8)
+  end
   link(A.FLIST, size, o, id, A.DUST_LOOK)
   M.wp(o + O.UPDATE, A.DUST); M.wp(o + O.DRAW_AT, o + O.X)
   M.w32(o + O.X, x); M.w32(o + O.Y, y)
   if dir > 0 then
-    M.w8(o + O.FLAGS, 0x1B); M.w32(o + O.TILE, A.DUST_LOOK[O.TILE] | 0x100000); M.w8(o + O.MIRROR, 1)
+    M.w8(o + O.FLAGS, 0x1B); M.w32(o + O.TILE, M.r32(o + O.TILE) | 0x100000); M.w8(o + O.MIRROR, 1)
   end
 end
 
@@ -2022,7 +2053,7 @@ local function trait_frame()
   if t.rgb then rgb_step(t) end
   traits_step()
   V.step()
-  tint(t.rgb and rainbow(tick % t.rgb / t.rgb) or SETTINGS.TRAIT_COLOR and t.color or nil)
+  tint(t.rgb and rainbow(t) or SETTINGS.TRAIT_COLOR and t.color or nil)
 end
 
 -- GBA, DS: Zero is hit (17 frames; mode 04 with 02 after it is his death). Attacks on the screen go on.
@@ -2192,7 +2223,8 @@ end
 -- DS: Zero 1-3 and the collection's menu use the same memory for other things.
 local function zero4_running()
   for _, z in ipairs(A.ZERO4 or {}) do
-    if M.r8(z[1] + O.KIND) ~= z[2] or M.r8(z[1] + O.UID) ~= z[3] then return false end
+    -- (an unseen object of ours in that slot has kind 0)
+    if (M.r8(z[1] + O.KIND) ~= z[2] and not copies[z[1]]) or M.r8(z[1] + O.UID) ~= z[3] then return false end
   end
   return true
 end

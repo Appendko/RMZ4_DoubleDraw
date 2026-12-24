@@ -1187,13 +1187,69 @@ do
     draw("0308", N, "0400", T.barrier); game(5); rec.OnDeactivate(rec, false)
     check(r64(all(WL)[1] + 0x20) == FREE, "Steam: switched off: the shield goes"); rec.OnActivate(rec, false); game(3)
     check(not bad, "Steam: visible traits: the lists are right in every frame: " .. tostring(bad))
+    -- Traits with pictures and sizes. Picture memory: the owner's pointer at +50, sprites 400000 further
+    local VR = 0x30400000
+    w64(0x142A00A40, 0x37B9A6D0); w64(0x37B9A6D0 + 0x50, 0x30000000)
+    local function picture(tile, v) for i = 0, 0xBFC, 4 do w32(VR + tile * 128 + i, v + i) end end
+    local function has(tile, v) for i = 0, 0xBFC, 4 do if r32(VR + tile * 128 + i) ~= v + i then return false end end return true end
+    local DEFS = 0x141D21400; w32(DEFS, 0x08010000); for i = 0, 6, 2 do w16(DEFS + 16 + i, ({ [0] = 0x1000, 0, 0xF000, 0, 0x2000, 0, 0x1800 })[i]) end
+    local function swing(kind)
+      w8(Z + 0x174, 3); w8(Z + 0x12, 0x1B); local x = make(WL)
+      w8(x + 0x10, 1); w8(x + 0x11, 0x15); w8(x + 0x12, 0x1F); w8(x + 0x18, 1); w64(x + 0x20, 0x140463770); w64(x + 0x78, x + 0xA0); w64(x + 0xC8, DEFS)
+      w32(x + 0x80, 0x1000); w32(x + 0x84, 0x10282B); w64(x + 0x68, 0x140505AB0); w8(x + 0x3A, 1); w8(x + 0x3B, 1); w8(x + 0xC0, kind); w16(x + 0x8A, kind)
+      w32(x + 0xA0, r32(Z + 0xA0)); w32(x + 0xA4, r32(Z + 0xA4)); w16(x + 0x11E, 0); return x
+    end
+    local function over_with(x) w64(x + 0x20, FREE); w8(Z + 0x174, 1); game(40) end
+    picture(0, 0x1000); picture(0x2B, 0x5000)
+    draw("0701", T.wave, "0308", N); o = swing(5); game(6); t = all(WL)
+    check(#t == 2 and r64(t[2] + 0x20) == 0x140507A3B, "Steam: Wave: a copy of the slash (" .. #t .. ")")
+    local wt = r32(t[2] + 0x84) & 0x3FF
+    check((wt == 0x3A0 or wt == 0x3CB) and has(wt, 0x5000), "Steam: Wave: with its own picture")
+    local wx = s32(t[2] + 0xA0); game(3); check(s32(t[2] + 0xA0) == wx + 3 * 5 * 256, "Steam: Wave: flies")
+    check(r8(t[2] + 0x11F) == 4 and r8(t[2] + 0x11E) == 1, "Steam: Wave: half the damage"); over_with(o); check(#all(WL) == 0, "Steam: Wave: gone")
+    draw("0701", T.spin, "0308", N); o = swing(6); game(8); t = all(WL)
+    check(#t == 2 and r64(t[2] + 0x68) == 0x140506E40 and r8(t[2] + 0x12) & 0x40 ~= 0 and r8(t[2] + 0x13) & 1 == 1 and r16(t[2] + 0x8C) == 0x100 and r8(t[2] + 0x3C) ~= 0, "Steam: Spin: drawn turned")
+    over_with(o); check(#all(WL) == 0, "Steam: Spin: gone")
+    draw("0701", T.giant, "0308", N); o = swing(7); game(4)
+    check(r64(o + 0x68) == 0x140506E40 and r16(o + 0x8C) == 384 and r16(o + 0x8E) == 384 and r32(o + 0x80) == 0x1300, "Steam: Giant: drawn larger")
+    local big = nil; for _, x in ipairs(all(WL)) do local d = r64(x + 0xC8); if x ~= o and d ~= DEFS then big = d end end
+    check(big and r32(big) == 0x08010000 and r16(big + 20) == 0x3000 and r16(big + 16) == 0x1800, "Steam: Giant: larger hit area")
+    w8(o + 0x18, 2); game(2); check(r64(o + 0x68) == 0x140505AB0 and r32(o + 0x80) == 0x1000, "Steam: Giant: the slot as it was"); over_with(o); check(#all(WL) == 0, "Steam: Giant: gone")
+    draw("0701", T.gemini, "0308", N); w32(SLOTS + 32 + 4, 0x7FFF0010); o = swing(8); game(27); t = all(WL)
+    check(#t == 3, "Steam: Gemini: Zero and the weapon again (" .. #t .. ")")
+    if #t == 3 then
+      local z, b = t[2], t[3]; if r8(z + 0x3A) == 4 then z, b = b, z end
+      check(r32(z + 0x84) & 0x3FF == 0x3CB and has(0x3CB, 0x1000) and r8(z + 0x3A) == 6 and r8(z + 0x12) & 4 == 0, "Steam: Gemini: Zero's picture in the shadow's color")
+      check(r32(b + 0x84) & 0x3FF == 0x3A0 and has(0x3A0, 0x5000) and r8(b + 0x3A) == 4 and r64(b + 0x78) == b + 0xA0 and r8(b + 0x11F) == 4, "Steam: Gemini: the weapon in red, half the damage")
+      check(r16(SLOTS + 4 * 32 + 6) & 31 > 20, "Steam: Gemini: its red colors")
+    end
+    over_with(o); game(10); check(#all(WL) == 0 and not bad, "Steam: Gemini: gone, lists right: " .. tostring(bad))
+    draw("0308", N, "0402", T.giant3); game(8); t = all(WL); local g3 = nil
+    for _, x in ipairs(t) do if r8(x + 0x12) & 1 == 1 then g3 = x end end
+    check(#t == 2 and g3 and r16(g3 + 0x8C) == 512 and r64(g3 + 0xC8) >> 16 == 0x14254 and r8(g3 + 0x12) & 0x40 ~= 0, "Steam: Giant shield"); draw("0308", N, "0308", N); game(3)
+    -- Carpet at full speed: shadows and dust
+    local FL, FP = 0x14251F040, 0x142568140
+    local function effects() local n, x = {}, r64(FL + 0x20); while x ~= FL + 0x20 and #n < 70 do n[#n + 1] = x; x = r64(x) end return n end
+    w64(FL, FP); w16(FL + 8, 5); w16(FL + 0xA, 0xE8); w16(FL + 0xC, 64); w16(FL + 0xE, 63); w64(FL + 0x18, FP + 0xE8); w64(FL + 0x20, FP); w64(FL + 0x28, FP)
+    for i = 1, 63 do w64(FP + i * 0xE8, i < 63 and FP + (i + 1) * 0xE8 or 0); w8(FP + i * 0xE8 + 0x30, 0x40 + i) end
+    w64(FP, FL + 0x20); w64(FP + 8, FL + 0x20); w64(FP + 0x20, 0x140125780); w64(FP + 0x70, 0x7EFCAC0); w64(FP + 0xB8, 0x7EFD024)
+    w8(Z + 0x154, 0); draw("0308", N, "0402", T.carpet); game(8); w8(Z + 0x154, 1); game(2); fl = all(SL)[1]
+    check(fl ~= nil, "Steam: Carpet again")
+    if fl then
+      for _ = 1, 60 do w32(Z + 0xA0, r32(fl + 0xA0)); w32(Z + 0xA4, r32(fl + 0xA4)); game(1) end
+      check(#all(WL) == 4, "Steam: Carpet: three shadows (" .. #all(WL) .. ")")
+      local e = effects(); local d = e[2]
+      check(d and r64(d + 0x20) == 0x1401287D0 and r64(d + 0x70) == 0x7EFCAC0 and r64(d + 0xB8) == 0x7EFD024 and r64(d + 0x78) == d + 0xA0
+        and r8(d + 0x30) > 0x40 and r8(d + 0x1C) == 1 and r32(d + 0x84) == 0x10889F and r8(d + 0x3B) == 8 and r8(d + 0x3D) == 1, "Steam: Carpet: dust as the game makes it")
+      w8(Z + 0x154, 0); game(4); check(#all(SL) == 0 and #all(WL) == 1 and not bad, "Steam: Carpet: shadows gone")
+    end
     -- which traits
-    local ok = { homing = 1, triple = 1, orbit = 1, reflect = 1, recoil = 1, barrier = 1, carpet = 1, heavy = 1, rapid = 1, wild = 1, thunder = 1, fire = 1, ice = 1, [""] = 1 }
+    local ok = { wave = 1, gemini = 1, spin = 1, giant = 1, rgb = 1, homing = 1, triple = 1, orbit = 1, reflect = 1, recoil = 1, barrier = 1, carpet = 1, heavy = 1, rapid = 1, wild = 1, thunder = 1, fire = 1, ice = 1, [""] = 1 }
     local wrong = nil
     for _, w in ipairs(Z4DD.pool) do local sum = 0
-      for _, q in ipairs(Z4DD.trait_odds(w)) do sum = sum + q[2]; if q[2] > 0 and not ok[q[1].id] or q[1].light then wrong = w.id .. " " .. q[1].id end end
+      for _, q in ipairs(Z4DD.trait_odds(w)) do sum = sum + q[2]; if q[2] > 0 and not ok[q[1].id] then wrong = w.id .. " " .. q[1].id end end
       if sum ~= 100 then wrong = w.id .. " sum " .. sum end end
-    check(not wrong, "Steam: only traits that work there: " .. tostring(wrong))
+    check(not wrong, "Steam: all visible traits: " .. tostring(wrong))
     S = Z4DD.state; draw("0308", N, "0308", N); w64(WL + 0x20, 0); w8(Z + 0x174, 1); shot("0308", T.ice)      -- the tests below use the slots without a list
   end
   -- colors: every copy in the sprite data changes, and changes back
