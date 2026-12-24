@@ -1044,6 +1044,7 @@ do
   check(wrote[Z + 0x134] == 4, "Steam: weapon type and item in one write")
   check(r8(0x142521654) == 0x0F and r8(Z + 0x133) == 0 and r8(Z + 0x130) == 5, "Steam: recipes, free sub-tank, no refill in a stage")
   check(weapon("0505") == nil and #Z4DD.pool == 53, "Steam: Gear Bomb left out")
+  S.pair, S.traits = { weapon("0308"), weapon("0700") }, { Z4DD.normal, Z4DD.normal }; S.remaining = 9999; st(1)
   w8(Z + 0x154, 1); st(10); check(S.slot == 2 and holding(S.pair[2]), "Steam: R switches")
   local left = S.remaining; st(5, 2); check(S.remaining == left - 10, "Steam: skipped frames count")
   left = S.remaining; w32(IGT, r32(IGT) - 3000); w8(Z + 0x134, 1); st(3)
@@ -1061,6 +1062,128 @@ do
   check(r8(a + 0x11F) == 12 and r8(a + 0x11E) & 1 == 1 and r32(a + 0xA8) == 0x300, "Steam: heavy shot")
   shot("0308", Z4DD.traits.ice); check(r8(a + 0x120) == 3, "Steam: ice shot")
   w8(BOSS + 0xFC, 90); st(1); check(r8(BOSS + 0xFC) == 60, "Steam: boss invincibility 60")
+  -- visible traits: the game's lists, with 8-byte pointers. {} = no list yet, so the traits above made no copies
+  do
+    local T, NOP, FREE = Z4DD.traits, 0x140507A3B, 0x140507A10
+    local function r64(x) return r32(x) | r32(x + 4) << 32 end
+    local function s32(x) local v = r32(x); return v >= 1 << 31 and v - (1 << 32) or v end
+    local function r16(x) return r8(x) | r8(x + 1) << 8 end
+    local function w16(x, v) w8(x, v & 0xFF); w8(x + 1, v >> 8 & 0xFF) end
+    local WL, EL, SL = 0x14251EF40, 0x14251F000, 0x14251F080
+    local LISTS = { { WL, W, 0x198, 24, 1 }, { EL, 0x142566280, 0x148, 24, 4 }, { SL, 0x142544250, 0x168, 22, 6 } }
+    local function new_lists()
+      for _, l in ipairs(LISTS) do
+        local h, pool, size, n = l[1], l[2], l[3], l[4]
+        for i = 0, n - 1 do
+          for k = 0, size - 1 do w8(pool + i * size + k, 0) end
+          w64(pool + i * size, i < n - 1 and pool + (i + 1) * size or 0)
+          w8(pool + i * size + 0x10, l[5]); w8(pool + i * size + 0x30, i + 1)
+        end
+        w16(h + 0xC, n); w16(h + 0xE, n); w64(h + 0x18, pool); w64(h + 0x20, h + 0x20); w64(h + 0x28, h + 0x20)
+      end
+    end
+    local function all(h)
+      local t, x = {}, r64(h + 0x20)
+      while x ~= h + 0x20 and #t < 40 do t[#t + 1] = x; x = r64(x) end
+      return t
+    end
+    local function make(h)                              -- the game makes an object
+      local o, last = r64(h + 0x18), r64(h + 0x28)
+      w64(h + 0x18, r64(o)); w16(h + 0xE, r16(h + 0xE) - 1)
+      w64(o, h + 0x20); w64(o + 8, last); w64(last, o); w64(h + 0x28, o); return o
+    end
+    local bad = nil
+    local function game(n)                              -- n frames: the game frees and moves, then the script looks
+      for _ = 1, n or 1 do
+        for _, l in ipairs(LISTS) do
+          for _, o in ipairs(all(l[1])) do
+            local fn = r64(o + 0x20)
+            if fn == FREE then
+              local nx, pv = r64(o), r64(o + 8)
+              w64(pv, nx); w64(nx + 8, pv); w64(o, r64(l[1] + 0x18)); w64(l[1] + 0x18, o); w16(l[1] + 0xE, r16(l[1] + 0xE) + 1)
+            elseif fn == 0x14045CD20 then w32(o + 0xA0, s32(o + 0xA0) + s32(o + 0xA8))
+            elseif fn == 0x140450A80 then                -- a shield starts: which one does its owner hold?
+              w64(o + 0x20, 0x140450B70); w64(o + 0xC8, 0x141D1E370); w8(o + 0x1F, r8(r64(o + 0x128) + 0x137)); w8(o + 0x3B, 2)
+            end
+          end
+        end
+        st(1)
+        for _, l in ipairs(LISTS) do                     -- forwards, backwards, free ones: all there?
+          local t, x, back, free = all(l[1]), r64(l[1] + 0x28), 0, 0
+          while x ~= l[1] + 0x20 and back < 40 do back = back + 1; if r64(r64(x + 8)) ~= x then bad = "link" end; x = r64(x + 8) end
+          x = r64(l[1] + 0x18); while x ~= 0 and free < 40 do free = free + 1; x = r64(x) end
+          if back ~= #t or free ~= r16(l[1] + 0xE) or free + #t ~= l[4] then bad = string.format("list %X: %d %d %d", l[1], #t, back, free) end
+        end
+      end
+    end
+    local function draw(w1, t1, w2, t2)
+      S.pair, S.traits = { weapon(w1), weapon(w2) }, { t1, t2 }; S.rolls = S.rolls + 1; S.slot = 1; S.remaining = 9999; w8(Z + 0x154, 0)
+      w8(Z + 0x174, 1); game(4)
+    end
+    local function fire()
+      w8(Z + 0x174, 3); local o = make(WL)
+      w8(o + 0x11, 0x0B); w8(o + 0x12, 0x1F); w8(o + 0x18, 1); w64(o + 0x20, 0x14045CD20); w64(o + 0x78, o + 0xA0); w64(o + 0xC8, 0x141D214B0)
+      w32(o + 0xA0, s32(Z + 0xA0) + 0x1000); w32(o + 0xA4, s32(Z + 0xA4) - 0x1200); w32(o + 0xA8, 0x600); return o
+    end
+    w64(Z, 0x14251EF20); w32(Z + 0xA0, 0x40000); w32(Z + 0xA4, 0x20000); w8(Z + 0x12, 0x1B); w8(Z + 0x18, 1); w8(Z + 0x19, 0)
+    new_lists(); w32(GM, 0x402); st(5); w32(GM, 0x400); st(80)      -- a scene change: the lists are looked at again
+    -- Triple
+    draw("0308", T.triple, "0700", N); local o = fire(); game(12)
+    local t = all(WL); check(#t == 3, "Steam: Triple: three shots (" .. #t .. ")")
+    local ys, xs = {}, {}
+    for _, x in ipairs(t) do ys[#ys + 1] = s32(x + 0xA4) - s32(o + 0xA4); xs[#xs + 1] = r64(x + 0x78) == x + 0xA0 end
+    table.sort(ys); check(#ys == 3 and ys[1] < -0x800 and ys[2] == 0 and ys[3] > 0x800, "Steam: Triple: they spread")
+    check(xs[1] and xs[2] and xs[3], "Steam: Triple: each has its own position pointer")
+    local ids = {}; for _, x in ipairs(t) do ids[r8(x + 0x30)] = true; w64(x + 0x20, FREE) end
+    local n = 0; for _ in pairs(ids) do n = n + 1 end; check(n == 3, "Steam: Triple: the slots keep their IDs")
+    game(3); check(#all(WL) == 0 and not bad, "Steam: Triple: the game frees them, lists right: " .. tostring(bad))
+    -- the game's next frame has begun: hands off the lists
+    draw("0308", T.triple, "0700", N); o = fire(); game(1)
+    local real, looks = readInteger, 0
+    readInteger = function(x) if x == IGT then looks = looks + 1; if looks > 1 then return real(x) + 1 end end; return real(x) end
+    w32(o + 0xA0, s32(o + 0xA0) + 0x600); st(1); readInteger = real; check(#all(WL) == 1, "Steam: late in a frame: no copies"); w64(o + 0x20, FREE); game(2)
+    -- Homing
+    local e = 0x142564A50 + 2 * 0x158
+    draw("0308", T.homing, "0700", N); w8(e + 0x12, 5); w8(e + 0x118, 50); w32(e + 0xA0, s32(Z + 0xA0) + 90 * 256); w32(e + 0xA4, s32(Z + 0xA4) - 60 * 256)
+    o = fire(); local y0 = s32(o + 0xA4); game(10); check(s32(o + 0xA4) < y0 - 0x800, "Steam: Homing: turns to the enemy"); w8(e + 0x12, 0); w64(o + 0x20, FREE); game(2)
+    -- Floating shields
+    for item = 0, 4 do
+      draw("0308", N, "040" .. item, T.barrier); game(6); t = all(WL)
+      check(#t == 1 and r8(t[1] + 0x1F) == item or #t == 1 and r8(t[1] + 0x18) == 1, "Steam: Barrier: one object for shield " .. item)
+      check(r64(t[1] + 0x20) == NOP and r64(t[1] + 0x128) == Z and r16(t[1] + 0x36) == 0x181 and r8(t[1] + 0x13) & 4 == 4, "Steam: Barrier: held by the script " .. item)
+      check(s32(t[1] + 0xA0) == s32(Z + 0xA0) + 17 * 256, "Steam: Barrier: in front of Zero")
+    end
+    draw("0308", N, "0700", N); game(3); check(#all(WL) == 0 and not bad, "Steam: Barrier: a new draw ends it: " .. tostring(bad))
+    -- Carpet: 200 x 100 empty blocks
+    local KINDS = 0x07F7164C
+    w16(0x1425E8E20, 200); for i = 0, 20000 do w16(0x1425E8E24 + 2 * i, 0) end; w32(KINDS, 0); w64(0x1425E87E0, KINDS); w32(0x1425E8804, 0x18000)
+    draw("0308", N, "0402", T.carpet); game(6); w8(Z + 0x154, 1); game(2)
+    local fl = all(SL)[1]; check(fl and r8(fl + 0x11) == 0xFF and r16(fl + 0x40) == 0x8001 and r8(fl + 0x13) == 0x10 and r64(fl + 0x58) == fl + 0x140, "Steam: Carpet: R makes a floor")
+    if fl then
+      local function ride(k) for _ = 1, k do w32(Z + 0xA0, r32(fl + 0xA0)); w32(Z + 0xA4, r32(fl + 0xA4)); game(1) end end
+      local x0, h0 = s32(fl + 0xA0), nil; ride(40); check(s32(fl + 0xA0) > x0 + 60 * 256, "Steam: Carpet: flies")
+      h0 = s32(fl + 0xA4); w16(Z + 0x28A, 0x10); ride(10); check(s32(fl + 0xA4) == h0 - 10 * 256, "Steam: Carpet: up")
+      h0 = s32(fl + 0xA4); w16(Z + 0x28A, 0x40); ride(10); check(s32(fl + 0xA4) == h0 + 10 * 256, "Steam: Carpet: down"); w16(Z + 0x28A, 0)
+      check(r64(all(WL)[1] + 0x68) == 0x140506E40, "Steam: Carpet: the shield lies on it, drawn turned")
+      w8(Z + 0x154, 0); game(3); check(#all(SL) == 0, "Steam: Carpet: R takes it back")
+    end
+    -- Recoil
+    draw("0402", T.recoil, "0308", N); w8(Z + 0x174, 3); o = make(WL); w8(o + 0x11, 2); w8(o + 0x12, 0x1F); w8(o + 0x18, 1); w64(o + 0x20, 0x140450B70); w64(o + 0xC8, 0x141D1E370)
+    game(3); t = all(WL); check(#t == 2 and r32(t[2] + 0x150) == 0x08010000 and r64(t[2] + 0xC8) == t[2] + 0x150, "Steam: Recoil: a parry object")
+    game(12); check(#all(WL) == 1, "Steam: Recoil: gone after the first frames"); w64(o + 0x20, FREE); game(3)
+    -- R turns off, box off: nothing of ours stays
+    draw("0308", N, "0400", T.barrier); game(5); rec.OnDeactivate(rec, false)
+    check(r64(all(WL)[1] + 0x20) == FREE, "Steam: switched off: the shield goes"); rec.OnActivate(rec, false); game(3)
+    check(not bad, "Steam: visible traits: the lists are right in every frame: " .. tostring(bad))
+    -- which traits
+    local ok = { homing = 1, triple = 1, orbit = 1, reflect = 1, recoil = 1, barrier = 1, carpet = 1, heavy = 1, rapid = 1, wild = 1, thunder = 1, fire = 1, ice = 1, [""] = 1 }
+    local wrong = nil
+    for _, w in ipairs(Z4DD.pool) do local sum = 0
+      for _, q in ipairs(Z4DD.trait_odds(w)) do sum = sum + q[2]; if q[2] > 0 and not ok[q[1].id] or q[1].light then wrong = w.id .. " " .. q[1].id end end
+      if sum ~= 100 then wrong = w.id .. " sum " .. sum end end
+    check(not wrong, "Steam: only traits that work there: " .. tostring(wrong))
+    S = Z4DD.state; draw("0308", N, "0308", N); w64(WL + 0x20, 0); w8(Z + 0x174, 1); shot("0308", T.ice)      -- the tests below use the slots without a list
+  end
   -- colors: every copy in the sprite data changes, and changes back
   local own = {}; for i = 1, 30 do own[i] = i % 2 == 1 and 0x40 + i or 0x21 end
   local copies = { SPR - 0x15000, SPR - 0x2C }

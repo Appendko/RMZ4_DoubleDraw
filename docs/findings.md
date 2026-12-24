@@ -792,3 +792,14 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Buster:** after one copied buster shot the buster did not fire any more (8 tries). Cause not proved; the randomizer never uses the buster.
 - **Functions seen:** shield raised 140450B70, shield put away 14046F360 (guess), effects of a dash 02 05 06.
 - **Not tested:** hits by copies, bosses, long play, pictures and scaling. The game did not crash in about 30 minutes.
+
+## 2026-12-24: seven visible traits in the Steam script (offline only, not yet played on Steam)
+- Homing, Triple, Orbit, Recoil, Barrier, Reflect and Carpet now use one list reader/writer for 4- and 8-byte pointers. A new object is filled first and
+  linked in last. If the game's clock has already moved on, the script leaves the lists alone in that frame.
+- Shield start function 140450A80 (from the game's table of weapon functions at 141D28610). It reads the shield from its owner (+128): byte +137, as
+  on GBA/DS, so constant data that looks like such a Zero is used for two frames.
+- Not on Steam yet: Wave, Gemini, Spin, Giant, the Lamp's lights, Carpet's shadows and dust. Their share is "no trait" there for now.
+- **Offline tests:** 415 passed; the Steam ones run a fake game and check the lists forwards, backwards and the free slots in every frame.
+- **GBA J, US and DS J, old and new script, same seed and buttons:** hashes of the whole memory the same in 165 of 165 checks (11 places, 900 frames each).
+- **To check on Steam:** the shield's picture and colors (SHIELD_LOADS, SHIELD_ROWS and OAM are taken over from the DS or read from code), the
+  parry's status bytes, Orbit's end, and how long a frame takes.

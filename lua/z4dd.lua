@@ -170,7 +170,12 @@ local GBA = {
 local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
   DUST = 0x080D19DD,  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
   { __index = GBA })
+-- The game's lists of objects. FREE: free slots, FIRST_FREE, HEAD: start and end of the list (its first object), LAST.
+-- In an object: the next one at +0, the previous one at PREV, its values from DATA on. UNIT: bytes of a pointer
+local LIST  = { FREE = 0x0A, FIRST_FREE = 0x10, HEAD = 0x14, LAST = 0x18, PREV = 4, DATA = 0x08, UNIT = 4 }
+local LIST8 = { FREE = 0x0E, FIRST_FREE = 0x18, HEAD = 0x20, LAST = 0x28, PREV = 8, DATA = 0x10, UNIT = 8 }
 local GBA_O = {          -- offsets in an object
+  LIST = LIST,
   KIND = 0x08, FLAGS = 0x0A, UID = 0x1C, X = 0x54, Y = 0x58, VX = 0x5C, VY = 0x60,
   BODY = 0x74,           -- hit body; its first word points to the hit data in ROM
   OPPONENT = 0x80,       -- body of the object it last touched
@@ -180,7 +185,7 @@ local GBA_O = {          -- offsets in an object
   LAMP_Y = 0xB8, BEND_Y = 0xC0,   -- start height of Lamp Burner / Bend Laser
   HITDATA = 0x08,        -- hit data is in ROM: first byte of its address
   -- for the visible traits
-  MODE = 0x0C, UPDATE = 0x14, TILE_ADD = 0x20, PALETTE = 0x22, ANGLE = 0x24, LAYER = 0x25, PARENT = 0x28, DRAW = 0x38, SPRITES = 0x3C, SHAPE = 0x44, TILE = 0x48,
+  ID = 0x09, FLAGS2 = 0x0B, STATUS = 0x8C, MODE = 0x0C, UPDATE = 0x14, TILE_ADD = 0x20, PALETTE = 0x22, ANGLE = 0x24, LAYER = 0x25, PARENT = 0x28, DRAW = 0x38, SPRITES = 0x3C, SHAPE = 0x44, TILE = 0x48,
   MIRROR = 0x4C, FRAME = 0x4E, SIZE = 0x50, ANIM = 0x70, BODY2 = 0x78, PLACE = 0x7C, OWNER = 0xB4, SOLID = 0x26, SOLID_FLAG = 8, DRAW_AT = 0x40, SOLID_BOX = 0x30,
   -- parts of a slot nothing else uses: larger hit boxes and a list of sprite parts (in a spare slot), hit data, a floor's area
   BOXES = 0x28, PARTS = 0xC0, HIT_BOX = 0xC0, AREA = 0xA0,
@@ -219,10 +224,11 @@ local function ds_map(d)
   }
 end
 local DS_O = {
+  LIST = LIST,
   KIND = 0x08, FLAGS = 0x0A, UID = 0x20, X = 0x60, Y = 0x64, VX = 0x68, VY = 0x6C,
   BODY = 0x84, OPPONENT = 0x90, HP = 0xB4, OVERRIDE = 0xBA, DAMAGE = 0xBB, ELEMENT = 0xBC,
   LAMP_Y = 0xC8, BEND_Y = 0xD0, HITDATA = 0x02,
-  MODE = 0x10, UPDATE = 0x18, PICTURE_SLOT = 0x26, TILE_ADD = 0x28, PALETTE = 0x2A, ANGLE = 0x2C, LAYER = 0x2D, PARENT = 0x34, DRAW = 0x44, SPRITES = 0x48, SHAPE = 0x50, TILE = 0x54,
+  ID = 0x09, FLAGS2 = 0x0B, STATUS = 0x9C, MODE = 0x10, UPDATE = 0x18, PICTURE_SLOT = 0x26, TILE_ADD = 0x28, PALETTE = 0x2A, ANGLE = 0x2C, LAYER = 0x2D, PARENT = 0x34, DRAW = 0x44, SPRITES = 0x48, SHAPE = 0x50, TILE = 0x54,
   MIRROR = 0x58, FRAME = 0x5A, SIZE = 0x5C, ANIM = 0x7C, BODY2 = 0x88, PLACE = 0x8C, OWNER = 0xC4, SOLID = 0x30, SOLID_FLAG = 0x10, DRAW_AT = 0x4C, SOLID_BOX = 0x3C,
   BOXES = 0x34, PARTS = 0xD0, HIT_BOX = 0xD0, AREA = 0xB0,
 }
@@ -243,11 +249,25 @@ local STEAM = {
   BOSS = 0x1425440C0, BOSS_INV = 0x1425440C0 + 0xFC,
   WSLOTS = 0x1426342F0,    -- sprite colors, 16 x u16 per slot; the weapon's slot changes with each load
   ZERO4 = { { 0x142541460, 1, 1 }, { 0x142564A50, 3, 30 }, { 0x1425440C0, 2, 29 } },
+  -- For the visible traits. HAS: those that work here
+  HAS = { homing = true, triple = true, orbit = true, reflect = true, recoil = true, barrier = true, carpet = true },
+  PARRY_ONCE = true, ZOBJ = STEAM_ZERO, NOT_SHOT = {},
+  WLIST = 0x14251EF40, ELIST = 0x14251F000, EWPOOL = 0x142566280, ESIZE = 0x148, SLIST = 0x14251F080, SPOOL = 0x142544250, SSIZE = 0x168,
+  NOP = 0x140507A3B, FREE = 0x140507A10, DRAW_SCALED = 0x140506E40, THROWN_END = 0x14045BC20,
+  SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, SHIELD_ROWS = { 9, 4, 1, 11, 14 }, OAM = 0x14261F000,
+  -- constant data that looks like a Zero who holds shield 0-4 (+18: 0, +137: the shield)
+  SHIELD_OWNER = { [0] = 0x141CA0274, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
+  KEYS = STEAM_ZERO + 0x28A, KEY_UP = 0x10, KEY_DOWN = 0x40,
+  TILES = 0x1425E8E20, TILEKIND = 0x1425E87E0, CAMERA_Y = 0x1425E8804,
 }
 local STEAM_O = {
   KIND = 0x10, ID = 0x11, SLOT = 0x3B, SPRITES = 0x70, FLAGS = 0x12, UID = 0x30, X = 0xA0, Y = 0xA4, VX = 0xA8, VY = 0xAC,
   BODY = 0xC8, OPPONENT = 0xE0, HP = 0x118, OVERRIDE = 0x11E, DAMAGE = 0x11F, ELEMENT = 0x120,
   LAMP_Y = 0x130, BEND_Y = 0x140, HITDATA = 0x141,
+  LIST = LIST8, FLAGS2 = 0x13, STATUS = 0xF4, MODE = 0x18, UPDATE = 0x20, PICTURE_SLOT = 0x36, TILE_ADD = 0x38, PALETTE = 0x3A,
+  ANGLE = 0x3C, LAYER = 0x3D, PARENT = 0x48, DRAW = 0x68, DRAW_AT = 0x78, SHAPE = 0x80, TILE = 0x84, MIRROR = 0x88, FRAME = 0x8A,
+  SIZE = 0x8C, ANIM = 0xC0, BODY2 = 0xD0, PLACE = 0xD8, OWNER = 0x128, CALLBACK = 0x100, SOLID = 0x40, SOLID_FLAG = 0x10, SOLID_BOX = 0x58,
+  HIT_BOX = 0x150, AREA = 0x140,
 }
 
 local GAMES = {
@@ -349,10 +369,25 @@ elseif readBytes and openProcess and getMainForm then
     writeBytes(a, bytes)
   end
   M.w8 = function(a, v) M.wn(a, { v }) end
+  local function bytes(out, v, n)
+    for i = 0, n - 1 do out[#out + 1] = v >> 8 * i & 0xFF end
+    return out
+  end
+  M.w32 = function(a, v) M.wn(a, bytes({}, v, 4)) end
+  M.wp  = function(a, v) M.wn(a, bytes({}, v, 8)) end
+  M.fill = function(a, n, unit, value)
+    local out = {}
+    for i = 0, n - unit, unit do bytes(out, value(i), unit) end
+    M.wn(a, out)
+  end
 else
   error("Z4DD: run this script in mGBA, BizHawk or Cheat Engine")
 end
-M.rp = M.rp or M.r32
+M.rp, M.wp = M.rp or M.r32, M.wp or M.w32
+-- n bytes from a on; value(i) gives each pointer-sized part
+M.fill = M.fill or function(a, n, unit, value)
+  for i = 0, n - unit, unit do M.w32(a + i, value(i)) end
+end
 -- Type and item together. On Steam in one write: the game would crash on a pair that doesn't exist.
 function M.weapon(t, item)
   if M.wn then M.wn(A.WTYPE, { t, t, M.r8(A.WTYPE + 2), item })
@@ -485,15 +520,13 @@ end
 -- Which trait how often: { trait, share }, ...
 local function trait_odds(w)
   local T, old = TRAITS, trait_choices(w)
-  if not A.DRAWN then     -- Steam. No trait: 1 in 10; 1 in 2 when there is only one to choose from
-    local out = { { NORMAL, 1 } }
-    for _, t in ipairs(old) do out[#out + 1] = { t, #old == 1 and 1 or 9 / #old } end
-    return out
-  end
-  -- GBA, DS: the same percentages for every weapon of a type. A trait that a weapon cannot have is left out
+  -- The same percentages for every weapon of a type. A trait that a weapon cannot have is left out
   -- here, and its share becomes "no trait".
-  local out = { { T.orbit, 10 } }
-  local function add(t, share) out[#out + 1] = { t, share } end
+  -- Steam (A.HAS): the traits that don't work there yet are left out too.
+  local out = {}
+  local function works(t) return not A.HAS or A.HAS[t.id] or not (t.light or t.wave or t.gemini or t.spin or t.giant or t.size) end
+  local function add(t, share) if works(t) then out[#out + 1] = { t, share } end end
+  add(T.orbit, 10)
   if w.id == "0312" then                            -- the Lamp is a type of its own
     add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant2, 5)
   elseif w.type == 4 then
@@ -933,20 +966,44 @@ local function w16(a, v) M.w8(a, v & 0xFF); M.w8(a + 1, v >> 8 & 0xFF) end
 local function s16(a) local v = r16(a); return v >= 0x8000 and v - 0x10000 or v end
 local function round(v) return math.floor(v + 0.5) end
 
--- All live weapon objects, or nil if the list is not as expected
-local function objects()
-  local head = A.WLIST + 0x14
-  local out, prev, a = {}, head, M.r32(head)
+-- All live objects of a list, or nil if the list is not as expected. all: check the number of free slots too
+local function chain(list, pool, size, count, all)
+  local L = O.LIST
+  local head = list + L.HEAD
+  local out, prev, a = {}, head, M.rp(head)
   while a ~= head do
-    local off = a - A.WPOOL
-    if off < 0 or off % A.WPOOL_SIZE ~= 0 or off >= A.WPOOL_SIZE * A.WPOOL_N or #out >= A.WPOOL_N or M.r32(a + 4) ~= prev then
-      return nil
-    end
+    local off = a - pool
+    if off < 0 or off % size ~= 0 or off >= size * count or #out >= count or M.rp(a + L.PREV) ~= prev then return nil end
     out[#out + 1] = a
-    prev, a = a, M.r32(a)
+    prev, a = a, M.rp(a)
   end
-  if M.r32(A.WLIST + 0x18) ~= prev or #out + r16(A.WLIST + 0x0A) ~= A.WPOOL_N then return nil end
+  if all and (M.rp(list + L.LAST) ~= prev or #out + r16(list + L.FREE) ~= count) then return nil end
   return out
+end
+local function objects() return chain(A.WLIST, A.WPOOL, A.WPOOL_SIZE, A.WPOOL_N, true) end
+
+-- Steam: the game's next frame has started, its lists must not change now
+local function late() return host == "ce" and readInteger(A.IGT) ~= last_igt end
+
+-- The first free slot of a list with at least `keep` free ones: its address, old values and ID
+local function free_slot(list, size, keep)
+  local L = O.LIST
+  local o = M.rp(list + L.FIRST_FREE)
+  if o == 0 or r16(list + L.FREE) < keep or late() then return nil end
+  local old = {}
+  for i = L.DATA, size - L.UNIT, L.UNIT do old[i] = M.rp(o + i) end
+  return o, old, M.r8(o + O.UID)            -- the ID belongs to the slot
+end
+-- Give it its values (by offset, missing ones are 0), then link it in at the end, as the game does it
+local function link(list, size, o, id, values)
+  local L = O.LIST
+  local last = M.rp(list + L.LAST)
+  M.wp(list + L.FIRST_FREE, M.rp(o))
+  w16(list + L.FREE, r16(list + L.FREE) - 1)
+  M.fill(o + L.DATA, size - L.DATA, L.UNIT, function(i) return values[i + L.DATA] or 0 end)
+  M.w8(o + O.UID, id)
+  M.wp(o, list + L.HEAD); M.wp(o + L.PREV, last)
+  M.wp(last, o); M.wp(list + L.LAST, o)
 end
 
 local function moved(v, from, to)   -- a pointer into the object itself moves along
@@ -954,27 +1011,27 @@ local function moved(v, from, to)   -- a pointer into the object itself moves al
   return v
 end
 
--- A free slot, linked in at the end as the game does it, with the values of src (or of a record of it)
+-- A free slot with the values of src (or of a record of it)
 local function take(src, record)
-  local o, free = M.r32(A.WLIST + 0x10), r16(A.WLIST + 0x0A)
-  if o == 0 or free < KEEP_FREE then return nil end
-  local old, id, last = {}, M.r8(o + O.UID), M.r32(A.WLIST + 0x18)
-  for i = 8, A.WPOOL_SIZE - 4, 4 do old[i] = M.r32(o + i) end
-  M.w32(A.WLIST + 0x10, M.r32(o))
-  w16(A.WLIST + 0x0A, free - 1)
-  M.w32(o, A.WLIST + 0x14); M.w32(o + 4, last)
-  M.w32(last, o); M.w32(A.WLIST + 0x18, o)
-  for i = 8, A.WPOOL_SIZE - 4, 4 do M.w32(o + i, moved(record and record[i] or M.r32(src + i), src, o)) end
-  M.w8(o + O.UID, id)            -- belongs to the slot
+  local o, old, id = free_slot(A.WLIST, A.WPOOL_SIZE, KEEP_FREE)
+  if not o then return nil end
+  local values = {}
+  for i = O.LIST.DATA, A.WPOOL_SIZE - O.LIST.UNIT, O.LIST.UNIT do
+    values[i] = moved(record and record[i] or M.rp(src + i), src, o)
+  end
+  link(A.WLIST, A.WPOOL_SIZE, o, id, values)
   return o, old
 end
 
-local function forget_hits(o) for i = O.OPPONENT, O.OPPONENT + 0x1C, 4 do M.w32(o + i, 0) end end
+local function forget_hits(o)
+  for i = O.OPPONENT, O.OPPONENT + 0x1C, 4 do M.w32(o + i, 0) end
+  if O.CALLBACK then M.wp(o + O.CALLBACK, 0) end      -- (part of the others above)
+end
 
 local function copy(src, record)
   local o, old = take(src, record)
   if not o then return nil end
-  M.w32(o + O.UPDATE, A.NOP)
+  M.wp(o + O.UPDATE, A.NOP)
   forget_hits(o)
   copies[o] = old
   return o
@@ -984,12 +1041,15 @@ end
 local function release(o)
   local old = copies[o]
   copies[o] = nil
-  if M.r32(o + O.UPDATE) ~= A.NOP then return end
+  if M.rp(o + O.UPDATE) ~= A.NOP then return end
   if old then
-    for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE, O.VX, O.VY, O.OVERRIDE - 2, O.ELEMENT }) do M.w32(o + i, old[i]) end
+    for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE, O.VX, O.VY, O.OVERRIDE - 2, O.ELEMENT }) do
+      i = i // O.LIST.UNIT * O.LIST.UNIT
+      M.wp(o + i, old[i] or 0)
+    end
   end
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~7)
-  M.w32(o + O.UPDATE, A.FREE)
+  M.wp(o + O.UPDATE, A.FREE)
 end
 
 local function no_damage(n) return n == 0 or n == 0xFF end
@@ -1000,13 +1060,13 @@ local function halve(o, n)
 end
 local function damage_of(o)
   if M.r8(o + O.OVERRIDE) & 1 == 1 then return M.r8(o + O.DAMAGE) end
-  return M.r8(M.r32(o + O.BODY) + 3)
+  return M.r8(M.rp(o + O.BODY) + 3)
 end
 
 local function is_attack(a)
-  local defs = M.r32(a + O.BODY)
+  local defs = M.rp(a + O.BODY)
   return not copies[a] and M.r8(a + O.KIND) == 1 and defs >> 24 == O.HITDATA
-    and (M.r8(a + O.FLAGS) & 1 == 1 or M.r8(a + 9) == LIGHT)
+    and (M.r8(a + O.FLAGS) & 1 == 1 or M.r8(a + O.ID) == LIGHT)
     and not A.NOT_SHOT[defs] and M.r8(defs) == 0 and M.r8(defs + 1) == 0
 end
 
@@ -1135,7 +1195,7 @@ local function wave_step()
   for o, w in pairs(waves) do
     w.age = w.age + 1
     -- gone at the first hit, like a bullet
-    if w.age > WAVE_FRAMES or M.r32(o + O.OPPONENT) ~= 0 or M.r32(o + O.OPPONENT + 12) ~= 0 then
+    if w.age > WAVE_FRAMES or M.rp(o + O.OPPONENT) ~= 0 or M.r32(o + O.STATUS) ~= 0 then
       release(o); waves[o] = nil
     else
       M.w32(o + O.X, r32s(o + O.X) + w.speed)
@@ -1149,7 +1209,7 @@ local function spin_start(a)
   local o = copy_swing(a)
   if not o then return end
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
-  M.w32(o + O.DRAW, A.DRAW_TURNED)
+  M.wp(o + O.DRAW, A.DRAW_TURNED)
   M.w32(o + O.SHAPE, M.r32(o + O.SHAPE) | 0x300)
   spin = { o = o, age = 0, blade = S.pair[S.slot].type == 7, way = M.r8(o + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
 end
@@ -1174,7 +1234,7 @@ local DELAY = 24
 local function gemini_record(list)
   local objs = nil
   for _, a in ipairs(list) do
-    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + 9) ~= THROWN and M.r32(a + O.UPDATE) ~= A.FREE then
+    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.ID) ~= THROWN and M.rp(a + O.UPDATE) ~= A.FREE then
       local t = {}
       for i = 8, A.WPOOL_SIZE - 4, 4 do t[i] = M.r32(a + i) end
       objs = objs or {}
@@ -1281,10 +1341,10 @@ local function giant_light(a, g)
   g.hitter = g.hitter or copy(a)
   local o = g.hitter
   if not o then return end
-  M.w32(o + O.SPRITES, to - n * 4)                      -- the game looks there for frame n
-  M.w32(o + O.DRAW, A.DRAW_SCALED)
+  M.wp(o + O.SPRITES, to - n * 4)                      -- the game looks there for frame n
+  M.wp(o + O.DRAW, A.DRAW_SCALED)
   M.w32(o + O.SHAPE, g.shape | 0x300)
-  M.w8(o + 0x0B, g.b | 1); M.w8(o + O.ANGLE, 0)
+  M.w8(o + O.FLAGS2, g.b | 1); M.w8(o + O.ANGLE, 0)
   w16(o + O.SIZE, round(g.size * 256)); w16(o + O.SIZE + 2, round(g.size * 256))
   -- the light starts some way in front of its object, and that way grows too: move it back to the lamp
   local back = round((g.size - 1) * 20 * 256)
@@ -1299,10 +1359,10 @@ local function giant_end(a, live)
   if g.boxes and copies[g.boxes] then release(g.boxes) end
   if g.hitter and copies[g.hitter] then release(g.hitter) end
   if live then                                     -- the slot: as it was
-    M.w32(a + O.DRAW, g.draw); M.w32(a + O.SHAPE, g.shape)
-    M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~0x40); M.w8(a + 0x0B, g.b)
+    M.wp(a + O.DRAW, g.draw); M.w32(a + O.SHAPE, g.shape)
+    M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~0x40); M.w8(a + O.FLAGS2, g.b)
     w16(a + O.SIZE, 0x100); w16(a + O.SIZE + 2, 0x100)
-    if g.boxes and M.r32(a + O.BODY) == g.boxes + O.BOXES then M.w32(a + O.BODY, g.defs) end
+    if g.boxes and M.rp(a + O.BODY) == g.boxes + O.BOXES then M.wp(a + O.BODY, g.defs) end
   end
 end
 
@@ -1310,28 +1370,28 @@ local function giant_step(list, size)
   local blade, lamp, seen = S.pair[S.slot].type == 7, S.pair[S.slot].id == "0312", {}
   for _, a in ipairs(list) do
     local g = giants[a]
-    if g and M.r8(a + 9) ~= g.id then g = giant_end(a) end   -- the slot has a new object, with its own values
+    if g and M.r8(a + O.ID) ~= g.id then g = giant_end(a) end   -- the slot has a new object, with its own values
     -- the Lamp: only its light (the lamp itself has the last weapon's hit data in its first frame)
-    if (size and is_attack(a) and M.r8(a + O.MODE) == 1 and (not lamp or M.r8(a + 9) == LIGHT)) or (g and M.r8(a + O.MODE) == 1 and not copies[a]) then
+    if (size and is_attack(a) and M.r8(a + O.MODE) == 1 and (not lamp or M.r8(a + O.ID) == LIGHT)) or (g and M.r8(a + O.MODE) == 1 and not copies[a]) then
       seen[a] = true
-      local defs = M.r32(a + O.BODY)
+      local defs = M.rp(a + O.BODY)
       if not g then
-        g = { draw = M.r32(a + O.DRAW), shape = M.r32(a + O.SHAPE), b = M.r8(a + 0x0B), defs = defs,
-              sprites = M.r32(a + O.SPRITES), age = 0, id = M.r8(a + 9) }
+        g = { draw = M.rp(a + O.DRAW), shape = M.r32(a + O.SHAPE), b = M.r8(a + O.FLAGS2), defs = defs,
+              sprites = M.rp(a + O.SPRITES), age = 0, id = M.r8(a + O.ID) }
         g.boxes = copy(a)
         if not g.boxes then return end
         M.w8(g.boxes + O.FLAGS, 0)
         M.w8(g.boxes + O.KIND, 0)
         giants[a] = g
-        if M.r8(a + 9) ~= LIGHT then
-          M.w32(a + O.DRAW, A.DRAW_SCALED)
+        if M.r8(a + O.ID) ~= LIGHT then
+          M.wp(a + O.DRAW, A.DRAW_SCALED)
           M.w32(a + O.SHAPE, g.shape | 0x300)
-          M.w8(a + 0x0B, g.b | 1)
+          M.w8(a + O.FLAGS2, g.b | 1)
         end
       end
       size = size or g.size
       g.size = size
-      if M.r8(a + 9) == LIGHT then giant_light(a, g); goto next end
+      if M.r8(a + O.ID) == LIGHT then giant_light(a, g); goto next end
       M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) | 0x40)
       if blade then M.w8(a + O.ANGLE, 0) end           -- another number there, it would tilt the blade
       w16(a + O.SIZE, round(size * 256)); w16(a + O.SIZE + 2, round(size * 256))
@@ -1345,11 +1405,11 @@ local function giant_step(list, size)
             w16(to + b * 24 + i, math.max(-32768, math.min(32767, math.floor(s16(defs + b * 24 + i) * size))))
           end
         end
-        if not blade then M.w32(a + O.BODY, to)
+        if not blade then M.wp(a + O.BODY, to)
         else
           g.hitter = g.hitter or copy(a)
           if g.hitter then
-            M.w32(g.hitter + O.BODY, to)
+            M.wp(g.hitter + O.BODY, to)
             M.w32(g.hitter + O.X, M.r32(a + O.X)); M.w32(g.hitter + O.Y, M.r32(a + O.Y))
           end
         end
@@ -1366,9 +1426,9 @@ end
 ------------------------------------ Orbit
 local ORBIT_FRAMES, ORBIT_ROUND = 80, 40
 local function orbit_end()
-  if orbit and M.r32(orbit.o + O.UPDATE) == A.NOP then   -- disappear as the game does it, without an explosion
+  if orbit and M.rp(orbit.o + O.UPDATE) == A.NOP then   -- disappear as the game does it, without an explosion
     M.w8(orbit.o + O.MODE, 2)
-    M.w32(orbit.o + O.UPDATE, A.THROWN_END)
+    M.wp(orbit.o + O.UPDATE, A.THROWN_END)
   end
   if orbit then copies[orbit.o] = nil end
   orbit = nil
@@ -1376,10 +1436,10 @@ end
 local function orbit_step(list, on)
   if on and not orbit then
     for _, a in ipairs(list) do
-      if M.r8(a + 9) == THROWN and M.r8(a + O.FLAGS) & 5 == 5 and M.r8(a + O.MODE) == 1 and not copies[a] then
+      if M.r8(a + O.ID) == THROWN and M.r8(a + O.FLAGS) & 5 == 5 and M.r8(a + O.MODE) == 1 and not copies[a] then
         orbit = { o = a, age = 0, way = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
         copies[a] = {}
-        M.w32(a + O.UPDATE, A.NOP)
+        M.wp(a + O.UPDATE, A.NOP)
         break
       end
     end
@@ -1398,12 +1458,14 @@ end
 -- loads the picture and the hit area of the shield its owner holds, so for START frames the owner is a
 -- place in the ROM that looks like a Zero with this shield. Then the shield only follows Zero.
 local START, SHIELD = 2, 0x02                      -- its picture comes to A.TILES_A, at most 28 tiles
-local function row_colors(row) return A.WPALETTE + (row - 2) * 32 end
+local function row_colors(row) return (A.WSLOTS and A.WSLOTS + 64 or A.WPALETTE) + (row - 2) * 32 end
 
 -- The shield keeps its own colors. The game may load others into the row it uses: then it takes the next one.
 local function shield_colors(b)
   if not b.colors then
-    local from, trait = A.SHIELD_COLORS[S.pair[2].item], S.traits[2]
+    -- Steam: the game has just loaded them
+    local from = A.SHIELD_COLORS and A.SHIELD_COLORS[S.pair[2].item] or row_colors(M.r8(b.o + O.PALETTE + 1))
+    local trait = S.traits[2]
     b.colors = {}
     for i = 0, 28, 4 do
       local v = M.r32(from + i)
@@ -1418,7 +1480,7 @@ local function shield_colors(b)
   if there then return end
   local used = { [1] = S.traits[1].gemini }
   for i = 0, 127 do                                -- what is on the screen now
-    local o = 0x07000000 + i * 8
+    local o = (A.OAM or 0x07000000) + i * 8
     if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
   end
   if b.row and b.moves < #A.SHIELD_ROWS then used[b.row] = true end
@@ -1435,28 +1497,28 @@ local function barrier_step(on)
   local right, zx, zy = M.r8(A.ZOBJ + O.FLAGS) & 0x10, zero_xy()
   if not barrier then
     local empty = {}
-    for i = 8, A.WPOOL_SIZE - 4, 4 do empty[i] = 0 end
+    for i = O.LIST.DATA, A.WPOOL_SIZE - 4, O.LIST.UNIT do empty[i] = 0 end
     local o = copy(A.ZOBJ, empty)
     if not o then return end
-    M.w8(o + O.KIND, 1); M.w8(o + 9, SHIELD); M.w8(o + O.FLAGS, right)
-    M.w32(o + O.PLACE, o + O.X)
+    M.w8(o + O.KIND, 1); M.w8(o + O.ID, SHIELD); M.w8(o + O.FLAGS, right)
+    M.wp(o + O.PLACE, o + O.X)
     M.w32(o + O.X, zx); M.w32(o + O.Y, zy)
-    M.w32(o + O.OWNER, A.SHIELD_OWNER[S.pair[2].item])
+    M.wp(o + O.OWNER, A.SHIELD_OWNER[S.pair[2].item])
     barrier = { o = o, age = 0, moves = 0 }
     if A.SHIELD_LOADS then                         -- DS: the picture slot of a saber in the hand, which the Z-Knuckle never uses
-      M.w8(o + 0x0B, 4); w16(o + O.PICTURE_SLOT, A.SHIELD_LOADS)
+      M.w8(o + O.FLAGS2, 4); w16(o + O.PICTURE_SLOT, A.SHIELD_LOADS)
     else
       w16(o + O.TILE_ADD, A.TILES_A - A.SHIELD_TILES)
     end
-    M.w32(o + O.UPDATE, A.SHIELD_START)
+    M.wp(o + O.UPDATE, A.SHIELD_START)
     return
   end
   local o = barrier.o
   barrier.age = barrier.age + 1
   if barrier.age < START then return end
   if barrier.age == START then
-    M.w32(o + O.UPDATE, A.NOP)
-    M.w32(o + O.OWNER, A.ZOBJ)
+    M.wp(o + O.UPDATE, A.NOP)
+    M.wp(o + O.OWNER, A.ZOBJ)
   end
   shield_colors(barrier)
   M.w8(o + O.MODE, 1)
@@ -1464,7 +1526,7 @@ local function barrier_step(on)
   -- Giant: drawn larger, and its two areas (blocking, touching) larger, in a spare slot
   local size, out = S.traits[2].size, 17
   if size and not (barrier.boxes and copies[barrier.boxes]) then
-    barrier.defs = barrier.defs or M.r32(o + O.BODY)
+    barrier.defs = barrier.defs or M.rp(o + O.BODY)
     barrier.boxes = copy(o)
     local b = barrier.boxes
     if b then
@@ -1477,11 +1539,11 @@ local function barrier_step(on)
   end
   if size then
     local b = barrier.boxes
-    M.w32(o + O.BODY, b and b + O.BOXES or barrier.defs)
-    M.w32(o + O.BODY2, b and b + O.BOXES + 24 or barrier.defs + 24)
+    M.wp(o + O.BODY, b and b + O.BOXES or barrier.defs)
+    M.wp(o + O.BODY2, b and b + O.BOXES + 24 or barrier.defs + 24)
     if b then
       out = 27
-      M.w32(o + O.DRAW, A.DRAW_SCALED); M.w32(o + O.SHAPE, M.r32(o + O.SHAPE) | 0x300); M.w8(o + 0x0B, M.r8(o + 0x0B) | 1)
+      M.wp(o + O.DRAW, A.DRAW_SCALED); M.w32(o + O.SHAPE, M.r32(o + O.SHAPE) | 0x300); M.w8(o + O.FLAGS2, M.r8(o + O.FLAGS2) | 1)
       M.w8(o + O.ANGLE, 0)
       M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 0x40)
       w16(o + O.SIZE, round(size * 256)); w16(o + O.SIZE + 2, round(size * 256))
@@ -1502,8 +1564,8 @@ local function new_hitter(shield, damage, width, height)
   local to = o + O.HIT_BOX
   M.w32(to, damage << 24 | 0x010000); M.w32(to + 4, 0x01000000); M.w32(to + 8, 0x01000000)
   M.w32(to + 12, 1); M.w32(to + 16, 0); M.w32(to + 20, height << 16 | width)
-  M.w8(o + 9, 0x20)
-  M.w32(o + O.BODY, to); M.w32(o + O.BODY2, to)
+  M.w8(o + O.ID, 0x20)
+  M.wp(o + O.BODY, to); M.wp(o + O.BODY2, to)
   M.w32(o + O.OVERRIDE - 2, 0); M.w32(o + O.ELEMENT, 0)
   M.w8(o + O.FLAGS, 4)
   return o
@@ -1520,7 +1582,7 @@ end
 function V.recoil_step(list, damage)
   local recoil, shield = V.recoil, nil
   for _, a in ipairs(list) do
-    if damage and M.r8(a + 9) == SHIELD and M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 5 == 5 and not copies[a] then shield = a end
+    if damage and M.r8(a + O.ID) == SHIELD and M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 5 == 5 and not copies[a] then shield = a end
   end
   if not recoil then
     if not shield then return end
@@ -1537,25 +1599,25 @@ function V.recoil_step(list, damage)
   if now then
     recoil.o = recoil.o or new_hitter(shield, damage, 0x2000, 0x1C00)
     -- Blade and Sharp Shield hit for 1 by themselves, and the enemy then takes no other hit: let ours through
-    local own = M.r32(shield + O.OPPONENT)
-    if pool_enemy(own) and M.r8(own + 0x18) & 1 == 1 then
-      M.w8(own + 0x22, 0)
-    elseif own == A.BOSS + O.BODY and M.r8(shield + O.OPPONENT + 12) & 4 == 4 then   -- hit in this frame
-      M.w8(own + 0x20, 0); M.w8(own + 0x22, 0)
+    local own = M.rp(shield + O.OPPONENT)
+    if pool_enemy(own) and M.r8(own - O.BODY + O.STATUS) & 1 == 1 then
+      M.w8(own - O.BODY + O.STATUS + 10, 0)
+    elseif own == A.BOSS + O.BODY and M.r8(shield + O.STATUS) & 4 == 4 then   -- hit in this frame
+      M.w8(own - O.BODY + O.STATUS + 8, 0); M.w8(own - O.BODY + O.STATUS + 10, 0)
     end
   end
   if recoil.o then
     put(recoil.o, r32s(shield + O.X), r32s(shield + O.Y))
-    local body = M.r32(recoil.o + O.OPPONENT)
+    local body = M.rp(recoil.o + O.OPPONENT)
     if body ~= 0 then
       recoil.rest = REST
       if A.PARRY_ONCE then M.w8(recoil.o + O.FLAGS, 0) end   -- else some enemies are hit in the next frame too
       local e = pool_enemy(body)
-      if e then recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) } end
+      if e then recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + O.ID) } end
     end
   end
   for e, p in pairs(recoil.pushed) do
-    if math.abs(p.v) < PUSH_END or M.r8(e + O.FLAGS) & 1 == 0 or r16(e + O.HP) == 0 or M.r8(e + 9) ~= p.kind then
+    if math.abs(p.v) < PUSH_END or M.r8(e + O.FLAGS) & 1 == 0 or r16(e + O.HP) == 0 or M.r8(e + O.ID) ~= p.kind then
       recoil.pushed[e] = nil
     else
       M.w32(e + O.X, round(r32s(e + O.X) + p.v))
@@ -1567,18 +1629,7 @@ end
 -- Reflect (Zero 1's Shield Boomerang): a shot that is about to touch the shield turns around, faster, no longer
 -- hurts Zero, and an unseen object that hits enemies flies with it.
 local BACK_SPEED, BACK_FRAMES, SHOT_SLOTS = 1.5, 150, 24
-local function enemy_shots()
-  local head = A.ELIST + 0x14
-  local out, prev, a = {}, head, M.r32(head)
-  while a ~= head do
-    local off = a - A.EWPOOL
-    if off < 0 or off % A.EPOOL_SIZE ~= 0 or off >= SHOT_SLOTS * A.EPOOL_SIZE or #out >= SHOT_SLOTS
-      or M.r32(a + 4) ~= prev then return nil end
-    out[#out + 1] = a
-    prev, a = a, M.r32(a)
-  end
-  return out
-end
+local function enemy_shots() return chain(A.ELIST, A.EWPOOL, A.ESIZE or A.EPOOL_SIZE, SHOT_SLOTS) end
 function V.reflect_step(shield)
   local list = enemy_shots()
   if not list then return end
@@ -1587,7 +1638,7 @@ function V.reflect_step(shield)
   local sx, sy, live, last = r32s(shield + O.X), r32s(shield + O.Y), {}, {}
   for _, a in ipairs(list) do
     live[a] = true
-    local x, y, defs, before = r32s(a + O.X), r32s(a + O.Y), M.r32(a + O.BODY), reflect.last[a]
+    local x, y, defs, before = r32s(a + O.X), r32s(a + O.Y), M.rp(a + O.BODY), reflect.last[a]
     last[a] = { x = x, y = y, defs = defs }
     if not reflect.back[a] and before and before.defs == defs and M.r8(a + O.FLAGS) & 5 == 5 and defs >> 24 == O.HITDATA
       and M.r8(defs) == 0 and M.r8(defs + 1) == 1 and not no_damage(M.r8(defs + 3)) then
@@ -1609,9 +1660,9 @@ function V.reflect_step(shield)
   reflect.last = last
   for a, b in pairs(reflect.back) do
     b.age = b.age + 1
-    local there = live[a] and M.r8(a + O.FLAGS) & 1 == 1 and M.r32(a + O.BODY) == b.defs
-    if not there or not copies[b.o] or b.age > BACK_FRAMES or M.r32(b.o + O.OPPONENT) ~= 0 then
-      if there then M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~7); M.w32(a + O.UPDATE, A.FREE) end
+    local there = live[a] and M.r8(a + O.FLAGS) & 1 == 1 and M.rp(a + O.BODY) == b.defs
+    if not there or not copies[b.o] or b.age > BACK_FRAMES or M.rp(b.o + O.OPPONENT) ~= 0 then
+      if there then M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~7); M.wp(a + O.UPDATE, A.FREE) end
       if copies[b.o] then release(b.o) end
       reflect.back[a] = nil
     else
@@ -1638,8 +1689,8 @@ local carpet, used, switch = nil, false, nil
 
 -- Is there a wall, floor or ceiling of the stage at x, y? Slopes count as whole blocks. nil: can't tell
 local function block(x, y, thin)                    -- thin: floors open from below count too
-  local wide, kinds, tx, ty = r16(A.TILES), M.r32(A.TILEKIND), x >> 12 & 0xFFF, y >> 12   -- the truck stage adds 0x3C0000 pixels to x
-  if wide == 0 or wide > 1905 or kinds >> 25 ~= A.KINDS_AT or tx < 0 or ty < 0 or tx >= wide or 2 * (wide * ty + tx) >= 178200 then return nil end
+  local wide, kinds, tx, ty = r16(A.TILES), M.rp(A.TILEKIND), x >> 12 & 0xFFF, y >> 12   -- the truck stage adds 0x3C0000 pixels to x
+  if wide == 0 or wide > 1905 or (A.KINDS_AT and kinds >> 25 ~= A.KINDS_AT or kinds < 0x10000) or tx < 0 or ty < 0 or tx >= wide or 2 * (wide * ty + tx) >= 178200 then return nil end
   local kind = r16(kinds + 2 * r16(A.TILES + 4 + 2 * (wide * ty + tx)))
   return kind & 15 ~= 0 and kind & 15 ~= 15 and (kind & 0x8000 == 0 or thin == true)   -- 15: a bar to hang from
 end
@@ -1647,35 +1698,22 @@ local function free_at(x, y, reach, thin)           -- the row y, from x - reach
   return block(x - reach, y, thin) == false and block(x, y, thin) == false and block(x + reach, y, thin) == false
 end
 
-local function solids()
-  local head = A.SLIST + 0x14
-  local out, prev, a = {}, head, M.r32(head)
-  while a ~= head do
-    local off = a - A.SPOOL
-    if off < 0 or off % A.EPOOL_SIZE ~= 0 or off >= A.EPOOL_SIZE * SOLID_N or #out >= SOLID_N or M.r32(a + 4) ~= prev then return nil end
-    out[#out + 1] = a
-    prev, a = a, M.r32(a)
-  end
-  if M.r32(A.SLIST + 0x18) ~= prev or #out + r16(A.SLIST + 0x0A) ~= SOLID_N then return nil end
-  return out
-end
-local function ours(a) return M.r32(a + O.UPDATE) == A.NOP and M.r8(a + 9) == SOLID_ID end
+local function solids() return chain(A.SLIST, A.SPOOL, A.SSIZE or A.EPOOL_SIZE, SOLID_N, true) end
+local function ours(a) return M.rp(a + O.UPDATE) == A.NOP and M.r8(a + O.ID) == SOLID_ID end
 
 local function new_floor(x, y)
-  local o, free = M.r32(A.SLIST + 0x10), r16(A.SLIST + 0x0A)
-  if not solids() or o == 0 or free < 4 then return nil end
-  local old, id, last = {}, M.r8(o + O.UID), M.r32(A.SLIST + 0x18)
-  M.w32(A.SLIST + 0x10, M.r32(o)); w16(A.SLIST + 0x0A, free - 1)
-  for i = 8, A.EPOOL_SIZE - 4, 4 do old[i] = M.r32(o + i); M.w32(o + i, 0) end
-  M.w32(o, A.SLIST + 0x14); M.w32(o + 4, last)
-  M.w32(last, o); M.w32(A.SLIST + 0x18, o)
-  M.w8(o + O.UID, id); M.w8(o + O.KIND, 6); M.w8(o + 9, SOLID_ID)
-  M.w8(o + O.MODE, 1); M.w32(o + O.UPDATE, A.NOP)
+  if not solids() then return nil end
+  local size = A.SSIZE or A.EPOOL_SIZE
+  local o, old, id = free_slot(A.SLIST, size, 4)
+  if not o then return nil end
+  link(A.SLIST, size, o, id, {})
+  M.w8(o + O.KIND, 6); M.w8(o + O.ID, SOLID_ID)
+  M.w8(o + O.MODE, 1); M.wp(o + O.UPDATE, A.NOP)
   w16(o + O.SOLID, 0x8001)                              -- solid from above only
-  M.w32(o + O.SOLID_BOX, o + O.AREA)
+  M.wp(o + O.SOLID_BOX, o + O.AREA)
   w16(o + O.AREA + 2, 4 * 256); w16(o + O.AREA + 4, 2 * HALF); w16(o + O.AREA + 6, 8 * 256)
   M.w32(o + O.X, x); M.w32(o + O.Y, y)
-  M.w8(o + 0x0B, O.SOLID_FLAG)                       -- something to stand on
+  M.w8(o + O.FLAGS2, O.SOLID_FLAG)                       -- something to stand on
   return o, old
 end
 
@@ -1684,26 +1722,26 @@ local function remove_floor(o, old)
   if not ours(o) then return end
   if old then
     local id = M.r8(o + O.UID)
-    for i = 8, A.EPOOL_SIZE - 4, 4 do M.w32(o + i, old[i]) end
+    local L = O.LIST
+    M.fill(o + L.DATA, (A.SSIZE or A.EPOOL_SIZE) - L.DATA, L.UNIT, function(i) return old[i + L.DATA] end)
     M.w8(o + O.UID, id); M.w8(o + O.KIND, 6)
   end
-  M.w8(o + O.FLAGS, 0); M.w8(o + 0x0B, 0)
-  M.w32(o + O.UPDATE, A.FREE)
+  M.w8(o + O.FLAGS, 0); M.w8(o + O.FLAGS2, 0)
+  M.wp(o + O.UPDATE, A.FREE)
 end
 
 -- The dust of a dash. The game plays it and frees it.
 local EFFECT_N = 64
 local function dust(x, y, dir)
-  local head, size = A.FLIST + 0x14, A.FPOOL_SIZE
-  local o, free, last = M.r32(A.FLIST + 0x10), r16(A.FLIST + 0x0A), M.r32(A.FLIST + 0x18)
-  local off = o - A.FPOOL
-  if free < 24 or free > EFFECT_N or off < 0 or off % size ~= 0 or off >= size * EFFECT_N or M.r32(last) ~= head then return end
-  local id = M.r8(o + O.UID)
-  M.w32(A.FLIST + 0x10, M.r32(o)); w16(A.FLIST + 0x0A, free - 1)
-  for i = 8, size - 4, 4 do M.w32(o + i, A.DUST_LOOK[i] or 0) end
-  M.w32(o, head); M.w32(o + 4, last)
-  M.w32(last, o); M.w32(A.FLIST + 0x18, o)
-  M.w8(o + O.UID, id); M.w32(o + O.UPDATE, A.DUST); M.w32(o + O.DRAW_AT, o + O.X)
+  if not A.DUST then return end                      -- Steam: not yet
+  local size, free = A.FPOOL_SIZE, r16(A.FLIST + O.LIST.FREE)
+  local off = M.rp(A.FLIST + O.LIST.FIRST_FREE) - A.FPOOL
+  if free > EFFECT_N or off < 0 or off % size ~= 0 or off >= size * EFFECT_N
+    or M.rp(M.rp(A.FLIST + O.LIST.LAST)) ~= A.FLIST + O.LIST.HEAD then return end
+  local o, _, id = free_slot(A.FLIST, size, 24)
+  if not o then return end
+  link(A.FLIST, size, o, id, A.DUST_LOOK)
+  M.wp(o + O.UPDATE, A.DUST); M.wp(o + O.DRAW_AT, o + O.X)
   M.w32(o + O.X, x); M.w32(o + O.Y, y)
   if dir > 0 then
     M.w8(o + O.FLAGS, 0x1B); M.w32(o + O.TILE, A.DUST_LOOK[O.TILE] | 0x100000); M.w8(o + O.MIRROR, 1)
@@ -1713,7 +1751,7 @@ end
 -- What shows its speed: shadows of the shield where it was some frames ago, and dust
 local SHADOWS, DUST_EVERY = { 4, 8, 12 }, 5
 local function speed_effects(c, shield, dy, hidden)
-  local fast = c.speed > 512 and not hidden
+  local fast = c.speed > 512 and not hidden and A.SHADOW_ROW
   c.trail = c.trail or {}
   c.trail[c.age] = { c.x, c.y + dy }
   c.trail[c.age - 13] = nil
@@ -1745,8 +1783,8 @@ function V.carpet_end(shield)
   for _, a in ipairs(list or {}) do if a == c.o then remove_floor(a, c.old) end end
   for _, o in pairs(c.shadows or {}) do if copies[o] then release(o) end end
   if shield then
-    for i, v in pairs(c.look or {}) do M.w32(shield + i, v) end
-    M.w8(shield + 0x0B, c.flags2)
+    for i, v in pairs(c.look or {}) do M.wp(shield + i, v) end
+    M.w8(shield + O.FLAGS2, c.flags2)
   end
 end
 -- Floors of ours that a savestate brought back
@@ -1778,8 +1816,11 @@ function V.carpet_step(shield)
   local c = carpet
   if not c then return end
   if not c.look then
-    c.look, c.flags2 = {}, M.r8(shield + 0x0B)
-    for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE }) do c.look[i] = M.r32(shield + i) end
+    c.look, c.flags2 = {}, M.r8(shield + O.FLAGS2)
+    for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE }) do
+      i = i // O.LIST.UNIT * O.LIST.UNIT
+      c.look[i] = M.rp(shield + i)
+    end
   end
   c.age = c.age + 1
   local on = walks and math.abs(zy - c.y) < 640 and math.abs(zx - c.x) < HALF + 9 * 256   -- the game lets him stand 23 px off
@@ -1792,11 +1833,12 @@ function V.carpet_step(shield)
     c.speed = c.wall and 0 or math.min(SPEED, c.fly * 32)
     c.x = c.x + c.dir * c.speed
     -- Up and down. The game kills Zero when a floor lifts him into a ceiling, so it stops before one.
-    local keys = r16(A.KEYS) & 0xC0
-    if on and not c.wall and keys == 0x40 and zy - 34 * 256 > r32s(A.CAMERA_Y) - 80 * 256
+    local keys, up, down = r16(A.KEYS), A.KEY_UP or 0x40, A.KEY_DOWN or 0x80
+    keys = keys & (up | down)
+    if on and not c.wall and keys == up and zy - 34 * 256 > r32s(A.CAMERA_Y) - 80 * 256
       and free_at(zx + c.dir * c.speed, zy - 34 * 256, 16 * 256) then
       c.y = c.y - CLIMB
-    elseif on and not c.wall and keys == 0x80 and free_at(zx + c.dir * c.speed, zy + 3 * 256, 9 * 256, true) then
+    elseif on and not c.wall and keys == down and free_at(zx + c.dir * c.speed, zy + 3 * 256, 9 * 256, true) then
       c.y = c.y + CLIMB
     end
     -- In a jump Zero keeps the carpet's speed, unless he holds back or is at a wall
@@ -1817,9 +1859,9 @@ function V.carpet_step(shield)
   M.w32(c.o + O.X, c.x); M.w32(c.o + O.Y, c.y)
   local lies = LIES[S.pair[2].item]
   M.w32(shield + O.X, c.x); M.w32(shield + O.Y, c.y + lies[2] * 256)
-  M.w32(shield + O.DRAW, A.DRAW_SCALED); M.w32(shield + O.SHAPE, M.r32(shield + O.SHAPE) | 0x300)
+  M.wp(shield + O.DRAW, A.DRAW_SCALED); M.w32(shield + O.SHAPE, M.r32(shield + O.SHAPE) | 0x300)
   w16(shield + O.SIZE, 256); w16(shield + O.SIZE + 2, 256)
-  M.w8(shield + 0x0B, M.r8(shield + 0x0B) | 1)
+  M.w8(shield + O.FLAGS2, M.r8(shield + O.FLAGS2) | 1)
   M.w8(shield + O.ANGLE, lies[1])
   local ends = c.fly and (FLY - c.fly < (c.wall and AT_WALL + 1 or BLINK) or WAIT - c.off < BLINK)
   local gone = ends and c.fly % 8 >= 4
@@ -1846,7 +1888,7 @@ local function end_copies(list, paused)             -- paused: the carpet waits 
   orbit_end()
   if paused then V.carpet_pause() else V.carpet_end(barrier and live[barrier.o] and barrier.o); V.carpet_forget() end
   V.recoil = nil
-  if barrier and live[barrier.o] then M.w32(barrier.o + O.UPDATE, A.NOP) end   -- also in its first frames
+  if barrier and live[barrier.o] then M.wp(barrier.o + O.UPDATE, A.NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
   tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
 end
@@ -1879,7 +1921,7 @@ function V.step()
   -- Ours are the ones that still do nothing and are in the list; others of that kind are left over
   -- from a savestate.
   local idle = {}
-  for _, a in ipairs(list) do if M.r32(a + O.UPDATE) == A.NOP then idle[a] = true end end
+  for _, a in ipairs(list) do if M.rp(a + O.UPDATE) == A.NOP then idle[a] = true end end
   if barrier and barrier.age < START then idle[barrier.o] = true end
   for o in pairs(copies) do if not idle[o] then copies[o] = nil end end
   for a in pairs(idle) do if not copies[a] then release(a) end end
