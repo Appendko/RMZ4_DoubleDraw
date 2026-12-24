@@ -214,7 +214,7 @@ local function ds_map(d)
     DUST_LOOK = { [0x08] = 0x000B0505, [0x10] = 1, [0x14] = 0x00010001, [0x28] = 0x08000000, [0x2C] = 0x100, [0x44] = 0x0200AD9D,
       [0x48] = 0x02270620, [0x50] = 0x1000, [0x54] = 0x889F, [0x58] = 0x00120000, [0x78] = 0x02270B84, [0x7C] = 0x00040011 },
     DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
-    VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128, SHIELD_LOADS = 0x181,
+    VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128, SHIELD_LOADS = 0x181,
     SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
     NOP = 0x0200E8DB, FREE = 0x0200E8B9,             -- NOP: the end of FREE, only a return
     DRAW_TURNED = 0x0200AF75, DRAW_SCALED = 0x0200B375,
@@ -250,7 +250,7 @@ local STEAM = {
   WSLOTS = 0x1426342F0,    -- sprite colors, 16 x u16 per slot; the weapon's slot changes with each load
   ZERO4 = { { 0x142541460, 1, 1 }, { 0x142564A50, 3, 30 }, { 0x1425440C0, 2, 29 } },
   -- For the visible traits. The pictures are where the DS has them, in memory the game asks for: VRAM_AT is a pointer to its owner
-  VRAM_AT = 0x142A00A40, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128,
+  VRAM_AT = 0x142A00A40, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128,
   SHADOW_ROW = 6, RED_ROW = 4,
   FLIST = 0x14251F040, FPOOL = 0x142568140, FPOOL_SIZE = 0xE8, DUST = 0x1401287D0,
   -- the pointers to its pictures (+70, +B8) are taken from an effect that is always there: DUST_LIKE, its update function
@@ -891,9 +891,21 @@ end
 local function tint_steam(color)
   local id = S.pair[S.slot].id
   if color ~= steam_color or id ~= steam_weapon then
+    local before = {}                              -- our last colors, or its own -> its own
+    if id == steam_weapon then for _, c in ipairs(changed) do before[c[3]], before[c[2]] = c[2], c[2] end end
     restore_colors()
     steam_color, steam_weapon, search_due = color, id, 0
     if color then for own, list in pairs(spots[id] or {}) do recolor(list, own, color) end end
+    -- RGB: the game loads the colors only with a new picture, and the Lamp's stays the same: change them on the screen too
+    if next(before) and S.traits[S.slot].rgb then
+      for n = 1, 2 do
+        local row = A.WSLOTS + n * 32 + 2
+        local own = before[bytes_at(row, 30)]
+        for _, c in ipairs(own and changed or {}) do
+          if c[2] == own then writeBytes(row, { c[3]:byte(1, -1) }); break end
+        end
+      end
+    end
   end
   if not color or M.r8(A.READY) ~= 0x03 or tick < search_due then return end   -- learn during attacks
   -- RGB: the colors on the screen can still be the last ones of ours
@@ -1085,6 +1097,9 @@ end
 
 local function set_tile(o, tile) M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x3FF | tile) end
 local function tile_at(n) return (A.VRAM or M.rp(M.rp(A.VRAM_AT) + 0x50) + 0x400000) + n * A.TILE_SIZE end
+-- A blade's picture. DS and Steam have two places for weapon pictures; the object says which one it uses
+local function in_first(a) return A.TILES_BLADE1 and M.r32(a + O.TILE) & 0x3FF == A.TILES_BLADE1 end
+local function blade_picture(first) return M.get(tile_at(first and A.TILES_BLADE1 or A.TILES_BLADE), A.PICTURE) end
 local function row_colors(row) return (A.WSLOTS and A.WSLOTS + 64 or A.WPALETTE) + (row - 2) * 32 end
 local function zero_xy() return r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y) end
 
@@ -1188,7 +1203,7 @@ local function copy_swing(a)
   if S.pair[S.slot].type == 7 then     -- the game loads the next picture over this one
     tiles = S.traits[2].barrier and A.TILES_B or next_tiles or A.TILES_A   -- the shield is in the other place
     next_tiles = tiles == A.TILES_A and A.TILES_B or A.TILES_A
-    M.put(tile_at(tiles), M.get(tile_at(A.TILES_BLADE), A.PICTURE))
+    M.put(tile_at(tiles), blade_picture(in_first(a)))
     set_tile(o, tiles)
   end
   return o, tiles
@@ -1249,20 +1264,21 @@ end
 -- While an attack lives, Zero and the weapon are recorded; DELAY frames later the record is played.
 local DELAY = 24
 local function gemini_record(list)
-  local objs = nil
+  local objs, first = nil, false
   for _, a in ipairs(list) do
     if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.ID) ~= THROWN and M.rp(a + O.UPDATE) ~= A.FREE then
       local t = {}
       for i = O.LIST.DATA, A.WPOOL_SIZE - O.LIST.UNIT, O.LIST.UNIT do t[i] = M.rp(a + i) end
       objs = objs or {}
       objs[a] = t
+      first = first or in_first(a)
     end
   end
   if not objs then return nil end
   local zero = {}
   for i = O.PARENT, O.ANIM, O.LIST.UNIT do zero[i] = M.rp(A.ZOBJ + i) end
   return { objs = objs, zero = zero, flags = M.r8(A.ZOBJ + O.FLAGS), picture = M.get(tile_at(0), A.PICTURE),
-           blade = gemini.blade and M.get(tile_at(A.TILES_BLADE), A.PICTURE) }
+           blade = gemini.blade and blade_picture(first) }
 end
 
 -- The weapon's colors as reds of the same brightness, like the dash shadow but easier to see

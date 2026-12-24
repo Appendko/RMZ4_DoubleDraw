@@ -984,6 +984,19 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
     check(r32(o + 0x18) == 0x0200E8DB and r32(o + 0xC4) == Z, code .. ": the shield follows Zero")
     S.traits = { Z4DD.normal, Z4DD.normal }; S.rolls = S.rolls + 1; D.step(1)
     check(r32(o + 0x18) == 0x0200E8B9 and r8(o + 0x0A) & 7 == 0, code .. ": a new draw gives the slot back")
+    -- Gemini: a blade's picture is in one of two places, its object says which
+    for _, at in ipairs({ 0x13, 0x2B }) do
+      local b = D.W                                -- the list: one swing
+      w8(H + 0xA, 23); w32(H + 0x10, b + SZ); w32(H + 0x14, b); w32(H + 0x18, b); w32(b, H + 0x14); w32(b + 4, H + 0x14)
+      w32(b + 0x18, 0x02180001); w8(b + 8, 1); w8(b + 9, 0x15); w8(b + 0x0A, 0x15); w32(b + 0x54, 0x1800 | at); w32(b + 0x84, 0x02191A98)
+      S.pair = { w("0700"), w("0308") }; S.traits = { Z4DD.traits.gemini, Z4DD.normal }; S.rolls = S.rolls + 1
+      w32(V + 0x3A0 * 128, 0); D.step(26)
+      check(r32(V + 0x3A0 * 128) == (at == 0x13 and 0x22222222 or 0x11111111), string.format("%s: Gemini copies the blade's picture from place %02X", code, at))
+      S.traits = { Z4DD.normal, Z4DD.normal }; S.rolls = S.rolls + 1; D.step(1)
+      for k = 0, 23 do local a = b + k * SZ; w32(a, k < 23 and a + SZ or 0); w32(a + 0x18, 0) end
+      w8(H + 0xA, 24); w32(H + 0x10, b); w32(H + 0x14, H + 0x14); w32(H + 0x18, H + 0x14)
+    end
+    S.pair = { w("0308"), w("0400") }               -- what the game holds
   end
   -- Zero 1-3 or the collection's menu: the same memory holds something else
   D.zero4(false); writes = {}; D.step(200)
@@ -1267,6 +1280,13 @@ do
   check(same(copies[1]) and same(copies[2]), "Steam: own colors back without a trait")
   S.traits = { Z4DD.traits.fire, Z4DD.traits.fire }; st(1)
   check(not same(copies[1]), "Steam: a known weapon is tinted at once")
+  S.traits = { Z4DD.traits.rgb, Z4DD.traits.rgb }; st(4)      -- the picture stays: its colors on the screen must change too
+  local colors, last = 0, nil
+  for _ = 1, 30 do
+    st(2); local c = r32(SLOTS + 2 * 32 + 4); if c ~= last then colors, last = colors + 1, c end
+  end
+  check(colors >= 12 and r32(SLOTS + 2 * 32 + 4) == r32(copies[1] + 2), "Steam: RGB: the colors on the screen change (" .. colors .. ")")
+  S.traits = { Z4DD.traits.fire, Z4DD.traits.fire }; st(1)
   w8(copies[2], 0x99)                                 -- other data was loaded there
   rec.OnDeactivate(rec, false)
   check(same(copies[1]) and r8(copies[2]) == 0x99, "Steam: switched off: own colors back, other data untouched")

@@ -245,6 +245,8 @@ Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the s
 | Stage width, then the block numbers from +4 (u16) | 1425E8E20 |
 | Pointer to the kinds of the blocks | 1425E87E0 |
 | Camera x, y | 1425E8800, 1425E8804 |
+| Sprite pictures: *(*(142A00A40) + 50) + 400000, 128 bytes per tile, places as on DS (weapon 13 or 2B, free 3A0-3FF) | 142A00A40 |
+| Effects: pool; dash dust (ID 5), its update function | 142568140, 64 x E8; 1401287D0 |
 | Held buttons, newest of a list with one u16 per frame (Zero +250), bits as on GBA: right 10, left 20, up 40, down 80 | 142541350 |
 
 | Object field | Offset |

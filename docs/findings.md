@@ -800,7 +800,8 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
   on GBA/DS, so constant data that looks like such a Zero is used for two frames.
 - Not on Steam yet: Wave, Gemini, Spin, Giant, the Lamp's lights, Carpet's shadows and dust. Their share is "no trait" there for now.
 - **Offline tests:** 415 passed; the Steam ones run a fake game and check the lists forwards, backwards and the free slots in every frame.
-- **GBA J, US and DS J, old and new script, same seed and buttons:** hashes of the whole memory the same in 165 of 165 checks (11 places, 900 frames each).
+- **GBA J, US and DS J, old and new script, same seed and buttons:** hashes of the whole memory the same in 120 of 120 checks on GBA (8 places, 900 frames each).
+  (Corrected 2026-12-25: the 45 DS checks named savestates that do not exist and only saw the title screen. Repeated with six real places: 90 of 90 the same.)
 - **To check on Steam:** the shield's picture and colors (SHIELD_LOADS, SHIELD_ROWS and OAM are taken over from the DS or read from code), the
   parry's status bytes, Orbit's end, and how long a frame takes.
 
@@ -818,3 +819,22 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Carpet and slopes:** it flew into a rising slope while Zero walked up on it. Not compared with GBA yet.
 - **Not tested:** long play, more bosses, other stages than 2 and 4 (one boss), a person playing.
 - **Offline tests:** 418 passed.
+
+## 2026-12-25: all traits played on Steam (new game, my own table, save restored)
+- **Pictures:** sprite memory is asked from the game (pointer 142A00A40); its layout is the DS's. Wave, Spin, Gemini and Giant on blades and rods, Giant shields,
+  the Lamp's lights and Carpet's shadows and dust all looked right.
+- **RGB stayed red:** the game loads the Lamp's colors only with a new picture. The script now changes the color row on the screen too.
+- **Broken Gemini blade (sometimes):** DS and Steam have two places for weapon pictures, tiles 13 and 2B. The script always copied 2B; when the blade was in 13, the
+  red blade was made of wrong blocks. Now it copies from the place the blade's object names (also for Wave and Spin). GBA blades were always at tile 60 (8 places);
+  DS blades at 2B in the three places checked.
+- **DS and Steam: the script could stop silently:** the check "is Zero 4 running?" did not accept a helper object of ours in the first weapon slot.
+- **Damage (normal hit 10):** Wave 5, Spin 5, Gemini 10 + 5, Giant one hit per swing, reach about 80 px instead of 50. One Giant swing of about 30 did 20: not explained.
+- **Boss (stage 4):** Gemini, Spin and Giant hit for 7. Wave and a rod's Gemini did not hit in two tries each; the boss moved, so this proves nothing.
+- **Random play:** 48 s with 18 mixed draws and again 75 actions with 19 draws after the fixes: lists right at every check.
+- **My test crashed the game once:** it asked for stage 0 ("Failed open file"). The script never changes the stage.
+- **Not tested:** long play, more bosses and stages, saving in the game, a person playing.
+- **Offline tests:** 444 passed.
+
+## 2026-12-25: open: Reflect and the wall turret's laser (GBA, stage 9)
+- That laser is eight linked objects (enemy shot 0x22). Its parts stop and then move down when they reach Zero. With Reflect some parts went straight up and a
+  glowing ball stayed for at least 160 frames; without a shield or with Barrier it ends normally. Not fixed yet.
