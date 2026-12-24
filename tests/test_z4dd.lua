@@ -605,8 +605,8 @@ do
   -- Lamp with an element
   begin("0312", T.ice2); w8(BOX + 3, 0xFF); a = spawn(BOX); w8(A.READY, 3)
   for i = 1, 6 do w8(a + 10, 0x14 | i & 1); game(1) end
-  check(r8(a + 0xAB) == 2 and r8(a + 0xAC) == 3 and r8(a + 0xAA) == 3, "Lamp with Ice: the light does 2 damage and freezes")
-  check(Z4DD.shown_power(weapon("0312"), T.ice2) == "2", "Lamp with Ice: power 2 on the card")
+  check(r8(a + 0xAB) == 1 and r8(a + 0xAC) == 3 and r8(a + 0xAA) == 3, "Lamp with Ice: the light does 1 damage and freezes")
+  check(Z4DD.shown_power(weapon("0312"), T.ice2) == "1", "Lamp with Ice: power 1 on the card")
   S.traits[1] = Z4DD.normal; w8(a + 10, 0x14); game(1); w8(a + 10, 0x15); game(1)
   check(r8(a + 0xAA) == 0 and r8(a + 0xAB) == 0xFF, "Lamp without a trait: no damage again")
 

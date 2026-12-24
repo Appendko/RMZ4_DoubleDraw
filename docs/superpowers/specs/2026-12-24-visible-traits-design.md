@@ -15,7 +15,7 @@ GBA in mGBA and BizHawk only. DS and Steam keep the 1.2 traits.
 | Blades | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid, Heavy |
 | Rods | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid (new for rods), Heavy |
 | Shields | Barrier, Orbit | Heavy (not Met Shield and Lamp Shield: they do no damage) |
-| Lamp | Fire/Ice/Thunder (its light does 2 damage), Gemini (light only, no damage), Orbit | none |
+| Lamp | Fire/Ice/Thunder (its light does 1 damage, user), Gemini (light only, no damage), Orbit | none |
 
 Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which weapon can get which old trait stay.
 
