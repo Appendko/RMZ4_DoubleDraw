@@ -15,7 +15,7 @@ GBA in mGBA and BizHawk only. DS and Steam keep the 1.2 traits.
 | Blades | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid, Heavy |
 | Rods | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid (new for rods), Heavy |
 | Shields | Barrier, Orbit | Heavy (not Met Shield and Lamp Shield: they do no damage) |
-| Lamp | Gemini (light only, no damage), Orbit | none |
+| Lamp | Wave, Gemini, Orbit: light only, no damage | none |
 
 Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which weapon can get which old trait stay.
 
@@ -51,11 +51,11 @@ In percent. The Orbit and Barrier shares are Claude's proposal; the user has not
 | Shots, bombs | Homing 20, Triple 20, Orbit 10 | Heavy, Rapid, Wild, element: 10 each | 10 |
 | Blades, rods | Wave, Gemini, Spin 15 each, Giant 5, Orbit 10 | Rapid 15, Heavy 15 | 10 |
 | Shields | Barrier 40, Orbit 20 | Heavy 20 | 20 |
-| Lamp | Gemini 15, Orbit 10 | | 75 |
+| Lamp | Wave, Gemini 15 each, Orbit 10 | | 60 |
 
 The percentages belong to the type, not to the weapon (user): a trait that a weapon cannot have becomes "no trait". So Lamp Burner has
 50 none (no Homing, no Triple), bombs without an element 20, Met Shield and Lamp Shield 40. The same for Gemini on a blade beside a
-Barrier shield. The Lamp counts as a rod here (user): Gemini 15, Orbit 10; it cannot have the other rod traits.
+Barrier shield. The Lamp counts as a slow rod (user) that cannot have Rapid and Heavy (it does no damage), Spin and Giant (the light breaks up).
 Still a new trait at every draw, on by default, with the `TRAITS` setting.
 
 ## How it works

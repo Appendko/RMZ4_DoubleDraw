@@ -431,7 +431,9 @@ local function trait_odds(w)
   -- here, and its share becomes "no trait".
   local out = { { T.orbit, 10 } }
   local function add(t, share) out[#out + 1] = { t, share } end
-  if w.id == "0312" then add(T.gemini, 15)          -- Lamp: counts as a rod here; the light only
+  if w.id == "0312" then                            -- Lamp: works like a slow rod without damage
+    -- not Spin, Giant: half of the light is a mirrored picture, and the GBA cannot turn or scale those
+    add(T.wave, 15); add(T.gemini, 15)
   elseif w.type == 4 then
     out[1][2] = 20
     add(T.barrier, 40)
@@ -828,6 +830,7 @@ local NOP, FREE = 0x080055C1, 0x080055A5              -- update functions: do no
 local DRAW_TURNED, DRAW_SCALED = 0x08000409, 0x08002E69  -- draw functions
 local SLOT, KEEP_FREE = 0xEC, 6                       -- size of a slot; the game keeps this many for itself
 local THROWN = 0x0A                                   -- ID of a weapon thrown away with SELECT
+local LIGHT = 0x2F                                    -- ID of the Lamp's light, shown every other frame
 local TILES_BLADE, TILES_A, TILES_B, TILES_LAMP = 0x60, 0x30, 0x90, 0x7E  -- the blade's picture; unused tiles
 local PICTURE = 0x30 * 32                             -- bytes: 48 tiles, a blade's or Zero's picture
 local PAL_SHADOW, PAL_RED = 12, 1                     -- sprite colors: dash shadow (the game's), unused
@@ -913,7 +916,7 @@ end
 
 local function is_attack(a)
   local defs = M.r32(a + O.BODY)
-  return not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 1 == 1 and defs >> 24 == O.HITDATA
+  return not copies[a] and M.r8(a + O.KIND) == 1 and (M.r8(a + O.FLAGS) & 1 == 1 or M.r8(a + 9) == LIGHT) and defs >> 24 == O.HITDATA
     and not A.NOT_SHOT[defs] and M.r8(defs) == 0 and M.r8(defs + 1) == 0
 end
 
@@ -1041,11 +1044,13 @@ end
 local function wave_step()
   for o, w in pairs(waves) do
     w.age = w.age + 1
-    -- gone at the first hit, like a bullet
-    if w.age > WAVE_FRAMES or M.r32(o + O.OPPONENT) ~= 0 or M.r32(o + 0x8C) ~= 0 then
+    -- gone at the first hit, like a bullet; light goes on
+    if w.age > WAVE_FRAMES or M.r8(o + 9) ~= LIGHT and (M.r32(o + O.OPPONENT) ~= 0 or M.r32(o + 0x8C) ~= 0) then
       release(o); waves[o] = nil
     else
       M.w32(o + O.X, r32s(o + O.X) + w.speed)
+      -- the light's copy flickers like the light itself
+      if M.r8(o + 9) == LIGHT then M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~1 | w.age & 1) end
     end
   end
 end

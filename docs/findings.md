@@ -576,3 +576,9 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - 11 savestates, all in stage 0x08, 1500 frames each, random buttons (also R, SELECT), a new draw every 4 s, a state saved and loaded
   twice in between. The list of weapon objects was right in every frame, no script error. Up to 24 of 24 slots in use at one place.
 - Still open: other stages, bosses, ladders on purpose, US ROM, mGBA.
+
+## 2026-12-24: rod traits on the Lamp (user's idea; GBA J)
+- The Lamp is two objects: the lamp (ID 3) and the light (ID 0x2F, damage 0xFF = none, drawn every other frame, out as long as the attack).
+- Wave works: the light flies off once per press and passes enemies. Spin and Giant do not: the lower half of the light is the upper half
+  flipped, and turned or scaled GBA sprites cannot be flipped. Draw function 0x08002E69 instead of 0x08000409 makes no difference,
+  for blades neither.
