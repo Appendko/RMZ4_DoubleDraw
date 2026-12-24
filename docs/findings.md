@@ -598,3 +598,15 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
   part list and an upside-down copy of the picture in tiles 0x90-0x9F.
 - The Lamp's own picture is in tiles 0x60-0x8F: Gemini's Zero had been put at 0x7E there; now 0x90.
 - Size: 2x is the most (a scaled sprite may cover twice its own size); at 3x every part is cut off. The Lamp uses 2x, blades and rods 1.5x.
+
+## 2026-12-24: 1.3 in all 16 stages and boss rooms (GBA J, BizHawk, hidden)
+- **Any stage in a test:** stage to 0x0202E910, checkpoint to 0x0202E912, then 0x300 to 0x0202F610. The checkpoint must exist, or the screen
+  stays black with Zero missing. Checkpoint 0 always works; most stages also have 2-5 (4 = mini boss room). The DS boss
+  checkpoints are other numbers. Stage 0x10: 0-3 and 5-8 (7, 8 = last bosses). Own states: `work/v13/st/sSS_CC.State`.
+- **Random play:** 51 places in all 16 stages, 900 or 1200 frames each (8 boss rooms twice), random buttons, a new draw every 4 s, a state saved
+  and loaded in between: the list of weapon objects was right in every frame. Script errors: none in the 16 places where they
+  were logged (the first run, 43 places, ended before it wrote them down). Up to 24 of 24 slots in use.
+- **Picture memory:** in 50 places, 420 frames each, tiles 0x30-0x4F and 0x90-0xB7 were never shown or written by the game.
+- **Color rows for the Barrier shield:** 3 and 1 free everywhere; 4, 6 and 7 are used by many stages.
+- Lamp: Giant 2x and Thunder green (0.25, 1.00, 0.25), because yellow looked like the light without a trait.
+- Still open: ladders on purpose, US ROM, mGBA.
