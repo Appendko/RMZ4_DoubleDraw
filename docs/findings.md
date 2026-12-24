@@ -587,3 +587,13 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 ## 2026-12-24: elements on the Lamp's light (GBA J)
 - Element in +0xAC with bit 1 of +0xAA alone does nothing: the light's damage 0xFF means no hit. With damage 1 or 2 as well, the enemy is
   hit once per press, and burns, is frozen or shocked as long as the light is on (66 frames; Zero cannot make it longer by holding B).
+- After burning, freezing or a shock an enemy cannot get another effect for a while: a press 86 frames after the first did only its damage,
+  one 176 frames after it worked again (Fire and Ice). An enemy that stays in the light is hit once, also when the element changes.
+
+## 2026-12-24: Giant for the Lamp's light after all (GBA J)
+- Corrects the note above: mirrored parts can be scaled when the picture itself is mirrored. A frame is u16 offset, u8 number of parts in the
+  table at +0x3C (frame number +0x4E); a part is u16 (tile, bits 10-11 mirrored, 12-13 size, 14-15 shape), s8 x, s8 y. The scaling
+  draw function puts the mirror bits into the number of the scaling matrix.
+- The game writes +0x3C again every frame: the light itself is hidden (+0x44 bits 8-9 = 2), a copy shows the large one with our own
+  part list and an upside-down copy of the picture in tiles 0x90-0x9F.
+- The Lamp's own picture is in tiles 0x60-0x8F: Gemini's Zero had been put at 0x7E there; now 0x90.

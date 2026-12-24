@@ -461,6 +461,16 @@ w8(A.ZMODE + 1, 0x09); step(1); check(pal(1) == 0x1234, "dialogue: own colors ba
 use("0311", T.swift); Z4DD.settings.TRAIT_COLOR = false; set_pal(1, 0x7FFF); step(3)
 check(pal(1) == 0x7FFF, "TRAIT_COLOR off: no color change")
 
+use("0312", T.rgb)
+local colors, rgb_seen = {}, 0
+for _ = 1, 60 do
+  set_pal(1, 0x7FFF); step(1)
+  local want = ({ [31] = 2, [31 | 31 << 5] = 1, [31 << 5] = 1, [31 << 10] = 3 })[pal(1)]
+  if want then check(T.rgb.element == want, "RGB: the element goes with the color") end
+  if not colors[pal(1)] then colors[pal(1)] = true; rgb_seen = rgb_seen + 1 end
+end
+check(colors[31] and colors[31 << 5] and colors[31 << 10] and rgb_seen > 40, "RGB: red, green, blue and the colors between")
+
 ---------------------------------------------------------------- visible traits (GBA)
 do
   local H, POOL0, Z, N = 0x0202FE48, 0x02038110, 0x02036600, 24
@@ -536,7 +546,8 @@ do
   check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") == 10 and share("0304", "") == 50, "Lamp Burner: Homing and Triple become no trait")
   check(share("0503", "homing") == 20 and share("0503", "") == 20, "Egg Bomb: the element's share becomes no trait")
   check(share("0403", "barrier") == 40 and share("0403", "heavy") == 20 and share("0403", "orbit") == 20 and share("0403", "") == 20 and share("0400", "heavy") == 0 and share("0400", "barrier") == 40 and share("0400", "") == 40, "shields: odds")
-  check(share("0312", "fire") == 20 and share("0312", "ice") == 20 and share("0312", "thunder") == 20 and share("0312", "gemini") == 20
+  check(share("0312", "fire") == 15 and share("0312", "ice") == 15 and share("0312", "thunder") == 15 and share("0312", "gemini") == 15
+    and share("0312", "rgb") == 15 and share("0312", "giant") == 5
     and share("0312", "orbit") == 10 and share("0312", "") == 10, "Lamp: odds of its own")
   for _, w in ipairs(Z4DD.pool) do
     local sum = 0
@@ -627,7 +638,7 @@ do
   check(r32(g[2] + 0x48) & 0xF3FF == 0x1030 and r32(TILE + 0x30 * 32) == 0x5555 and r8(g[2] + 0xAB) == 5 and r8(g[2] + 0x25) == 0x18, "Gemini: blade in red, half damage, behind Zero")
   drop(a); game(26); check(#ours() == 0 and #live() == 0, "Gemini: gone with the end of the swing")
   begin("0312", T.gemini); a = spawn(BOX); w8(BOX + 3, 0xFF); game(25); g = ours()
-  check(#g == 2 and r8(g[2] + 0xAA) == 0 and r32(g[1] + 0x48) & 0x3FF == 0x7E, "Lamp with Gemini: still no damage, other tiles")
+  check(#g == 2 and r8(g[2] + 0xAA) == 0 and r32(g[1] + 0x48) & 0x3FF == 0x90, "Lamp with Gemini: still no damage, clear of the Lamp's picture")
 
   -- Giant
   begin("060B", T.giant); w8(A.READY, 3); a = spawn(BOX); game(1)

@@ -379,6 +379,8 @@ local TRAITS = {
   thunder2 = { id = "thunder",  color = { 1.00, 0.90, 0.15 }, element = 1, light = 1 },
   fire2    = { id = "fire",     color = { 1.00, 0.30, 0.10 }, element = 2, light = 1 },
   ice2     = { id = "ice",      color = { 0.35, 0.80, 1.00 }, element = 3, light = 1 },
+  rgb      = { id = "rgb",      color = { 1.00, 0.30, 0.60 }, rgb = 60, light = 1 },
+             -- once through the rainbow in 60 frames; the element goes with the color (rgb_step)
   -- Visible traits (GBA only), see "visible traits" below
   homing   = { id = "homing",   color = { 0.30, 1.00, 0.45 }, homing = 8 },   -- degrees per frame
   triple   = { id = "triple",   color = { 1.00, 0.60, 0.20 }, triple = 18 },  -- degrees between the shots
@@ -436,7 +438,7 @@ local function trait_odds(w)
   local out = { { T.orbit, 10 } }
   local function add(t, share) out[#out + 1] = { t, share } end
   if w.id == "0312" then                            -- the Lamp is a type of its own
-    add(T.fire2, 20); add(T.ice2, 20); add(T.thunder2, 20); add(T.gemini, 20)
+    add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant, 5)
   elseif w.type == 4 then
     out[1][2] = 20
     add(T.barrier, 40)
@@ -815,6 +817,21 @@ local function tint_steam(color)
   search_due = tick + 6             -- not found: the colors come from somewhere else
 end
 
+-- RGB: red, yellow, green, cyan, blue, magenta and back
+local function rainbow(part)
+  local out = {}
+  for i = 1, 3 do
+    out[i] = math.max(0, math.min(1, math.abs((part * 6 + 8 - i * 2) % 6 - 3) - 1))
+  end
+  return out
+end
+
+-- Red burns, yellow and green shock, cyan and blue freeze: a third of the time each
+local function rgb_step(t)
+  local part = (tick % t.rgb / t.rgb + 5 / 24) % 1
+  t.element = part < 1 / 3 and 2 or part < 2 / 3 and 1 or 3
+end
+
 local tinted = false
 local function tint(color)
   if A.WSLOTS then
@@ -837,7 +854,8 @@ local NOP, FREE = 0x080055C1, 0x080055A5              -- update functions: do no
 local DRAW_TURNED, DRAW_SCALED = 0x08000409, 0x08002E69  -- draw functions
 local SLOT, KEEP_FREE = 0xEC, 6                       -- size of a slot; the game keeps this many for itself
 local THROWN = 0x0A                                   -- ID of a weapon thrown away with SELECT
-local TILES_BLADE, TILES_A, TILES_B, TILES_LAMP = 0x60, 0x30, 0x90, 0x7E  -- the blade's picture; unused tiles
+local LIGHT = 0x2F                                    -- ID of the Lamp's light, shown every other frame
+local TILES_BLADE, TILES_A, TILES_B = 0x60, 0x30, 0x90   -- the blade's picture; unused tiles
 local PICTURE = 0x30 * 32                             -- bytes: 48 tiles, a blade's or Zero's picture
 local PAL_SHADOW, PAL_RED = 12, 1                     -- sprite colors: dash shadow (the game's), unused
 local tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
@@ -922,7 +940,8 @@ end
 
 local function is_attack(a)
   local defs = M.r32(a + O.BODY)
-  return not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 1 == 1 and defs >> 24 == O.HITDATA
+  return not copies[a] and M.r8(a + O.KIND) == 1 and defs >> 24 == O.HITDATA
+    and (M.r8(a + O.FLAGS) & 1 == 1 or M.r8(a + 9) == LIGHT)
     and not A.NOT_SHOT[defs] and M.r8(defs) == 0 and M.r8(defs + 1) == 0
 end
 
@@ -1124,8 +1143,7 @@ end
 local function gemini_step(list, on)
   if not gemini then
     if not on then return end
-    gemini = { frames = {}, now = 0, parts = {}, blade = S.pair[S.slot].type == 7,
-               tiles = S.pair[S.slot].id == "0312" and TILES_LAMP or TILES_B }
+    gemini = { frames = {}, now = 0, parts = {}, blade = S.pair[S.slot].type == 7 }
   end
   local g = gemini
   g.now = g.now + 1
@@ -1148,8 +1166,8 @@ local function gemini_step(list, on)
   for i, v in pairs(f.zero) do M.w32(g.body + i, moved(v, A.ZOBJ, g.body)) end
   M.w8(g.body + O.FLAGS, f.flags & 0x10 | 0x0B)     -- shown, hits nothing
   set_look(g.body, PAL_SHADOW)
-  set_tile(g.body, g.tiles)
-  M.put(tile_at(g.tiles), f.picture)
+  set_tile(g.body, TILES_B)
+  M.put(tile_at(TILES_B), f.picture)
   if f.blade then M.put(tile_at(TILES_A), f.blade) end
   for a, t in pairs(f.objs) do
     local o = g.parts[a] or copy(a, t)
@@ -1171,6 +1189,45 @@ end
 -- The weapon's own object is drawn larger. Its hit boxes are in ROM: larger ones go into a spare
 -- slot. The game sets a blade's hit data again every frame, so a second, unseen object carries them.
 local BOXES = 0x28                                 -- where they are in the spare slot
+local PARTS = 0xC0                                 -- ...and there a list of sprite parts, for the light
+
+-- Half of the light is the other half's picture, mirrored. The game cannot scale mirrored parts (it takes the
+-- mirror bits for the number of a scaling matrix): make a mirrored picture and a list of parts without those
+-- bits. A frame: u16 offset, u8 number of parts. A part: u16 tile, bits 10-11 mirrored, 12-13 size; s8 x, y.
+local function giant_light(a, g)
+  local n = r16(a + 0x4E)
+  local at = g.sprites + n * 4
+  local parts, to = g.sprites + r16(at), g.boxes + PARTS
+  local count, base = math.min(8, M.r8(at + 2)), M.r32(a + 0x48) & 0x3FF
+  M.w32(to, n * 4 + 4 | count << 16)
+  for i = 0, count - 1 do
+    local p = M.r32(parts + i * 4)
+    if p & 0x800 ~= 0 and p & 0xC000 == 0 then     -- a square one, upside down
+      local w, from, up = 1 << (p >> 12 & 3), base + (p & 0x3FF), TILES_B
+      for t = 0, g.age < 4 and w * w - 1 or -1 do
+        for y = 0, 7 do
+          M.w32(tile_at(up + (w - 1 - t // w) * w + t % w) + (7 - y) * 4, M.r32(tile_at(from + t) + y * 4))
+        end
+      end
+      p = p & ~0xFFF | up - base
+    end
+    M.w32(to + 4 + i * 4, p)
+  end
+  -- The game sets the light's own list again every frame: hide that light and show a copy with our list.
+  M.w32(a + 0x44, g.shape & ~0x300 | 0x200)
+  g.hitter = g.hitter or copy(a)
+  local o = g.hitter
+  if not o then return end
+  M.w32(o + 0x3C, to - n * 4)                      -- the game looks there for frame n
+  M.w32(o + 0x38, DRAW_SCALED)
+  M.w32(o + 0x44, g.shape | 0x300)
+  M.w8(o + 0x0B, g.b | 1); M.w8(o + 0x24, 0)
+  w16(o + 0x50, round(g.size * 256)); w16(o + 0x52, round(g.size * 256))
+  M.w32(o + O.X, M.r32(a + O.X)); M.w32(o + O.Y, M.r32(a + O.Y))
+  M.w32(o + 0x48, M.r32(a + 0x48)); M.w8(o + 0x4C, M.r8(a + 0x4C))
+  M.w8(o + O.FLAGS, M.r8(a + O.FLAGS) & ~4 | 0x40)   -- flickers with it, hits nothing
+  g.age = g.age + 1
+end
 local function giant_end(a, live)
   local g = giants[a]
   giants[a] = nil
@@ -1192,18 +1249,22 @@ local function giant_step(list, size)
       seen[a] = true
       local defs = M.r32(a + O.BODY)
       if not g then
-        g = { draw = M.r32(a + 0x38), shape = M.r32(a + 0x44), b = M.r8(a + 0x0B), defs = defs }
+        g = { draw = M.r32(a + 0x38), shape = M.r32(a + 0x44), b = M.r8(a + 0x0B), defs = defs,
+              sprites = M.r32(a + 0x3C), age = 0 }
         g.boxes = copy(a)
         if not g.boxes then return end
         M.w8(g.boxes + O.FLAGS, 0)
         M.w8(g.boxes + O.KIND, 0)
         giants[a] = g
-        M.w32(a + 0x38, DRAW_SCALED)
-        M.w32(a + 0x44, g.shape | 0x300)
-        M.w8(a + 0x0B, g.b | 1)
+        if M.r8(a + 9) ~= LIGHT then
+          M.w32(a + 0x38, DRAW_SCALED)
+          M.w32(a + 0x44, g.shape | 0x300)
+          M.w8(a + 0x0B, g.b | 1)
+        end
       end
       size = size or g.size
       g.size = size
+      if M.r8(a + 9) == LIGHT then giant_light(a, g); goto next end
       M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) | 0x40)
       if blade then M.w8(a + 0x24, 0) end           -- another number there, it would tilt the blade
       w16(a + 0x50, round(size * 256)); w16(a + 0x52, round(size * 256))
@@ -1228,6 +1289,7 @@ local function giant_step(list, size)
       end
       if g.hitter then M.w8(g.hitter + O.FLAGS, M.r8(a + O.FLAGS) & 0x32 | (hits and 4 or 0)) end
     end
+    ::next::
   end
   local live = {}
   for _, a in ipairs(list) do live[a] = true end
@@ -1482,9 +1544,11 @@ local function randomizer_step(scene)
 
   if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
   if SETTINGS.TRAITS then
+    if S.traits[S.slot].rgb then rgb_step(S.traits[S.slot]) end
     traits_step()
     V.step()
-    tint(SETTINGS.TRAIT_COLOR and S.traits[S.slot].color or nil)
+    local t = S.traits[S.slot]
+    tint(t.rgb and rainbow(tick % t.rgb / t.rgb) or SETTINGS.TRAIT_COLOR and t.color or nil)
   end
 end
 

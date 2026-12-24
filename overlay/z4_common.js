@@ -23,6 +23,7 @@
     ice:      { color: '#7fd4ff', en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
     thunder:  { color: '#ffe23d', en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
     // GBA only, from 1.3
+    rgb:      { color: '#ff5fa2', en: 'RGB',      ja: 'RGB',        zh: 'RGB' },
     homing:   { color: '#5cf07f', en: 'Homing',   ja: 'ホーミング', zh: '追蹤' },
     triple:   { color: '#ffa04a', en: 'Triple',   ja: 'トリプル',   zh: '三重' },
     wave:     { color: '#45efd8', en: 'Wave',     ja: 'ウェーブ',   zh: '劍氣' },
