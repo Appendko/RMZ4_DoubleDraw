@@ -610,3 +610,21 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - **Color rows for the Barrier shield:** 3 and 1 free everywhere; 4, 6 and 7 are used by many stages.
 - Lamp: Giant 2x and Thunder green (0.25, 1.00, 0.25), because yellow looked like the light without a trait.
 - Still open: ladders on purpose, US ROM, mGBA.
+- **US ROM** (BizHawk): every visible trait looks right; random play in 15 places, 1000 frames each: list right, no script errors.
+- **mGBA 0.11 dev** (J, first mini boss, keys posted to its hidden window): 14 weapon/trait pairs, 60 fps, the script takes under 1 ms a
+  frame, rarely up to 11. Found there and fixed: all copies ended and the colors went back while Zero was being hit (17 frames);
+  a new object in the slot of a giant weapon became giant; the lamp itself became giant (first frame: the last weapon's hit data).
+- Still open: ladders on purpose.
+
+## 2026-12-24: shields, measured, and three ideas for them (GBA J, BizHawk, throwaway prototype)
+- Held against an enemy for 150 frames: Met, Lamp, Ice Shield 0 damage, Blade and Sharp Shield 1, once; with Heavy 2. Thrown away: 8 each,
+  16 with Heavy; with Orbit 3 x 8. A floating Barrier shield does no damage.
+- **Enemies' shots** are the object list 0x0202FEC0 (24 slots of 0xC4, kind 4), laid out like the weapons: position +0x54/+0x58, speed
+  +0x5C/+0x60, hit data +0x74 (byte 3 = damage). Update function 0x080055A5 frees them too. An object's +0x80 is the body it hit:
+  the enemy's address + 0x74.
+- **Hits by touch:** an unseen copy with a blade's hit data in a spare slot, at the floating shield; its hit memory (+0x80-0x90) cleared
+  every 30 frames: 8 damage each time.
+- **Push:** move the enemy it hit, 5 px a frame, slowing down: 30 px. Bosses left out. Not checked: walls, edges, enemies fixed in place.
+- **Turning shots around** (Shield Boomerang of Zero 1-2): before a shot touches the shield, turn its speed around, clear flag 4 (it no longer
+  hurts Zero) and let an unseen hitter fly with it. Beams of the first mini boss flew back and hit it. Standing still there for 500 frames:
+  Zero hit 0 times, 3 with the plain Barrier. Lists right. Not turned in a short look: the shots in stages 5 and 6.
