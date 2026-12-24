@@ -704,3 +704,12 @@ The version called 1.3 in the entries above is released as **2.0** (user, 2026-1
 - **Elements:** Beam Shot with Fire burns and with Ice freezes an enemy from 80 px. From 45 px neither does: the shot hits before the script can
   write to it. Damage was right in all. Blaze Shot burns enemies without a trait. Not checked: whether GBA and DS have the same limit.
 - **The game's object lists exist on Steam too** (weapons, enemies, bosses, solid objects), linked as on GBA. Not tried: adding an object.
+
+## 2026-12-24: Carpet: red shadows and dust (hidden)
+- User chose red shadows + dust from four versions. Shadows: three copies of the shield where it was 4, 8 and 12 frames ago, in sprite color row 12
+  (the dash shadow's); the older ones are shown less often. Only faster than 2 px a frame, not while it blinks.
+- **Dust:** the game's own dash dust, effect 0x05 in the effect list 0x0202FEE8 (pool 0x03005950, 64 slots of 0x84). Update function 0x080D1DD1 (J),
+  0x080D19DD (US). Filled with the values of a real one, the game plays it and frees the slot itself. None with fewer than 24 slots free.
+- Tested with buttons, J 23 and US 7 rides: all five shields, shooting, bombs, blades, Triple, Gemini, Wave, a pause, a re-draw, death, savestate, stage change:
+  weapon, solid and effect lists right in every frame, no script errors; at least 11 weapon slots and 43 effect slots stayed free.
+- Zero cannot jump while a blade swings or a bomb is thrown, so R during an attack can waste a carpet. The game's rule.

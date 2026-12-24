@@ -755,6 +755,23 @@ do
   carpet_begin(); press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)); ride(60); w8(A.ZMODE + 1, 1); game(50); w8(A.ZMODE + 1, 0)
   w32(Z + 0x54, s32(fl + 0x54)); ride(60); check(floor_of() == fl, "Carpet: a jump on it does not end the flight")
   w8(A.ZMODE + 1, 1); game(85); check(floor_of() == fl, "Carpet: flies on for a moment without Zero"); game(10); check(not floor_of(), "Carpet: gone 1.5 seconds after he left it"); w8(A.ZMODE + 1, 0)
+  -- shadows and dust
+  local FH, FP = 0x0202FEE8, 0x03005950
+  local function effects(free)
+    w32(FH + 0x14, FH + 0x14); w32(FH + 0x18, FH + 0x14); w16(FH + 8, 64); w16(FH + 10, free); w32(FH + 0x10, FP)
+    for i = 0, 63 do for k = 0, 0x80, 4 do w32(FP + i * 0x84 + k, 0) end; w32(FP + i * 0x84, i < 63 and FP + (i + 1) * 0x84 or 0); w8(FP + i * 0x84 + 0x1C, 100 + i) end
+  end
+  local function start_ride(free) carpet_begin(); effects(free); if free == 63 then w32(FH + 0x10, FP + 2) end; press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)) end
+  local function dusts() local n, a = 0, r32(FH + 0x14); while a ~= FH + 0x14 and n < 70 do n = n + 1; a = r32(a) end; return n end
+  start_ride(64); ride(10); check(#ours() == 1 and dusts() == 0, "Carpet: no shadows or dust while slow")
+  ride(40); check(#ours() == 4, "Carpet: three shadows"); local shown = 0
+  for _, a in ipairs(ours()) do if r8(a + 0x22) == 12 then shown = shown + 1; check(r8(a + 10) & 4 == 0 and s32(a + 0x54) < s32(fl + 0x54), "Carpet: a shadow is behind and touches nothing") end end
+  check(shown == 3, "Carpet: shadows are red")
+  local d = r32(FH + 0x14); check(dusts() >= 5 and r32(d + 0x14) == 0x080D1DD1 and r8(d + 0x1C) >= 100 and r32(d + 4) == FH + 0x14 and r16(FH + 10) == 64 - dusts(), "Carpet: dust, the effect list is right")
+  press(); game(1); check(#ours() == 1 and not floor_of(), "Carpet: shadows end with it")
+  start_ride(20); ride(50); check(dusts() == 0, "Carpet: no dust when the game needs its effects")
+  start_ride(63); ride(50); check(dusts() == 0, "Carpet: no dust when the list looks wrong")
+
   -- up, down, momentum: a stage 60 blocks wide; block 1 is solid
   local KIND, TILE = 0x08700000, 0x02001290
   local function stage_reset() w16(TILE, 60); w32(0x02000C68, KIND); w16(KIND, 0); w16(KIND + 2, 1); w16(KIND + 4, 0x8001); for i = 0, 60 * 60 do w16(TILE + 4 + 2 * i, 0) end; w32(0x02000C7C, 0x18000) end
