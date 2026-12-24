@@ -134,7 +134,7 @@ local GBA = {
                          -- copies this buffer to the palette every frame
   WPOOL_N = 24, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
   -- For the visible traits
-  DRAWN    = true,       -- the visible traits work here
+  DRAWN    = true, PARRY_ONCE = true, -- the visible traits work here
   WLIST    = 0x0202FE48, -- the game's list of weapon objects: +0A free slots, +10 first free, +14 first, +18 last
   ELIST    = 0x0202FEC0, -- the same for the enemies' shots, 24 slots as large as an enemy's
   EWPOOL   = 0x03003920,
@@ -1549,7 +1549,7 @@ function V.recoil_step(list, damage)
     local body = M.r32(recoil.o + O.OPPONENT)
     if body ~= 0 then
       recoil.rest = REST
-      if A.PARRY_ONCE then M.w8(recoil.o + O.FLAGS, 0) end   -- else some enemies are hit in the next frame too (GBA: still so)
+      if A.PARRY_ONCE then M.w8(recoil.o + O.FLAGS, 0) end   -- else some enemies are hit in the next frame too
       local e = pool_enemy(body)
       if e then recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) } end
     end
