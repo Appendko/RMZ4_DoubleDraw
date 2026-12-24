@@ -135,6 +135,8 @@ local GBA = {
   WPOOL_N = 24, WPOOL_SIZE = 0xEC, EPOOL_N = 18, EPOOL_SIZE = 0xC4,
   -- For the visible traits
   WLIST    = 0x0202FE48, -- the game's list of weapon objects: +0A free slots, +10 first free, +14 first, +18 last
+  ELIST    = 0x0202FEC0, -- the same for the enemies' shots, 24 slots as large as an enemy's
+  EWPOOL   = 0x03003920,
   ZOBJ     = 0x02036600, -- Zero's object
   VRAM     = 0x06010000, -- sprite pictures, 32 bytes per tile
   NOT_SHOT = { [0x08853BAC] = true, [0x08853B4C] = true },  -- hit data of objects that are no attack
@@ -390,7 +392,10 @@ local TRAITS = {
   giant    = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 1.5 },
   giant2   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 2 },   -- Lamp; larger parts would be cut off
   orbit    = { id = "orbit",    color = { 0.50, 0.58, 1.00 }, orbit = true },
+  -- Shields that float in front of Zero. tint: in the trait's color, others keep their own
   barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
+  reflect  = { id = "reflect",  color = { 0.85, 0.93, 1.00 }, barrier = true, tint = true, reflect = true },
+  recoil   = { id = "recoil",   color = { 1.00, 0.45, 0.20 }, barrier = true, tint = true, touch = 8 },  -- damage
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
 }
 local ARC = { ["0307"] = true, ["0310"] = true, ["0311"] = true }  -- shots that fly in an arc
@@ -441,9 +446,7 @@ local function trait_odds(w)
   if w.id == "0312" then                            -- the Lamp is a type of its own
     add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant2, 5)
   elseif w.type == 4 then
-    out[1][2] = 20
-    add(T.barrier, 40)
-    if not NO_DAMAGE[w.id] then add(T.heavy2, 20) end
+    add(T.reflect, 30); add(T.recoil, 30); add(T.barrier, 20)
   elseif w.type >= 6 then
     add(T.wave, 15); add(T.gemini, 15); add(T.spin, 15); add(T.giant, 5)
     add(w.type == 7 and T.rapid2 or T.rapid3, 15); add(T.heavy2, 15)
@@ -476,7 +479,7 @@ local function scale(n, mult) return math.max(1, math.floor(n * mult + 0.5)) end
 
 -- "5x4" = 4 hits of 5, "4/7" = two parts: scale the damage, keep the number of hits
 local function shown_power(w, trait)
-  if trait.light then return tostring(trait.light) end
+  if trait.light or trait.touch then return tostring(trait.light or trait.touch) end
   if not trait.damage then return w.power end
   return (w.power:gsub("(x?)(%d+)", function(x, n)
     n = tonumber(n)
@@ -1349,8 +1352,19 @@ local function row_colors(row) return A.WPALETTE + (row - 2) * 32 end
 
 -- The shield keeps its own colors. The game may load others into the row it uses: then it takes the next one.
 local function shield_colors(b)
-  local want, there = A.SHIELD_COLORS[S.pair[2].item], true
-  for i = 0, 28, 4 do there = there and b.row and M.r32(row_colors(b.row) + i) == M.r32(want + i) end
+  if not b.colors then
+    local from, trait = A.SHIELD_COLORS[S.pair[2].item], S.traits[2]
+    b.colors = {}
+    for i = 0, 28, 4 do
+      local v = M.r32(from + i)
+      if trait.tint and SETTINGS.TRAIT_COLOR then
+        v = tinted_color(v & 0xFFFF, trait.color) | tinted_color(v >> 16, trait.color) << 16
+      end
+      b.colors[i] = v
+    end
+  end
+  local there = b.row ~= nil
+  for i = 0, 28, 4 do there = there and M.r32(row_colors(b.row) + i) == b.colors[i] end
   if there then return end
   local used = { [1] = S.traits[1].gemini }
   for i = 0, 127 do                                -- what is on the screen now
@@ -1362,7 +1376,7 @@ local function shield_colors(b)
     if not used[row] then b.row = row; break end
   end
   b.row, b.moves = b.row or ROWS[1], b.moves + 1
-  for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, M.r32(want + i)) end
+  for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, b.colors[i]) end
   M.w8(b.o + 0x22, b.row); M.w8(b.o + 0x23, b.row)
   M.w32(b.o + 0x48, M.r32(b.o + 0x48) & ~0xF000 | b.row << 12)
 end
@@ -1396,6 +1410,116 @@ local function barrier_step(on)
   M.w32(o + O.Y, zy - 21 * 256)
   M.w32(o + 0x48, M.r32(o + 0x48) & ~0x100000 | (right ~= 0 and 0x100000 or 0))
   M.w8(o + 0x4C, M.r8(o + 0x4C) & ~1 | (right ~= 0 and 1 or 0))
+end
+
+------------------------------------ Recoil, Reflect
+-- An unseen object that hits enemies; its hit data (as a blade's) is in a part of the slot nothing else uses.
+do
+local HIT_BOX = 0xC0
+local function new_hitter(shield, damage, width, height)
+  local o = copy(shield)
+  if not o then return nil end
+  local to = o + HIT_BOX
+  M.w32(to, damage << 24 | 0x010000); M.w32(to + 4, 0x01000000); M.w32(to + 8, 0x01000000)
+  M.w32(to + 12, 1); M.w32(to + 16, 0); M.w32(to + 20, height << 16 | width)
+  M.w8(o + 9, 0x20)
+  M.w32(o + O.BODY, to); M.w32(o + 0x78, to)
+  M.w32(o + 0xA8, 0); M.w32(o + 0xAC, 0)
+  M.w8(o + O.FLAGS, 4)
+  return o
+end
+local function put(o, x, y) M.w32(o + O.X, round(x)); M.w32(o + O.Y, round(y)) end
+
+-- Recoil: the shield hits what it touches, twice a second, and pushes it away. Bosses are not pushed.
+local TOUCH_FRAMES, PUSH, PUSH_END = 30, 5 * 256, 128
+function V.recoil_step(shield, damage)
+  local recoil = barrier.recoil
+  if not recoil or not copies[recoil.o] then
+    local o = new_hitter(shield, damage, 0x1400, 0x1C00)
+    if not o then return end
+    recoil = { o = o, age = 0, pushed = {} }
+    barrier.recoil = recoil
+  end
+  local o = recoil.o
+  put(o, r32s(shield + O.X), r32s(shield + O.Y))
+  recoil.age = recoil.age + 1
+  local body = M.r32(o + O.OPPONENT)
+  if body ~= 0 and not recoil.hit then
+    recoil.hit, recoil.age = true, 0
+    local e = body - O.BODY
+    if e >= A.EPOOL and e < A.EPOOL + A.EPOOL_N * A.EPOOL_SIZE and (e - A.EPOOL) % A.EPOOL_SIZE == 0 then
+      recoil.pushed[e] = { v = r32s(e + O.X) >= zero_xy() and PUSH or -PUSH, kind = M.r8(e + 9) }
+    end
+  end
+  if recoil.age >= TOUCH_FRAMES then recoil.hit, recoil.age = false, 0; forget_hits(o) end
+  for e, p in pairs(recoil.pushed) do
+    if math.abs(p.v) < PUSH_END or M.r8(e + O.FLAGS) & 1 == 0 or r16(e + O.HP) == 0 or M.r8(e + 9) ~= p.kind then
+      recoil.pushed[e] = nil
+    else
+      M.w32(e + O.X, round(r32s(e + O.X) + p.v))
+      p.v = p.v * 0.85
+    end
+  end
+end
+
+-- Reflect (Zero 1's Shield Boomerang): a shot that is about to touch the shield turns around, faster, no longer
+-- hurts Zero, and an unseen object that hits enemies flies with it.
+local BACK_SPEED, BACK_FRAMES, SHOT_SLOTS = 1.5, 150, 24
+local function enemy_shots()
+  local head = A.ELIST + 0x14
+  local out, prev, a = {}, head, M.r32(head)
+  while a ~= head do
+    local off = a - A.EWPOOL
+    if off < 0 or off % A.EPOOL_SIZE ~= 0 or off >= SHOT_SLOTS * A.EPOOL_SIZE or #out >= SHOT_SLOTS
+      or M.r32(a + 4) ~= prev then return nil end
+    out[#out + 1] = a
+    prev, a = a, M.r32(a)
+  end
+  return out
+end
+function V.reflect_step(shield)
+  local list = enemy_shots()
+  if not list then return end
+  local reflect = barrier.reflect or { back = {}, last = {} }
+  barrier.reflect = reflect
+  local sx, sy, live, last = r32s(shield + O.X), r32s(shield + O.Y), {}, {}
+  for _, a in ipairs(list) do
+    live[a] = true
+    local x, y, defs, before = r32s(a + O.X), r32s(a + O.Y), M.r32(a + O.BODY), reflect.last[a]
+    last[a] = { x = x, y = y, defs = defs }
+    if not reflect.back[a] and before and before.defs == defs and M.r8(a + O.FLAGS) & 5 == 5 and defs >> 24 == O.HITDATA
+      and M.r8(defs) == 0 and M.r8(defs + 1) == 1 and not no_damage(M.r8(defs + 3)) then
+      -- its real way in the last frame: some shots do not use their speed
+      local vx, vy = x - before.x, y - before.y
+      local bx, by = x + s16(defs + 16), y + s16(defs + 18)
+      local w, h = r16(defs + 20), r16(defs + 22)
+      if (sx - bx) * vx + (sy - by) * vy > 0 and math.abs(vx) + math.abs(vy) < 24 * 256
+        and math.abs(bx - sx) < 0x1000 + w // 2 + math.abs(vx) and math.abs(by - sy) < 0x1400 + h // 2 + math.abs(vy) then
+        local o = new_hitter(shield, math.min(0xFE, math.max(8, M.r8(defs + 3) * 2)), w + 0x400, h + 0x400)
+        if o then
+          reflect.back[a] = { o = o, x = x, y = y, vx = -vx * BACK_SPEED, vy = -vy * BACK_SPEED, age = 0, defs = defs }
+          M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) ~ 0x10)             -- looks the other way
+          M.w32(a + 0x48, M.r32(a + 0x48) ~ 0x100000); M.w8(a + 0x4C, M.r8(a + 0x4C) ~ 1)
+        end
+      end
+    end
+  end
+  reflect.last = last
+  for a, b in pairs(reflect.back) do
+    b.age = b.age + 1
+    local there = live[a] and M.r8(a + O.FLAGS) & 1 == 1 and M.r32(a + O.BODY) == b.defs
+    if not there or not copies[b.o] or b.age > BACK_FRAMES or M.r32(b.o + O.OPPONENT) ~= 0 then
+      if there then M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~7); M.w32(a + 0x14, FREE) end
+      if copies[b.o] then release(b.o) end
+      reflect.back[a] = nil
+    else
+      b.x, b.y = b.x + b.vx, b.y + b.vy
+      put(a, b.x, b.y); put(b.o, b.x, b.y)
+      M.w32(a + O.VX, round(b.vx)); M.w32(a + O.VY, round(b.vy))
+      M.w8(a + O.FLAGS, M.r8(a + O.FLAGS) & ~4)
+    end
+  end
+end
 end
 
 ------------------------------------ all of them
@@ -1468,6 +1592,10 @@ function V.step()
   giant_step(list, trait.giant)
   orbit_step(list, trait.orbit)
   barrier_step(S.traits[2].barrier)
+  if barrier and barrier.age > START then
+    if S.traits[2].touch then V.recoil_step(barrier.o, S.traits[2].touch) end
+    if S.traits[2].reflect then V.reflect_step(barrier.o) end
+  end
 end
 
 -- Rapid rods: end the thrust early
@@ -1486,7 +1614,7 @@ function V.finish()
 end
 end   -- visible traits
 
--- A shield with Barrier floats by itself: it is always the second weapon, and R does not switch to it.
+-- A shield with Barrier, Reflect or Recoil floats by itself: it is always the second weapon, and R does not switch to it.
 local function draw_traits()
   S.traits = roll_traits(S.pair)
   if S.traits[1].barrier and S.traits[2].barrier then S.traits[1] = NORMAL end   -- a pool of shields only

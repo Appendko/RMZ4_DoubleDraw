@@ -32,6 +32,8 @@
     giant:    { color: '#ffce45', en: 'Giant',    ja: 'ジャイアント', zh: '巨大' },
     orbit:    { color: '#8f9cff', en: 'Orbit',    ja: 'オービット', zh: '環繞' },
     barrier:  { color: '#74c2ff', en: 'Barrier',  ja: 'バリア',     zh: '護盾' },
+    reflect:  { color: '#dcecff', en: 'Reflect',  ja: 'リフレクト', zh: '反射' },
+    recoil:   { color: '#ff8248', en: 'Recoil',   ja: 'リコイル',   zh: '擊退' },
   };
   function elementOf(w) {
     var d = data.weapons[w.id], t = TRAITS[w.trait];

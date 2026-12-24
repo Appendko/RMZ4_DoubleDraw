@@ -298,7 +298,7 @@ load_mgba({ TRAITS = true, STREAM_FILE = "", PERIOD = 0.1 })
 S = Z4DD.state
 local seen = {}
 for _ = 1, 600 do seconds(0.1); for i = 1, 2 do seen[S.traits[i].id] = true end end
-for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit", "barrier" }) do
+for _, id in ipairs({ "", "heavy", "rapid", "wild", "fire", "ice", "thunder", "homing", "triple", "wave", "gemini", "spin", "giant", "orbit", "barrier", "reflect", "recoil" }) do
   check(seen[id], "600 rolls: trait '" .. id .. "' seen")
 end
 
@@ -546,7 +546,10 @@ do
     and share("0311", "swift") == 0, "shots: odds, no Swift")
   check(share("0304", "homing") == 0 and share("0304", "triple") == 0 and share("0304", "orbit") == 10 and share("0304", "") == 50, "Lamp Burner: Homing and Triple become no trait")
   check(share("0503", "homing") == 20 and share("0503", "") == 20, "Egg Bomb: the element's share becomes no trait")
-  check(share("0403", "barrier") == 40 and share("0403", "heavy") == 20 and share("0403", "orbit") == 20 and share("0403", "") == 20 and share("0400", "heavy") == 0 and share("0400", "barrier") == 40 and share("0400", "") == 40, "shields: odds")
+  for _, id in ipairs({ "0400", "0403" }) do
+    check(share(id, "reflect") == 30 and share(id, "recoil") == 30 and share(id, "barrier") == 20 and share(id, "orbit") == 10 and share(id, "") == 10
+      and share(id, "heavy") == 0, "shields: odds, no Heavy")
+  end
   check(share("0312", "fire") == 15 and share("0312", "ice") == 15 and share("0312", "thunder") == 15 and share("0312", "gemini") == 15
     and share("0312", "rgb") == 15 and share("0312", "giant") == 5
     and share("0312", "orbit") == 10 and share("0312", "") == 10, "Lamp: odds of its own")
@@ -705,7 +708,50 @@ do
   local g2 = 0
   for _ = 1, 400 do S.pair = { weapon("0403"), weapon("0700") }; Z4DD.draw_traits(); if S.traits[2].barrier and S.traits[1].gemini then g2 = g2 + 1 end end
   check(g2 == 0, "Barrier: no blade with Gemini beside it")
-  check(order and both > 110 and both < 210, "Barrier: the shield is always the second weapon")
+  check(order and both > 290 and both < 350, "Barrier: the shield is always the second weapon")
+
+  -- Recoil: an unseen object at the shield hits, and what it hits is pushed away
+  local EN, BODYOFF = 0x03004B80 + 2 * 0xC4, 0x74
+  local function shield_with(t)
+    begin("0311", Z4DD.normal); S.pair[2] = weapon("0400"); S.traits[2] = t; game(5)
+    local s, h = nil, nil
+    for _, o in ipairs(ours()) do if r8(o + 9) == 2 then s = o else h = o end end
+    return s, h
+  end
+  local s, h = shield_with(T.recoil)
+  check(s and h and r32(h + 0x54) == r32(s + 0x54) and r8(h + 10) == 4 and r8(r32(h + 0x74) + 3) == 8 and r8(r32(h + 0x74)) == 0, "Recoil: an unseen object that hits for 8 at the shield")
+  w8(EN + 10, 5); w8(EN + 9, 7); w16(EN + 0xA4, 50); w32(EN + 0x54, 0x24000); w32(h + 0x80, EN + BODYOFF); game(1)
+  check(s32(EN + 0x54) == 0x24000 + 5 * 256, "Recoil: the enemy is pushed away from Zero")
+  game(29); local x1 = s32(EN + 0x54); check(x1 > 0x24000 + 25 * 256 and x1 < 0x24000 + 35 * 256, "Recoil: about 30 pixels")
+  game(2); check(r32(h + 0x80) == 0, "Recoil: hits again after 30 frames")
+  w8(EN + 10, 5); w32(EN + 0x54, 0x18000); w32(h + 0x80, EN + BODYOFF); game(3); check(s32(EN + 0x54) < 0x18000, "Recoil: to the left on his left side")
+  w8(EN + 10, 0); x1 = s32(EN + 0x54); game(3); check(s32(EN + 0x54) == x1, "Recoil: not an enemy that is gone")
+  game(30); w32(h + 0x80, 0x0203A440 + BODYOFF); w32(0x0203A440 + 0x54, 0x24000); game(3); check(s32(0x0203A440 + 0x54) == 0x24000, "Recoil: a boss is not pushed")
+  w8(A.ZMODE + 1, 9); game(2); w8(A.ZMODE + 1, 0); check(#live() == 0, "Recoil: gone in a dialogue")
+
+  -- Reflect: the enemies' shots are a list of their own
+  local EL, ES, EDEF = 0x0202FEC0, 0x03003920, 0x08864F64
+  local function shot(x, y)
+    w32(EL + 0x14, ES); w32(EL + 0x18, ES); w32(ES, EL + 0x14); w32(ES + 4, EL + 0x14)
+    w8(ES + 8, 4); w8(ES + 10, 0x0F); w32(ES + 0x14, GAMEFN); w32(ES + 0x74, EDEF); w32(ES + 0x54, x); w32(ES + 0x58, y)
+  end
+  w32(EL + 0x14, EL + 0x14)
+  s, h = shield_with(T.reflect); check(s and not h, "Reflect: only the shield at first")
+  for i, v in ipairs({ 0x03000100, 0, 0, 1, 0, 0x0A000A00 }) do w32(EDEF + i * 4 - 4, v) end
+  local sx, sy = s32(s + 0x54), s32(s + 0x58)
+  local function hitters() local n, o = 0, nil; for _, v in ipairs(ours()) do if r8(v + 9) == 0x20 then n = n + 1; o = v end end return n, o end
+  shot(sx + 40 * 256, sy); for _ = 1, 3 do game(1); w32(ES + 0x54, s32(ES + 0x54) - 512) end
+  check(hitters() == 0 and r8(ES + 10) == 0x0F, "Reflect: nothing while the shot is far")
+  for _ = 1, 12 do if hitters() == 0 then w32(ES + 0x54, s32(ES + 0x54) - 512); game(1) end end
+  local n, o = hitters()
+  check(n == 1 and r8(ES + 10) == 0x1B and s32(ES + 0x5C) == 768, "Reflect: turned around, faster, harmless for Zero")
+  check(o and r32(o + 0x54) == r32(ES + 0x54) and r8(r32(o + 0x74) + 3) == 8, "Reflect: something that hits flies with it")
+  x1 = s32(ES + 0x54); game(4); check(s32(ES + 0x54) == x1 + 4 * 768, "Reflect: flies back")
+  w32(o + 0x80, EN + BODYOFF); game(1); check(r32(ES + 0x14) == FREE and hitters() == 0, "Reflect: gone after a hit")
+  shot(sx + 4 * 256, sy); game(1); w32(ES + 0x54, s32(ES + 0x54) + 512); game(1); check(hitters() == 0, "Reflect: not a shot that flies away")
+  w8(EDEF + 1, 0); shot(sx + 8 * 256, sy); game(1); w32(ES + 0x54, s32(ES + 0x54) - 512); game(1); check(hitters() == 0, "Reflect: only what hurts Zero")
+  w32(EL + 0x14, 0x03001234); game(2); check(#ours() == 1, "Reflect: a strange list: nothing")
+  w32(EL + 0x14, EL + 0x14)
 
   -- Rapid rods
   begin("060B", T.rapid3); w8(A.READY, 3); game(12); check(r8(A.READY) == 3, "rapid rod: not before 13 frames")
