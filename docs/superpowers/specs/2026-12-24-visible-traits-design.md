@@ -11,11 +11,11 @@ GBA in mGBA and BizHawk only. DS and Steam keep the 1.2 traits.
 ## Traits
 | Weapons | New | Kept from 1.2 |
 |---|---|---|
-| Shots, bombs | Homing, Triple | Rapid, Wild, Fire/Ice/Thunder, Heavy |
-| Blades | Wave, Gemini, Spin, Giant (rare) | Rapid, Heavy |
-| Rods | Wave, Gemini, Spin, Giant (rare) | Rapid (new for rods), Heavy |
-| Shields | none | Heavy |
-| Lamp | Gemini (light only, no damage) | none |
+| Shots, bombs | Homing, Triple, Orbit | Rapid, Wild, Fire/Ice/Thunder, Heavy |
+| Blades | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid, Heavy |
+| Rods | Wave, Gemini, Spin, Giant (rare), Orbit | Rapid (new for rods), Heavy |
+| Shields | Orbit | Heavy (not Met Shield and Lamp Shield: they do no damage) |
+| Lamp | Gemini (light only, no damage), Orbit | none |
 
 Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which weapon can get which old trait stay.
 
@@ -28,21 +28,30 @@ Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which w
   It disappears at its first hit, like a bullet (user).
 - **Gemini** (called Shadow or Echo in the tests): a second Zero in the colors of the game's dash shadow (color row 12, always loaded) repeats the swing 24 frames later, in the place where Zero did it. Half damage. It is recorded
   from the swing itself, so air, dash and crouch swings and each weapon's timing are right without a table.
-- **Spin** (replaces Orbit): a copy of the slash turns once around Zero in 30 frames, following on from the swing. Half damage;
+- **Spin** (replaces the first Orbit test, where the slash circled Zero): a copy of the slash turns once around Zero in 30 frames, following on from the swing. Half damage;
   it may hit the same enemy again when it comes round. No shadow Zero with it.
 - **Rapid** for rods: the thrust is cut 13 frames after it starts (75% damage, as for blades). The long rods (Long Snapper, Tang
   Rod, Drill Rod) need a later cut, or they do not get Rapid.
 - **Giant**: the whole swing is 1.5 times as large, and so is its hit area. Full damage, one hit. Strong, so it is rare (user).
   2x was tried and is too large. Rods made of several parts have to be tested first.
-- **Orbit** (user's idea; not a trait: every weapon thrown away with SELECT does it): the weapon
-  thrown away circles Zero twice in 80 frames, 8 damage per hit as the game's own throw, then disappears. One at a time: a second
+- **Orbit** (user's idea; a trait like the others, and every weapon can roll it): only a weapon with this trait does it. The attack
+  itself is normal; when the weapon is thrown away with SELECT, it circles Zero twice in 80 frames, 8 damage per hit as the game's own throw, then disappears. One at a time: a second
   throw meanwhile is a normal one.
 
 "Half" is rounded up, at least 1. The swing itself always keeps its full damage.
 
 ## Odds
-No trait: 1 in 10, as in 1.2 (shields: 1 in 2, as in 1.2). A new trait: about 1 in 2. The older traits share the rest.
-Blades: Wave, Gemini, Spin 15% each, Giant 5%, Rapid and Heavy 20% each, none 10%. Rods: the same.
+In percent. The Orbit shares are Claude's proposal; the user has not checked them yet.
+
+| Weapons | New | Kept | None |
+|---|---|---|---|
+| Shots, bombs | Homing 20, Triple 20, Orbit 10 | Heavy, Rapid, Wild, element: 10 each | 10 |
+| Blades, rods | Wave, Gemini, Spin 15 each, Giant 5, Orbit 10 | Rapid 15, Heavy 15 | 10 |
+| Shields | Orbit 33 | Heavy 33 | 33 |
+| Met Shield, Lamp Shield | Orbit 50 | | 50 |
+| Lamp | Gemini 33, Orbit 33 | | 33 |
+
+A trait a weapon cannot get leaves its share to the others in proportion.
 Still a new trait at every draw, on by default, with the `TRAITS` setting.
 
 ## How it works
@@ -68,7 +77,8 @@ If the list looks wrong (links or count), the script makes no copies until the n
 
 ## Overlay
 New badges with their own colors, in English, Chinese and Japanese. Drafts for the user to check:
-Homing 追蹤 ホーミング; Triple 三重 トリプル; Wave 劍氣 ウェーブ; Spin 迴旋 スピン; Giant 巨大 ジャイアント; Gemini 雙子 ジェミニ.
+Homing 追蹤 ホーミング; Triple 三重 トリプル; Wave 劍氣 ウェーブ; Spin 迴旋 スピン; Giant 巨大 ジャイアント; Gemini 雙子 ジェミニ;
+Orbit 環繞 オービット.
 
 ## Tests
 - Offline (fake memory): slot taking and freeing, full list, copy pointers, half damage, first hit, every end condition, odds.
