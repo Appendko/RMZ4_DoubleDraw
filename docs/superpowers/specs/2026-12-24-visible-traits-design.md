@@ -33,7 +33,7 @@ Swift is removed on GBA (its effect could not be seen). The 1.2 rules on which w
 - **Rapid** for rods: the thrust is cut 13 frames after it starts (75% damage, as for blades). The long rods (Long Snapper, Tang
   Rod, Drill Rod) need a later cut, or they do not get Rapid.
 - **Giant**: the whole swing is 1.5 times as large, and so is its hit area. Full damage, one hit. Strong, so it is rare (user).
-  2x was tried and is too large. Rods made of several parts have to be tested first.
+  2x was tried and is too large (user); only the Lamp's harmless light is 2x. Rods made of several parts have to be tested first.
 - **Barrier** (user's idea; shields only): the shield floats in front of Zero from the draw to the next one and blocks what touches it from
   that side, while he uses the other weapon. It is always the second weapon; Zero never holds it and R does not switch to it.
   It has its own colors. A blade beside it does not get Gemini (their pictures need the same place).

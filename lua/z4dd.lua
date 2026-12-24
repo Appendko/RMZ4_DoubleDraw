@@ -388,6 +388,7 @@ local TRAITS = {
   gemini   = { id = "gemini",   color = { 1.00, 0.35, 0.40 }, gemini = true },
   spin     = { id = "spin",     color = { 0.75, 1.00, 0.25 }, spin = true },
   giant    = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 1.5 },
+  giant2   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 2 },   -- Lamp; larger parts would be cut off
   orbit    = { id = "orbit",    color = { 0.50, 0.58, 1.00 }, orbit = true },
   barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
@@ -438,7 +439,7 @@ local function trait_odds(w)
   local out = { { T.orbit, 10 } }
   local function add(t, share) out[#out + 1] = { t, share } end
   if w.id == "0312" then                            -- the Lamp is a type of its own
-    add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant, 5)
+    add(T.fire2, 15); add(T.ice2, 15); add(T.thunder2, 15); add(T.rgb, 15); add(T.gemini, 15); add(T.giant2, 5)
   elseif w.type == 4 then
     out[1][2] = 20
     add(T.barrier, 40)
@@ -1223,7 +1224,9 @@ local function giant_light(a, g)
   M.w32(o + 0x44, g.shape | 0x300)
   M.w8(o + 0x0B, g.b | 1); M.w8(o + 0x24, 0)
   w16(o + 0x50, round(g.size * 256)); w16(o + 0x52, round(g.size * 256))
-  M.w32(o + O.X, M.r32(a + O.X)); M.w32(o + O.Y, M.r32(a + O.Y))
+  -- the light starts some way in front of its object, and that way grows too: move it back to the lamp
+  local back = round((g.size - 1) * 20 * 256)
+  M.w32(o + O.X, r32s(a + O.X) - (M.r8(a + O.FLAGS) & 0x10 ~= 0 and back or -back)); M.w32(o + O.Y, M.r32(a + O.Y))
   M.w32(o + 0x48, M.r32(a + 0x48)); M.w8(o + 0x4C, M.r8(a + 0x4C))
   M.w8(o + O.FLAGS, M.r8(a + O.FLAGS) & ~4 | 0x40)   -- flickers with it, hits nothing
   g.age = g.age + 1

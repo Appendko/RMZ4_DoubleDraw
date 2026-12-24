@@ -652,6 +652,14 @@ do
   g = ours()[2]; check(r8(g + 10) & 5 == 4 and r32(g + 0x74) >> 24 == 2, "Giant: ...which is not seen")
   drop(a); game(2); check(#live() == 0, "Giant: all gone")
 
+  begin("0312", T.giant2); w8(BOX + 3, 0xFF); a = spawn(BOX); w8(a + 9, 0x2F); w32(a + 0x3C, 0x08856000); w8(A.READY, 3)
+  w32(0x08856000, 0x00010004); w32(0x08856004, 0x00C82800); w32(TILE + 0x60 * 32, 0x11112222); game(1); g = ours()
+  local shown = g[2]
+  check(#g == 2 and r16(shown + 0x50) == 0x200 and r32(a + 0x44) & 0x300 == 0x200, "Lamp with Giant: a copy twice as large, the light itself hidden")
+  local list = r32(shown + 0x3C)
+  check(list >> 24 == 2 and r32(list) == 0x00010004 and r32(list + 4) == 0x00C82030 and r32(TILE + (0x90 + 12) * 32 + 28) == 0x11112222, "Lamp with Giant: mirrored picture instead of a mirrored part")
+  drop(a); game(2); check(#live() == 0, "Lamp with Giant: all gone")
+
   -- Orbit
   local function thrown() local t = spawn(); w8(t + 9, 10); w32(t + 0x14, 0x08040D55); return t end
   begin("0403", T.heavy2); a = thrown(); game(3); check(r32(a + 0x14) == 0x08040D55, "no Orbit without the trait")

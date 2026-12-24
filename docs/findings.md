@@ -597,3 +597,4 @@ All 19 shots and 14 bombs, two presses each, enemy at Zero's height and 45 px hi
 - The game writes +0x3C again every frame: the light itself is hidden (+0x44 bits 8-9 = 2), a copy shows the large one with our own
   part list and an upside-down copy of the picture in tiles 0x90-0x9F.
 - The Lamp's own picture is in tiles 0x60-0x8F: Gemini's Zero had been put at 0x7E there; now 0x90.
+- Size: 2x is the most (a scaled sprite may cover twice its own size); at 3x every part is cut off. The Lamp uses 2x, blades and rods 1.5x.
