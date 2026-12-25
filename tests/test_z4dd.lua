@@ -1263,13 +1263,13 @@ do
   w8(BOSS + 0x10, 2); w8(BOSS + 0x30, 29)
   w32(IGT, 5000); w32(GM, 0x400); w8(Z + 0x19, 0); w8(Z + 0x16E, 2); w8(STAGE, 1)
   for i, v in ipairs({ 5, 0xFF, 0xFF, 0xFF }) do w8(Z + 0x130 + i - 1, v) end
-  Z4DD_OVERRIDES = { STREAM_FILE = "overlay/z4_stream.js", PERIOD = 2 }
+  Z4DD_OVERRIDES = { STREAM_FILE = "overlay/z4_stream.js", PERIOD = 2, LOG_FILE = "test_log_ce.txt" }
   dofile(SCRIPT)
-  check(Z4DD.state.pair == nil, "Steam: nothing starts before the box is ticked")
+  check(read_out("test_log_ce.txt") == nil and Z4DD.state.pair == nil, "Steam: nothing starts before the box is ticked")
   rec.OnActivate(rec, false)
   local S = Z4DD.state
   local function st(n, d) for _ = 1, n do w32(IGT, r32(IGT) + (d or 1)); now = now + 17
-    if timer.Enabled then timer.OnTimer(timer) end; worker = true; Z4DD.frame(); worker = false end end
+    if timer.Enabled then timer.OnTimer(timer) end; worker = true; Z4DD.frame(); Z4DD.flush(); worker = false end end
   local function holding(w) return r8(Z + 0x134) == w.type and r8(Z + 0x137) == w.item end
   local function weapon(id) for _, x in ipairs(Z4DD.pool) do if x.id == id then return x end end end
   w32(0x140000178, 0x660A33FF); now = now + 5000; wrote = {}; st(3)
@@ -1282,6 +1282,16 @@ do
   check(weapon("0505") == nil and #Z4DD.pool == 53, "Steam: Gear Bomb left out")
   S.pair, S.traits = { weapon("0308"), weapon("0700") }, { Z4DD.normal, Z4DD.normal }; S.remaining = 9999; st(1)
   w8(Z + 0x154, 1); st(10); check(S.slot == 2 and holding(S.pair[2]), "Steam: R switches")
+  do
+    local function count(p) local _, n = (read_out("test_log_ce.txt") or ""):gsub(p, ""); return n end
+    st(61); check(count("==== Z4DD") == 1 and count("draw 0: ") == 1 and count("play: stage 01") >= 1, "Steam log: start, draw, scene, in the table's folder")
+    S.remaining = 9999; Z4DD.flush(true); local before = count("  colors ")
+    w32(0x14256DDC0, 0x380); st(59); Z4DD.flush(true); check(count("MARK") == 0, "Steam log: a mark needs a second")
+    st(70); check(count("MARK 1") == 1 and count("  colors ") == before + 16 and count("buffer: ") == 0, "Steam log: L + R + Down writes one mark with a snapshot")
+    w32(0x14256DDC0, 0); st(5); w32(0x14256DDC0, 0x380); st(2); for _ = 1, 11 do now = now + 100; st(1, 0) end; Z4DD.flush(true)
+    check(count("MARK") == 2, "Steam log: one second also in a pause, with 10 looks per second")
+    w32(0x14256DDC0, 0); st(5); S.remaining = 9999
+  end
   local left = S.remaining; st(5, 2); check(S.remaining == left - 10, "Steam: skipped frames count")
   left = S.remaining; w32(IGT, r32(IGT) - 3000); w8(Z + 0x134, 1); st(3)
   check(S.remaining >= left - 4 and holding(S.pair[2]), "Steam: clock put back by a death: weapon back, countdown goes on")
@@ -1548,6 +1558,7 @@ do
     "getOpenedProcessID", "openProcess", "getTickCount", "getAddressSafe", "getMainForm", "getAddressList",
     "createTimer", "createThread" }) do _G[n] = nil end
 end
+os.remove(tmp .. "/test_log_ce.txt")
 clear_hosts()
 
 ---------------------------------------------------------------- other ROMs

@@ -294,6 +294,7 @@ local STEAM = {
   SHIELD_OWNER = { [0] = 0x141CA04A0, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
   SHIELD_FIRST = { [0] = 0x11150000, 0x400B0000, 0x29204A49, 0x2460621F, 0x332C0000 },   -- the first two colors of each
   KEYS = STEAM_ZERO + 0x250,   -- the newest entry of a list of the last frames; same bits as on the GBA
+  PAD = 0x14256DDC0,           -- the buttons as read, in scenes and in the pause menu too
   TILES = 0x1425E8E20, TILEKIND = 0x1425E87E0, CAMERA_Y = 0x1425E8804,
 }
 local STEAM_O = {
@@ -342,8 +343,8 @@ local on_ds = function() return false end
 local BUILD = "2.0-beta.2"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
-  if host == "ce" then ce_note = msg; return end
   Log.add("%s", msg)
+  if host == "ce" then ce_note = msg; return end
   if console and console.log and host == "mgba" then console:log("[Z4DD] " .. msg)
   else print("[Z4DD] " .. msg) end
 end
@@ -454,11 +455,13 @@ end
 
 ---------------------------------------------------------------------- log file
 -- Lines are collected and written once per second. Log.step (further down) looks at the state after each frame.
-if host ~= "ce" and SETTINGS.LOG_FILE ~= "" then
-  local lines, calls, file = {}, 0, path(SETTINGS.LOG_FILE)
+if SETTINGS.LOG_FILE ~= "" then
+  local lines, calls, file = {}, 0, nil
   local KEEP = 1000000                             -- bytes; a larger log becomes ..._old.txt at the next start
-  local f = io.open(file, "rb")
-  if f then
+  function Log.open()                              -- at the start: Cheat Engine knows its table's folder only then
+    file = path(SETTINGS.LOG_FILE)
+    local f = io.open(file, "rb")
+    if not f then return end
     local size = f:seek("end")
     f:close()
     if size > KEEP then
@@ -471,7 +474,7 @@ if host ~= "ce" and SETTINGS.LOG_FILE ~= "" then
   function Log.add(...) lines[#lines + 1] = os.date("%H:%M:%S ") .. string.format(...) end
   function Log.flush(now)
     calls = calls + 1
-    if #lines == 0 or not now and calls % 60 ~= 0 then return end
+    if #lines == 0 or not file or not now and calls % 60 ~= 0 then return end
     local out = io.open(file, "a")
     if out then out:write(table.concat(lines, "\n"), "\n"); out:close()
     elseif not Log.failed then Log.failed = true; lines = {}; log("cannot write the log file") end
@@ -2851,12 +2854,12 @@ if Log.on then
   local MARK_KEYS, MARK_FRAMES = 0x380, 60         -- L + R + Down
   -- From the console (0 = pressed), not from the game, which does not look at them all the time. mGBA refuses every other call
   -- in the same frame after this read ("Function called from invalid context"), so it must be the last one of the frame.
-  -- On DS BizHawk gives 0 there (all pressed): use the game's own word.
+  -- On DS BizHawk gives 0 there (all pressed), and Steam has no such place: use the game's own word.
   local function buttons()
-    if A.SCENES_AT == 2 then return r16(A.PAD) & 0x3FF end
+    if A.SCENES_AT == 2 or A.WSLOTS then return r16(A.PAD) & 0x3FF end
     return ~(host == "mgba" and emu:read16(0x04000130) or r16(0x04000130)) & 0x3FF
   end
-  local seen, held, marks, wrong, lost = {}, 0, 0, 0, false
+  local seen, held, marks, wrong, lost, marked, looked = {}, 0, 0, 0, false, false, nil
   local function name(i) return S.pair[i].name .. (S.traits[i].id ~= "" and " (" .. S.traits[i].id .. ")" or "") end
   local function place()
     return string.format("stage %02X checkpoint %d, Zero at %d,%d, HP %d", M.r8(A.STAGE), M.r8(A.STAGE + 2),
@@ -2877,22 +2880,22 @@ if Log.on then
     for _, l in ipairs({ { "weapon objects", A.WLIST }, { "enemy shots", A.ELIST }, { "solids", A.SLIST } }) do
       local out, head = {}, l[2] + O.LIST.HEAD
       local a = M.rp(head)
-      while a ~= head and #out < 40 and (a >> 24 == 2 or a >> 24 == 3) do
+      while a ~= head and #out < 40 and a >> 24 == head >> 24 do
         out[#out + 1] = string.format("%02X%s@%d,%d", M.r8(a + O.ID), copies[a] and "*" or "", r32s(a + O.X) >> 8, r32s(a + O.Y) >> 8)
         a = M.rp(a)
       end
       Log.add("  %s (* = ours): %s", l[1], table.concat(out, " "))
     end
     local on = {}
-    for i = 0, 127 do
+    for i = 0, A.WSLOTS and -1 or 127 do
       local o = 0x07000000 + i * 8
       if r16(o) & 0x300 ~= 0x200 then local row = r16(o + 4) >> 12; on[row] = (on[row] or 0) + 1 end
     end
     for row = 0, 15 do                             -- in the game's buffer, and on the screen
       local t = {}
-      for i = 0, 28, 4 do t[#t + 1] = string.format("%08X", M.r32(0x05000200 + row * 32 + i)) end
-      Log.add("  colors %2d, %2d sprites: %s", row, on[row] or 0, table.concat(t, " "))
-      if row >= 1 and row <= 7 then Log.add("     buffer: %s", V.colors(row)) end
+      for i = 0, 28, 4 do t[#t + 1] = string.format("%08X", M.r32((A.WSLOTS or 0x05000200) + row * 32 + i)) end
+      Log.add("  colors %2d%s: %s", row, A.WSLOTS and "" or string.format(", %2d sprites", on[row] or 0), table.concat(t, " "))
+      if row >= 1 and row <= 7 and not A.WSLOTS then Log.add("     buffer: %s", V.colors(row)) end
     end
   end
 
@@ -2932,13 +2935,19 @@ if Log.on then
       wrong = wrong + 1
       if wrong == 1 then Log.add("LIST of weapon objects looks wrong: visible traits wait"); snapshot() end
     elseif wrong > 0 then Log.add("list is right again after %d frames", wrong); wrong = 0 end
-    if held == MARK_FRAMES then
-      marks = marks + 1
+    if held >= MARK_FRAMES and not marked then
+      marks, marked = marks + 1, true
       log("MARK " .. marks .. " (L + R + Down)")
       snapshot()
       Log.flush(true)
     end
-    held = buttons() & MARK_KEYS == MARK_KEYS and held + 1 or 0      -- keep this last
+    local frames = 1
+    if host == "ce" then                           -- in a pause there are only 10 looks per second
+      local now = getTickCount()
+      frames, looked = (now - (looked or now)) * 60 / 1000, now
+    end
+    held = buttons() & MARK_KEYS == MARK_KEYS and held + frames or 0     -- keep this last
+    marked = marked and held > 0
   end
 end
 
@@ -3078,6 +3087,7 @@ local function stop()
 end
 
 local function start()
+  if Log.on then Log.open() end
   Log.add("==== Z4DD %s, %s, %s", BUILD, os.date("%Y-%m-%d"), host)
   if SETTINGS.RANDOMIZE then
     S.rolls, S.remaining, pending = 0, PERIOD_F, true
@@ -3181,6 +3191,6 @@ else
 end
 
 -- For the console and the offline tests.
-Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, stop = stop,
+Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, flush = Log.flush, stop = stop,
          roll = roll, roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
          trait_choices = trait_choices, trait_odds = trait_odds, draw_traits = draw_traits, shown_power = shown_power, stream_text = stream_text, dir = DIR }

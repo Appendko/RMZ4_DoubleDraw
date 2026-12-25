@@ -125,7 +125,7 @@ Found 2026-12-25 for the shuffle (findings.md), checked in the game on all three
 | Frames left of Zero's animation picture (u16) | Zero +72 | Zero +7E | Zero +C2 |
 | Picture sheets of the held weapons (offset table and parts) | `0x088AD420`, `0x088AD964`, `0x088AED78`, `0x088AEF88`, `0x088ADEE4` | `0x02243FE8`, `0x02247268`, `0x0225FC8C`, `0x02262218`, `0x0225D2D4` | same as DS, all moved by one constant; the Card Key's thrust points to the third one |
 | Explosion: the game's common effect sheet, pictures 5, 6, 7, 10, 11, always loaded | `0x08C1C3E0`, tile word `E8C6` | `0x02270620`, tile word `889F` | tile word `889F` |
-| Z-Saber's crescent for Wave: picture sheet, its picture 9; pixels, 832 bytes, always there | `0x088ACB0C`; `0x08933E80` | `0x02233624`; `0x022329F8` | not looked up |
+| Z-Saber's crescent for Wave: picture sheet, its picture 9; pixels, 832 bytes, always there | `0x088ACB0C`; `0x08933E80` | `0x02233624`; `0x022329F8` | the same numbers as on DS, moved by a constant that is found from the swing's own sheet; drawn by `0x140505AB0` |
 
 Tiles and colors of each weapon: table `PICTURES` in lua/z4dd.lua. In the last sheet the DS and Steam picture numbers are one higher.
 

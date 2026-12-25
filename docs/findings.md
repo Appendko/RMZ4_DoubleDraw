@@ -1001,4 +1001,17 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Damage against the version before:** the same for 5 blades and 11 rods at 90 px, GBA and DS, except Electric Nail (0604): its spark no longer flies as a wave of its own, one hit of 3 per thrust (before: sometimes two).
   The first hit area ended 4 px above the floor and missed low enemies on DS; it now reaches Zero's feet.
 - **Bosses of stage 10 (GBA), 100 px away:** the same or more; the crescent is higher than the old copies and hits a boss they flew under.
-- **Random play:** GBA 6 places x 2500 frames, DS 6 x 1500, Wave with and without a floating shield: lists right, no script error. mGBA dev build and 0.10.5: fine too (blades, rods). Steam: not built.
+- **Random play:** GBA 6 places x 2500 frames, DS 6 x 1500, Wave with and without a floating shield: lists right, no script error. mGBA dev build and 0.10.5: fine too (blades, rods). Steam: next section.
+
+## The new Wave on Steam, and a crash there (2026-12-26)
+- **Built:** the same crescent, dash dust and flying Zero. The DS numbers of the sheets are moved by one constant on Steam; the script finds it from the swing's own sheet and checks how the crescent's sheet starts. If that fails, Wave is the old copy of the weapon.
+- **Seen in pictures:** crescent, dust, Long Snapper forward and up with the flying Zero, Electric Nail.
+- **Crash (jump to address 0):** the script puts back a slot's old values when a copy ends. In a slot the game never used, the old draw function is 0, and the game draws an ended object once more. Now the draw function stays filled in. The same code is in 2.0-beta.2, so that version can crash on Steam too (rare: it needs a slot nobody has used yet).
+- **First attack:** it was not tinted on Steam, because the colors on the screen are only loaded when they change. The row on the screen is recolored now, and put back.
+- **Long random play:** 20 min, 19 places, 9 bosses, 134 draws with all traits: every list right, no script error, no crash; slowest step 47 ms.
+
+## The play log on Steam (2026-12-26)
+- **Was missing:** only because Cheat Engine knows the table's folder first when the box is ticked, and three addresses were GBA ones.
+- **Now:** `z4dd_log.txt` next to the table. The snapshot of a mark has no sprite counts there (the game keeps its sprite list elsewhere).
+- **Buttons:** `0x14256DDC0`, u16 with the GBA bits (Start 8), held buttons; also right in scenes and pause. Zero's own copy (`Zero+250`) stands still there.
+- **Checked in the game:** settings, draws, attacks, R, scenes, a death, stages, one mark after 1 s of L + R + Down, written once per second.

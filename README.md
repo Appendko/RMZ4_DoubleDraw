@@ -162,7 +162,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `COOLDOWN_BOOST` | `false` | Shorter weapon cooldown |
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |
 | `STREAM_FILE` | `"overlay/z4_stream.js"` | The overlay's data file, `""` = off |
-| `LOG_FILE` | `"z4dd_log.txt"` | A log of the play for bug reports ([more](#reporting-a-problem)); `""` = off. Not on Steam |
+| `LOG_FILE` | `"z4dd_log.txt"` | A log of the play for bug reports ([more](#reporting-a-problem)); `""` = off |
 
 Below the settings is the **weapon pool**: put `--` in front of a line to take that weapon out
 of the draw. If the pool has only one type left, both weapons are of that type.
@@ -174,7 +174,7 @@ clips and chances: **[docs/traits.md](docs/traits.md)**.
 
 ## Reporting a problem
 
-On GBA and DS the script writes `z4dd_log.txt` next to `z4dd.lua`: the draws with their traits, stages, deaths, pauses and errors.
+The script writes `z4dd_log.txt` next to `z4dd.lua` (Steam: next to `Z4DD_Steam.CT`): the draws with their traits, stages, deaths, pauses and errors.
 It holds nothing about you or your PC but the time of day. When something looks wrong, **hold L + R + Down for one second**: that puts
 a mark with the details of this moment into the log (the overlay and the game show nothing). Then send the file, best with a screenshot.
 A log over 1 MB becomes `z4dd_log_old.txt` at the next start.
