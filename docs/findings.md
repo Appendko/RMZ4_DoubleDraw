@@ -1048,3 +1048,9 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   3. everything the scene itself changes (progress, next mission, doors). A missed one could get into the player's save and show up much later.
 - **Cost:** finding and testing these for every scene, on GBA, DS and Steam. Hold Start is one rule for all scenes, and the game does its own steps.
 - **Plan:** hold Start stays the general way. If scenes still feel too slow: first try to make hold Start faster, then a real skip for single scenes. Candidates: base scenes 9, 13, 14 (15-23 s on Steam with Start held). Waiting for the user to name scenes after playing.
+
+## Hold Start in mGBA 0.10.5 (2026-12-26, GBA J, the published 2.0-beta.3)
+- **Openings, Start held:** stages 1, 2, 4, 8, 10: 1352, 192, 549, 192, 192 frames. Pressing A instead: stages 2, 4, 8 in 699, 774, 439 frames; same last command, checkpoint and place.
+- **Base scenes 3-15 started by hand, Start held:** all ended, 27 to 964 frames. Pressing A: 9 4354 -> 344, 11 2551 -> 155, 13 3193 -> 492, 15 819 -> 97 frames; same last command and place.
+- **Scene 7** ends with Ciel's question (save?): it waits for the player, as it should.
+- No script error; 59-60 fps. The game's own skip was blocked for the test. Not checked: the ending, the US ROM, the scenes reached by playing.
