@@ -1460,7 +1460,7 @@ local function spin_step()
   else x, y = spin.way * 30 * math.cos(a), spin.way * 30 * math.sin(a) end
   M.w32(o + O.X, zx + round(x * 256))
   M.w32(o + O.Y, zy + round((y - 18) * 256))
-  M.w8(o + O.ANGLE, math.floor(-part * 256) & 0xFF)
+  M.w8(o + O.ANGLE, math.floor(-spin.age * 256 / SPIN_FRAMES) & 0xFF)   -- the game itself mirrors it for a Zero who looks to the left
 end
 
 ------------------------------------ Gemini

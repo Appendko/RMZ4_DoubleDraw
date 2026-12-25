@@ -1026,3 +1026,8 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Spin, Gemini on a boss** (stage 4, 9-11 runs of 4.6 s each): Flame Sword 10.9 without a trait, Spin 10.7, Gemini 9.4; Mega Hammer 6.4, Spin 7.7, Gemini 7.7. The boss moves on, so these numbers are rough; no loss beyond that.
 - **On an enemy:** Flame Sword 10, Giant 10 + 10, Gemini 10 + 5. Triple is also tripled when B is mashed. Hammer Spin after a Hive Bomb: 3 swings, 3 copies. Borrowed color rows get their colors back.
 - **Free color row:** the address for the sprite list was empty on Steam, so a floating shield could take a row in use. Now the script looks at the row each object names (+3B).
+
+## Spin turned the wrong way for a Zero who looks to the left (2026-12-26)
+- **Asked by the user; found:** the copy went round the right way (clockwise to the right, counter-clockwise to the left), but to the left its picture turned the other way: the draw function negates the angle (+24) of a mirrored object, and the script had mirrored it too.
+- **Fix:** the same angle for both sides. **Checked by pictures, left and right:** Flame Sword, Mega Hammer, Bee Rod on GBA J and DS J, the sword also on DS US. Steam: its draw function (`140506E40`) negates the angle in the same way; not yet seen in the game.
+- **Orbit** (sword, hammer, GBA) was right on both sides.

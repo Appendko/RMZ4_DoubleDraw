@@ -740,6 +740,13 @@ do
   w32(Z + 0x54, 0x28000); game(8)          -- halfway round, Zero has moved
   check(math.abs(s32(o + 0x54) - 0x28000) < 2 and math.abs(s32(o + 0x58) - (0x18000 - 36 * 256)) < 2 and r8(o + 0x24) == 0x80, "Spin: above Zero after half a turn")
   game(17); check(#ours() == 0, "Spin: one turn")
+  local seen = {}                          -- the game mirrors the angle itself: the same angle, x on the other side
+  for i, flags in ipairs({ 0x15, 0x05 }) do
+    begin("0700", T.spin); w8(A.READY, 3); a = spawn(); w8(a + 10, flags); game(2); o = ours()[1]; game(6)
+    seen[i] = { r8(o + 0x24), s32(o + 0x54) - s32(Z + 0x54), s32(o + 0x58) }
+  end
+  check(seen[1][1] == seen[2][1] and seen[1][1] > 0x80 and seen[1][2] < -2560 and math.abs(seen[1][2] + seen[2][2]) < 2 and seen[1][3] == seen[2][3],
+    "Spin: to the left the mirror image of to the right")
 
   -- a boss hit by a copy: the swing itself must still hit
   local BO = 0x0203A440
