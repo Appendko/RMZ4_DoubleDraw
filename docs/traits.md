@@ -25,7 +25,7 @@ One weapon for each of the 18 traits, recorded on GBA.
 |---|---|
 | Homing | Shots turn toward the nearest enemy |
 | Triple | Three shots instead of one, each with full damage |
-| Wave | A copy of the blade flies forward, a rod's in the direction of the thrust, and disappears at its first hit; half damage |
+| Wave | A swing sends a crescent of light forward; a thrust sends a second Zero with the rod in the direction of the thrust. It disappears at its first hit; half damage. (Steam: still a copy of the weapon) |
 | Gemini | A second Zero repeats your swing a moment later, where you did it; half damage. Lamp: the light only |
 | Spin | A copy of the blade turns once around Zero; half damage |
 | Giant | The swing and its reach are 1.5 times as large, with 2x damage; shields and the Lamp's light are 2 times as large, without more damage |

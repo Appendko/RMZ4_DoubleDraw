@@ -991,3 +991,14 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **First boss to the base, Start held (US):** free in the base 2388 frames after the boss, results screen included. Without Start, tapping A, the scene after the results was not over 8300 frames later.
 - **First boss to the base (J):** the same way with and without Start: results, base scenes 14 and 3, then stage 0E. Arrived there about 3170 frames after the boss with Start held, 15660 without.
 - **Log mark on DS:** BizHawk's `0x04000130` reads 0 on DS (= all pressed): one false MARK after a second and never a real one, in beta 1 too. Now `0x020335B4` is read there (L + R + Down = 0x380).
+
+## Wave with its own pictures (2026-12-26, GBA J/US and DS J/US)
+- **Why:** friends found the flying copy of the blade ugly. Chosen by the user from previews: the Z-Saber's crescent in the trait's color with a trail, dash dust only for a swing on the ground; for rods a second Zero with the whole rod.
+- **Timing:** the crescent comes 2 frames after the swing's arc can hit and is drawn behind it (layer 0x14; weapon 0x10, trail 0x18). In front of the arc it looked wrong.
+- **Same pixels on GBA and DS.** On DS the tile numbers in the sheet are a quarter (128 bytes per tile). The picture looks to the right by itself, Zero's own to the left.
+- **Rods:** the main part (flags 0x41) knows the direction; a spark that is ready earlier waits for it. Bee Rod, Heat Sabre and Steel Claw are ready twice per thrust: the second hit flies unseen.
+  Long Snapper needs 9 slots; lowest free seen 11 of 24 (Tang Rod 9). With less room only the rod flies, as before.
+- **Damage against the version before:** the same for 5 blades and 11 rods at 90 px, GBA and DS, except Electric Nail (0604): its spark no longer flies as a wave of its own, one hit of 3 per thrust (before: sometimes two).
+  The first hit area ended 4 px above the floor and missed low enemies on DS; it now reaches Zero's feet.
+- **Bosses of stage 10 (GBA), 100 px away:** the same or more; the crescent is higher than the old copies and hits a boss they flew under.
+- **Random play:** GBA 6 places x 2500 frames, DS 6 x 1500, Wave with and without a floating shield: lists right, no script error. mGBA dev build: the same numbers of objects. Not checked: mGBA 0.10.5. Steam: not built.

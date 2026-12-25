@@ -176,7 +176,7 @@ local GBA = {
   TILES_BLADE = 0x60, TILES_A = 0x30, TILES_B = 0x90, -- the blade's picture; unused tiles
   SHADOW_ROW = 12, FREE_ROWS = { 3, 1, 7, 6, 4 }, -- sprite colors: dash shadow; rows to borrow, the first ones the game uses least
   -- Wave: the crescent of the Z-Saber (how it is put together, frame, picture, tiles); a second Zero flies with a rod
-  BEAM = { SPRITES = 0x088ACB0C, FRAME = 9, PICTURE = 0x08933E80, TILES = 26, DRAW = 0x0800033D }, FLYING_ZERO = true,
+  BEAM = { SPRITES = 0x088ACB0C, FRAME = 9, PICTURE = 0x08933E80, SIZE = 832, DRAW = 0x0800033D }, FLYING_ZERO = true,
   SHIELD_TILES = 0x30,   -- where the game puts the picture of a shield without an offset
   KINDS_AT = 4,          -- the pointer in TILEKIND shifted right by 25 (ROM)
   PICTURE  = 0x30 * 32,  -- bytes: 48 tiles, a blade's or Zero's picture
@@ -237,6 +237,7 @@ local function ds_map(d)
     DUST = d == 0 and 0x020A9C95 or 0x020A98CD,      -- this one is not at the same place in US
     DUST_LOOK = { [0x08] = 0x000B0505, [0x10] = 1, [0x14] = 0x00010001, [0x28] = 0x08000000, [0x2C] = 0x100, [0x44] = 0x0200AD9D,
       [0x48] = 0x02270620, [0x50] = 0x1000, [0x54] = 0x889F, [0x58] = 0x00120000, [0x78] = 0x02270B84, [0x7C] = 0x00040011 },
+    BEAM = { SPRITES = 0x02233624, FRAME = 9, PICTURE = 0x022329F8, SIZE = 832, DRAW = 0x0200AD9D }, FLYING_ZERO = true,
     DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
     VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128, SHIELD_LOADS = 0x181,
     SHEETS = { 0x02243FE8, 0x02247268, 0x0225FC8C, 0x02262218, 0x0225D2D4 }, SHEETS_DS = true, TILES_END = 0x400,
@@ -1578,18 +1579,18 @@ local function beam(b)
   halve(o, b.damage)
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~0x10 | (right and 0x15 or 5))
   local tiles = S.traits[2].barrier and A.TILES_B or A.TILES_A       -- always the same picture
-  M.put(tile_at(tiles), M.get(B.PICTURE, B.TILES * A.TILE_SIZE))
+  M.put(tile_at(tiles), M.get(B.PICTURE, B.SIZE))
   local row = V.take_row("Wave", row_of(function(i) return i == 4 and mix(color, 1, 0.93) or mix(color, 1, 0.25) end))
   M.wp(o + O.SPRITES, B.SPRITES); w16(o + O.FRAME, B.FRAME); M.wp(o + O.DRAW, B.DRAW)
   M.w8(o + O.PALETTE, row); M.w8(o + O.PALETTE + 1, row); M.w8(o + O.LAYER, BEHIND_ARC)
   -- the picture looks to the right by itself, Zero's own to the left
   M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x10F3FF | row << 12 | tiles | (right and 0 or 0x100000))
   M.w8(o + O.MIRROR, M.r8(o + O.MIRROR) & ~1 | (right and 0 or 1))
-  -- one hit box as large as the picture; x and y of its middle, for a Zero who looks to the left
+  -- one hit box as large as the picture and down to the floor; x and y of its middle, for a Zero who looks to the left
   local defs, to = M.rp(o + O.BODY), o + O.HIT_BOX
   for i = 0, 12, 4 do M.w32(to + i, M.r32(defs + i)) end
   M.w8(to + 0x0B, 0)
-  w16(to + 16, -22 * 256); w16(to + 18, -17 * 256); w16(to + 20, 40 * 256); w16(to + 22, 40 * 256)
+  w16(to + 16, -22 * 256); w16(to + 18, -14 * 256); w16(to + 20, 40 * 256); w16(to + 22, 46 * 256)
   M.wp(o + O.BODY, to)
   local zx, zy = zero_xy()
   add(f, o, zx + f.way * 6 * 256, zy - 7 * 256)
