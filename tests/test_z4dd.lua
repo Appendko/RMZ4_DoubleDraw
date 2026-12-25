@@ -55,22 +55,26 @@ local function clear_hosts()
   Z4DD, Z4DD_OVERRIDES = nil, nil
 end
 
+local keys, blocked = 0, false
 local function load_mgba(overrides)
   clear_hosts()
   frame_cb, stop_cb = nil, nil
   emu = {
-    read8 = function(self, a) return r8(a) end,
-    read32 = function(self, a) return r32(a) end,
+    read8 = function(self, a) assert(not blocked, "invalid context"); return r8(a) end,
+    read32 = function(self, a) assert(not blocked, "invalid context"); return r32(a) end,
+    -- as the real one: after a read of the buttons, all other calls in that frame fail
+    read16 = function(self, a) assert(a == 0x04000130 and not blocked); blocked = true; return ~keys & 0x3FF end,
     write8 = function(self, a, v) writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
     write32 = function(self, a, v) writes[a] = (writes[a] or 0) + 1; w32(a, v) end,
     readRange = function(self, a, n) local t = {}; for i = 1, n do t[i] = string.char(r8(a + i - 1)) end; return table.concat(t) end,
   }
   callbacks = { add = function(self, name, fn)
-    if name == "frame" then frame_cb = fn elseif name == "shutdown" then stop_cb = fn end
+    if name == "frame" then frame_cb = function() blocked = false; fn(); blocked = false end elseif name == "shutdown" then stop_cb = fn end
   end }
   console = { log = function(self, m) end,
     createBuffer = function(self, n) return { clear = function() end, print = function(_, t) end } end }
   script = { dir = tmp }
+  overrides = overrides or {}; overrides.LOG_FILE = overrides.LOG_FILE or ""
   Z4DD_OVERRIDES = overrides
   dofile(SCRIPT)
 end
@@ -86,6 +90,7 @@ local function load_bizhawk(overrides)
   }
   event = { onframeend = function(fn) frame_cb = fn end, onexit = function(fn) stop_cb = fn end }
   gui = { text = function() screen_lines = screen_lines + 1 end }
+  overrides = overrides or {}; overrides.LOG_FILE = overrides.LOG_FILE or ""
   Z4DD_OVERRIDES = overrides
   dofile(SCRIPT)
 end
@@ -98,6 +103,32 @@ end
 
 local function holding(w) return r8(A.WTYPE) == w.type and r8(A.WITEM) == w.item end
 local function same_pair(p, q) return p[1] == q[1] and p[2] == q[2] end
+
+---------------------------------------------------------------- log file
+do
+  local LOG = "test_log.txt"
+  local function count(text) local n = 0; for _ in (read_out(LOG) or ""):gmatch(text) do n = n + 1 end; return n end
+  os.remove(tmp .. "/" .. LOG); os.remove(tmp .. "/test_log_old.txt")
+  game_reset()
+  w32(0x0202FE5C, 0x0202FE5C); w32(0x0202FE60, 0x0202FE5C); w8(0x0202FE50, 24); w8(0x0202FE52, 24)   -- no weapon objects
+  load_mgba({ STREAM_FILE = "", LOG_FILE = LOG }); local S = Z4DD.state
+  step(70)
+  check(count("==== Z4DD") == 1 and count("draw 0: ") == 1 and count("in the hand: ") == 1 and count("play: stage 08") == 1, "log: start, draw, weapon, scene")
+  check(count("draw 0: " .. S.pair[1].name:gsub("%p", "%%%0")) == 1, "log: name of the weapon")
+  local size = #read_out(LOG); step(300); check(#read_out(LOG) == size, "log: nothing new, nothing written")
+  keys = 0x380; step(59); check(count("MARK") == 0, "log: a mark needs a second")
+  step(100); check(count("MARK 1") == 1 and count("  colors ") == 16 and count("weapon objects") == 1, "log: L + R + Down writes one mark with a snapshot")
+  keys = 0; step(1); w8(A.STAGE, 0x07); w8(A.ZMODE + 1, 4); w8(A.ZMODE + 2, 2); step(61)
+  check(count("death: stage 07") == 1, "log: a death, another stage")
+  w8(A.ZMODE + 1, 0); w8(A.ZMODE + 2, 0); w32(0x0202FE5C, 0x02000000); step(5); w32(0x0202FE5C, 0x0202FE5C); step(61)
+  check(count("LIST of weapon objects looks wrong") == 1 and count("right again after 5 frames") == 1, "log: a wrong list, once")
+  stop_cb(); check(count("script stopped") == 1, "log: end written")
+  local f = io.open(tmp .. "/" .. LOG, "w"); f:write(("x"):rep(1000001)); f:close()
+  load_mgba({ STREAM_FILE = "", LOG_FILE = LOG }); stop_cb()
+  check(#read_out("test_log_old.txt") == 1000001 and #read_out(LOG) < 5000, "log: a large one is put aside")
+  os.remove(tmp .. "/" .. LOG); load_mgba({ STREAM_FILE = "", LOG_FILE = "" }); step(100)
+  check(read_out(LOG) == nil and read_out("z4dd_log.txt") == nil, "log: off")
+end
 
 ---------------------------------------------------------------- mGBA: randomizer
 game_reset()
@@ -1023,6 +1054,7 @@ local function load_ds(code, d, overrides)
   w8(z + 0xD0, 1); w8(z + 0xEF, 1); w8(z + 0x10A, 2)
   D.step = function(n) for _ = 1, n or 1 do w32(D.IGT, r32(D.IGT) + 1); frame_cb() end end
   D.holding = function(w) return r8(z + 0xD0) == w.type and r8(z + 0xD3) == w.item end
+  overrides = overrides or {}; overrides.LOG_FILE = overrides.LOG_FILE or ""
   Z4DD_OVERRIDES = overrides
   dofile(SCRIPT)
   return D

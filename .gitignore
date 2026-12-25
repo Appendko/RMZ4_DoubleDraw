@@ -19,6 +19,7 @@ ref/Z4DD/Z4R_2.gif
 
 # Runtime output of the new overlay
 overlay/z4_stream.js
+z4dd_log*.txt
 
 # Python / editor clutter
 __pycache__/

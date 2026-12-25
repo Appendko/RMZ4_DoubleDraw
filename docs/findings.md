@@ -918,3 +918,10 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Open:** wrong colors of the beam in the last part of the Particle Beam stage (Heat Genblem). Not seen yet. Suspect: the colors that floating shields, the Card Key's new weapon and
   Gemini write into a free color row are never put back. Stage 7 is the Artificial Sun (0.0 % on the screen), not this one.
 - **Steam:** not tested with these changes (the gun has ID 03 there too).
+
+## 2026-12-25: a play log (GBA, DS)
+- **What:** `z4dd_log.txt` next to the script: settings, draws, Card Key, weapon in hand, attacks and copies, scenes, hits, deaths, wrong lists, color rows taken, errors. L + R + Down for one second
+  writes a mark and a snapshot (objects, sprite colors). Lines are written once per second, only when there are new ones. Off on Steam.
+- **Checked:** GBA J in BizHawk and the mGBA dev build, DS J in BizHawk: log and mark written, no error.
+- **Buttons:** the game's own copy (0202E914) is not updated all the time, so the mark reads the console's register. In mGBA that must be the last call of the frame (docs/emu_api.md).
+- **Not tested:** mGBA 0.10.5.

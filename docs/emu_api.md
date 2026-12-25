@@ -114,3 +114,4 @@ that project never called Core methods (only adapter read/write).
 | BizHawk DS: `emu.getsystemid()` = `NDS`; use the `ARM9 System Bus` domain; the game code is also at `0x027FFE0C` in RAM | J and US Zero Collection |
 | BizHawk DS: `joypad.setanalog` did not move the touch position in our tests; buttons work | pause menu |
 | BizHawk DS: `memory.write_u8` and `write_bytes_as_array` do not reach video memory (0x06...); `write_u16_le` and `write_u32_le` do. Reading bytes works. 5504 bytes: read 0.7 ms, write as u32 1.7 ms | sprite pictures |
+| mGBA dev build: `emu:read16(0x04000130)` (buttons, 0 = pressed) works in the frame callback, but every later call in that callback fails with "Function called from invalid context". Read it last. Other registers (0x04000128) do no harm. A failed Core method (`getKeys`) has the same effect. Guess: the read runs mGBA's own `keysRead` callbacks | probe script |

@@ -43,6 +43,10 @@ local SETTINGS = {
 
   -- The overlay's data file (OBS 瀏覽器來源), relative to this script's folder; "" = off.
   STREAM_FILE    = "overlay/z4_stream.js",
+
+  -- 遊玩紀錄, 回報問題時請附上; 按住 L+R+下 一秒 = 在紀錄裡做記號 / a log of the play for bug reports: hold
+  -- L + R + Down for one second to mark a problem in it. GBA and DS only; "" = off.
+  LOG_FILE       = "z4dd_log.txt",
 }
 
 -- Weapon pool / 卡池: put "--" in front of a line to take that weapon out.
@@ -320,8 +324,11 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
+local BUILD = "2.0 test 3"   -- shown in the log
+local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   if host == "ce" then ce_note = msg; return end
+  Log.add("%s", msg)
   if console and console.log and host == "mgba" then console:log("[Z4DD] " .. msg)
   else print("[Z4DD] " .. msg) end
 end
@@ -428,6 +435,34 @@ local DIR = script_dir()
 local function path(name)
   if name:match("^%a:[/\\]") or name:match("^[/\\]") then return name end
   return DIR .. "/" .. name
+end
+
+---------------------------------------------------------------------- log file
+-- Lines are collected and written once per second. Log.step (further down) looks at the state after each frame.
+if host ~= "ce" and SETTINGS.LOG_FILE ~= "" then
+  local lines, calls, file = {}, 0, path(SETTINGS.LOG_FILE)
+  local KEEP = 1000000                             -- bytes; a larger log becomes ..._old.txt at the next start
+  local f = io.open(file, "rb")
+  if f then
+    local size = f:seek("end")
+    f:close()
+    if size > KEEP then
+      local old = file:gsub("%.%w+$", "") .. "_old.txt"
+      os.remove(old); os.rename(file, old)
+    end
+  end
+  Log.counts = {}
+  function Log.count(name) Log.counts[name] = (Log.counts[name] or 0) + 1 end
+  function Log.add(...) lines[#lines + 1] = os.date("%H:%M:%S ") .. string.format(...) end
+  function Log.flush(now)
+    calls = calls + 1
+    if #lines == 0 or not now and calls % 60 ~= 0 then return end
+    local out = io.open(file, "a")
+    if out then out:write(table.concat(lines, "\n"), "\n"); out:close()
+    elseif not Log.failed then Log.failed = true; lines = {}; log("cannot write the log file") end
+    lines = {}
+  end
+  Log.on = true
 end
 
 ---------------------------------------------------------------------- weapon pool
@@ -1076,6 +1111,7 @@ local function copy(src, record)
   if not o then return nil end
   M.wp(o + O.UPDATE, A.NOP)
   forget_hits(o)
+  Log.count("copies")
   copies[o] = old
   return o
 end
@@ -1123,6 +1159,14 @@ local function tile_at(n) return (A.VRAM or M.rp(M.rp(A.VRAM_AT) + 0x50) + 0x400
 local function in_first(a) return A.TILES_BLADE1 and M.r32(a + O.TILE) & 0x3FF == A.TILES_BLADE1 end
 local function blade_picture(first) return M.get(tile_at(first and A.TILES_BLADE1 or A.TILES_BLADE), A.PICTURE) end
 local function row_colors(row) return (A.WSLOTS and A.WSLOTS + 64 or A.WPALETTE) + (row - 2) * 32 end
+function V.colors(row)
+  local t = {}
+  for i = 0, 28, 4 do t[#t + 1] = string.format("%08X", M.r32(row_colors(row) + i)) end
+  return table.concat(t, " ")
+end
+function V.log_row(who, row)
+  if Log.on then Log.add("color row %d taken by %s; before: %s", row, who, V.colors(row)) end
+end
 local function zero_xy() return r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y) end
 
 ------------------------------------ Homing, Triple
@@ -1160,7 +1204,7 @@ local function steer(list, trait)
       if t.triple and t.age == 2 then
         for _, d in ipairs({ -t.triple, t.triple }) do
           local o = take(a)
-          if o then twins[o] = { x = x, y = y, turn = math.rad(d), age = 2 } end
+          if o then Log.count("copies"); twins[o] = { x = x, y = y, turn = math.rad(d), age = 2 } end
         end
       end
       local dx, dy = x - t.x, y - t.y
@@ -1330,6 +1374,7 @@ end
 local function gemini_step(list, on)
   if not gemini then
     if not on then return end
+    V.log_row("Gemini", A.RED_ROW or 1)
     gemini = { frames = {}, now = 0, parts = {}, blade = S.pair[S.slot].type == 7 }
   end
   local g = gemini
@@ -1500,6 +1545,7 @@ local function orbit_step(list, on)
   if on and not orbit then
     for _, a in ipairs(list) do
       if M.r8(a + O.ID) == THROWN and M.r8(a + O.FLAGS) & 5 == 5 and M.r8(a + O.MODE) == 1 and not copies[a] then
+        Log.count("orbits")
         orbit = { o = a, age = 0, way = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 and 1 or -1 }
         copies[a] = {}
         M.wp(a + O.UPDATE, A.NOP)
@@ -1549,6 +1595,7 @@ local function shield_colors(b)
     if not used[row] then b.row = row; break end
   end
   b.row, b.moves = b.row or A.SHIELD_ROWS[1], b.moves + 1
+  V.log_row("the floating shield", b.row)
   for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, b.colors[i]) end
   M.w8(b.o + O.PALETTE, b.row); M.w8(b.o + O.PALETTE + 1, b.row)
   M.w32(b.o + O.TILE, M.r32(b.o + O.TILE) & ~0xF000 | b.row << 12)
@@ -2128,6 +2175,7 @@ local function show(w, sheets)
   M.put(tile_at(tiles), M.get(at + move, n * A.TILE_SIZE))
   hand = { o = o, sprites = sheet[p[1]] + move, age = 0, back = 0, row = free_row(), slot = S.slot, x = p[3], y = p[4], colors = {} }
   for i = 0, 28, 4 do hand.colors[i] = M.r32(colors + move + i) end
+  V.log_row("the Card Key's new weapon", hand.row)
   M.wp(o + O.SPRITES, hand.sprites)
   w16(o + O.FRAME, p[2] + (ds and p[1] == 5 and 1 or 0))
   M.w32(o + O.TILE, hand.row << 12 | 0x800 | (tiles - first))
@@ -2252,6 +2300,7 @@ end)()
 function V.step()
   if not A.WLIST then return end
   local list = objects()
+  V.list_ok = list ~= nil
   if not list then V.forget(); return end           -- wrong right now: change nothing, look again in the next frame
   -- Ours are the ones that still do nothing and are in the list; others of that kind are left over
   -- from a savestate.
@@ -2277,6 +2326,7 @@ function V.step()
   local part = M.r8(A.READY + 1)
   attack = M.r8(A.READY) == 0x03 and (part == 1 and attack_part > 1 and 1 or attack + 1) or 0
   attack_part = part
+  if attack == 1 then Log.count("attacks") end
   steer(list, trait)
   if trait.wave or trait.spin then
     for _, a in ipairs(ready_swings(list)) do
@@ -2475,6 +2525,98 @@ local function write_file(name, content)
   return true
 end
 
+-- The log: what changed since the last frame
+if Log.on then
+  local MARK_KEYS, MARK_FRAMES = 0x380, 60         -- L + R + Down
+  -- From the console (0 = pressed), not from the game, which does not look at them all the time. mGBA refuses every other call
+  -- in the same frame after this read ("Function called from invalid context"), so it must be the last one of the frame.
+  local function buttons() return ~(host == "mgba" and emu:read16(0x04000130) or r16(0x04000130)) & 0x3FF end
+  local seen, held, marks, wrong, lost = {}, 0, 0, 0, false
+  local function name(i) return S.pair[i].name .. (S.traits[i].id ~= "" and " (" .. S.traits[i].id .. ")" or "") end
+  local function place()
+    return string.format("stage %02X checkpoint %d, Zero at %d,%d, HP %d", M.r8(A.STAGE), M.r8(A.STAGE + 2),
+      r32s(A.ZOBJ + O.X) >> 8, r32s(A.ZOBJ + O.Y) >> 8, M.r8(A.ZOBJ + O.HP))
+  end
+  local function used()                            -- what the weapon did that was in the hand until now
+    local c = Log.counts
+    if c.attacks and seen.weapon then
+      Log.add("  used %s: %d attacks, %d copies, %d orbits", seen.weapon, c.attacks, c.copies or 0, c.orbits or 0)
+    end
+    Log.counts = {}
+  end
+  local function snapshot()
+    Log.add("  %s, scene %s, mode %08X, Zero mode %08X, ready %06X, clock %d", place(), S.scene, M.r32(A.GMODE), M.r32(A.ZMODE1),
+      M.r32(A.READY) & 0xFFFFFF, M.r32(A.IGT))
+    Log.add("  1: %s, 2: %s, in the hand: %d; the game has %02X%02X; %d s left", name(1), name(2), S.slot, M.r8(A.WTYPE), M.r8(A.WITEM),
+      S.remaining // 60)
+    for _, l in ipairs({ { "weapon objects", A.WLIST }, { "enemy shots", A.ELIST }, { "solids", A.SLIST } }) do
+      local out, head = {}, l[2] + O.LIST.HEAD
+      local a = M.rp(head)
+      while a ~= head and #out < 40 and (a >> 24 == 2 or a >> 24 == 3) do
+        out[#out + 1] = string.format("%02X%s@%d,%d", M.r8(a + O.ID), copies[a] and "*" or "", r32s(a + O.X) >> 8, r32s(a + O.Y) >> 8)
+        a = M.rp(a)
+      end
+      Log.add("  %s (* = ours): %s", l[1], table.concat(out, " "))
+    end
+    local on = {}
+    for i = 0, 127 do
+      local o = 0x07000000 + i * 8
+      if r16(o) & 0x300 ~= 0x200 then local row = r16(o + 4) >> 12; on[row] = (on[row] or 0) + 1 end
+    end
+    for row = 0, 15 do                             -- in the game's buffer, and on the screen
+      local t = {}
+      for i = 0, 28, 4 do t[#t + 1] = string.format("%08X", M.r32(0x05000200 + row * 32 + i)) end
+      Log.add("  colors %2d, %2d sprites: %s", row, on[row] or 0, table.concat(t, " "))
+      if row >= 1 and row <= 7 then Log.add("     buffer: %s", V.colors(row)) end
+    end
+  end
+
+  function Log.step(scene)
+    if not seen.start then
+      seen.start = true
+      local t = {}
+      for k, v in pairs(SETTINGS) do t[#t + 1] = k .. "=" .. tostring(v) end
+      table.sort(t)
+      Log.add("settings: %s", table.concat(t, " "))
+    end
+    if scene == "talk" and M.r8(A.ZMODE1) == 0x04 then scene = M.r8(A.ZMODE1 + 1) < 2 and "hit" or "death" end
+    local where = M.r8(A.STAGE) << 8 | M.r8(A.STAGE + 2)
+    if scene ~= seen.scene or where ~= seen.where then
+      local tanks = {}
+      for i = 0, 3 do tanks[i + 1] = string.format("%02X", M.r8(A.TANKS + i)) end
+      Log.add("%s: %s, sub-tanks %s", scene, place(), table.concat(tanks, " "))
+      seen.scene, seen.where = scene, where
+    end
+    if S.pair then
+      if S.rolls ~= seen.rolls or S.shuffles ~= seen.shuffles then
+        used()
+        Log.add("%s: %s / %s", S.shuffles ~= seen.shuffles and seen.shuffles and "Card Key" or "draw " .. S.rolls, name(1), name(2))
+        seen.rolls, seen.shuffles, seen.slot = S.rolls, S.shuffles, nil
+      end
+      if S.slot ~= seen.slot then
+        used()
+        Log.add("in the hand: %s", name(S.slot))
+        seen.slot, seen.weapon = S.slot, name(S.slot)
+      end
+      if (mismatch > 0) ~= lost then
+        lost = mismatch > 0
+        Log.add(lost and "weapon gone (thrown away or replaced)" or "weapon is back")
+      end
+    end
+    if V.list_ok == false then
+      wrong = wrong + 1
+      if wrong == 1 then Log.add("LIST of weapon objects looks wrong: visible traits wait"); snapshot() end
+    elseif wrong > 0 then Log.add("list is right again after %d frames", wrong); wrong = 0 end
+    if held == MARK_FRAMES then
+      marks = marks + 1
+      log("MARK " .. marks .. " (L + R + Down)")
+      snapshot()
+      Log.flush(true)
+    end
+    held = buttons() & MARK_KEYS == MARK_KEYS and held + 1 or 0      -- keep this last
+  end
+end
+
 local last_key = nil
 local function outputs_step(force)
   if not S.pair then return end
@@ -2566,14 +2708,18 @@ local function frame()
   if SETTINGS.RANDOMIZE then randomizer_step(scene) end
   extras_step(scene)
   outputs_step(false)
+  Log.step(scene)
 end
 
 local function stop()
   pcall(V.finish)
+  Log.add("script stopped")
+  Log.flush(true)
   if SETTINGS.STREAM_FILE ~= "" then write_file(SETTINGS.STREAM_FILE, stream_text(false)) end
 end
 
 local function start()
+  Log.add("==== Z4DD %s, %s, %s", BUILD, os.date("%Y-%m-%d"), host)
   if SETTINGS.RANDOMIZE then
     S.rolls, S.remaining, pending = 0, PERIOD_F, true
     roll()
@@ -2587,6 +2733,8 @@ end
 local function safe_frame()
   local ok, err = pcall(frame)
   if not ok and not warned.frame then warned.frame = true; log("error: " .. tostring(err)) end
+  Log.flush(not ok and not warned.flushed)
+  if not ok then warned.flushed = true end
   return ok
 end
 
