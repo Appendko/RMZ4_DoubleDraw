@@ -154,6 +154,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
 | `CARD_SHUFFLE` | `true` | Every thrust of the Card Key changes your other weapon ([more](docs/traits.md#card-key-shuffle)); `false` = as in the game |
 | `ANY_ATTACK` | `true` | The switches of the Teleporter Base and the vines of the Subterranean Forest react to any weapon; `false` = as in the game (empty Z-Knuckle) |
+| `FAST_SCENES` | `true` | Hold Start to run through scenes and their dialogue. Questions still wait for you. GBA only |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks after a death, after a mission and in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |

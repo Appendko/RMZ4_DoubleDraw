@@ -128,6 +128,15 @@ Found 2026-12-25 for the shuffle (findings.md), checked in the game on all three
 
 Tiles and colors of each weapon: table `PICTURES` in lua/z4dd.lua. In the last sheet the DS and Steam picture numbers are one higher.
 
+## Scenes (GBA; details in findings.md)
+
+| Address | Meaning |
+|---|---|
+| `0x02000760` | Held buttons as read (+4 newly pressed); works in scenes too |
+| `0x0202E920` | Plays a scene: +02 bit 0 on, +0C current command (8 bytes each, in ROM), +D4 frames to wait, +148 buttons pressed for Zero (0x8000 = none) |
+| `0x0202E918` | Bit 0x80: the game's own skip with Start is allowed |
+| `0x0202F388` | Message box: +02 state shown to the scene, +0C kind (1, 2; 0 = none), +0D step, +10 opening/closing, +1C this page, +20 next page |
+
 ## Switches and vines (`ANY_ATTACK`)
 Solid objects (list and slots: "Object lists" above). J addresses; GBA US is the same, DS US is 0x1D00 lower.
 

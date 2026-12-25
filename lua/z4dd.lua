@@ -30,6 +30,8 @@ local SETTINGS = {
   ANY_ATTACK     = true,  -- 轉送基地的開關和地下樹林的藤蔓: 任何武器都打得動, 不必空手 / the switches in the
                           -- Teleporter Base and the vines in the Subterranean Forest react to every weapon,
                           -- not only to the empty Z-Knuckle
+  FAST_SCENES    = true,  -- 按住 Start 快轉劇情和對話(只有GBA版) / hold Start to run through scenes and their
+                          -- dialogue (GBA only)
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
@@ -160,6 +162,11 @@ local GBA = {
     [0x3C] = 0x08C1C3E0, [0x44] = 0x1000, [0x48] = 0xE8C6, [0x4C] = 0x00120000, [0x6C] = 0x08C3C3E0, [0x70] = 0x00040011 },
   ZOBJ     = 0x02036600, -- Zero's object
   KEYS     = 0x0202E914, -- u16 held buttons (bit 6 up, 7 down)
+  PAD      = 0x02000760, -- u16 held buttons as read, in scenes too (bit 3 Start)
+  RUNNER   = 0x0202E920, -- plays a scene's list of commands: +02 bit 0 on, +0C pointer to the command, +D4 u32 frames to wait,
+                         -- +148 u16 buttons the scene presses for Zero (8000 = none)
+  MESSAGE  = 0x0202F388, -- message box: +0C 1 or 2 = open, +0D step (1 opens, 3 types, 4-5 waits for a button, 6 closes),
+                         -- +10 u16 frames of opening / closing x4, +1C pointer to this page, +20 to the next one or 0
   TILEKIND = 0x02000C68, -- pointer to the kinds of the stage's blocks (u16 each)
   CAMERA_Y = 0x02000C7C, -- s32 middle of the screen, 256 = 1 pixel
   TILES    = 0x02001290, -- u16 stage width in blocks of 16 pixels, u16, then the number of every block, row by row
@@ -2799,6 +2806,38 @@ local function find_game()
   return false
 end
 
+-- Hold Start: a scene runs faster. All its commands are still played in their order, so nothing it does is lost;
+-- only the waiting gets shorter, and each message closes on its first page. A question waits for the player.
+-- Not the waits while the scene moves Zero with buttons of its own: he would jump too early and miss the place
+-- where the scene waits for him (first stage's opening).
+function V.fast_scene()
+  if not A.RUNNER or not SETTINGS.FAST_SCENES then return end
+  if r16(A.PAD) & 8 == 0 or M.r8(A.RUNNER + 2) & 1 == 0 or M.r8(A.GMODE + 1) ~= 4 then return end
+  local wait, command, box = M.r32(A.RUNNER + 0xD4), M.r32(A.RUNNER + 0x0C), A.MESSAGE
+  local x, y = M.r32(A.ZOBJ + O.X), M.r32(A.ZOBJ + O.Y)
+  local moves = x ~= V.scene_x or y ~= V.scene_y or r16(A.RUNNER + 0x148) & 0x3FF ~= 0
+  V.scene_x, V.scene_y = x, y
+  if wait > 1 and wait < 0x10000 and not moves then M.w32(A.RUNNER + 0xD4, math.max(1, wait - 7)) end
+  if command >> 24 ~= 8 or r16(command) ~= 0x0217 then return end   -- it waits for a message
+  local kind = M.r8(box + 0x0C)
+  if kind ~= 1 and kind ~= 2 then return end
+  local text = M.r32(box + 0x1C)
+  if text >> 24 ~= 8 then return end
+  if V.asked_at ~= text then                       -- look for a question once per page
+    V.asked_at, V.asks = text, true
+    for i = 0, 4000 do
+      local c = M.r8(text + i)
+      if c == 0xF6 then break elseif c == 0xFF then V.asks = false break end
+    end
+  end
+  if V.asks then return end
+  local step, n = M.r8(box + 0x0D), r16(box + 0x10)
+  if M.r32(box + 0x20) ~= 0 then M.w32(box + 0x20, 0) end
+  if step == 1 and n < 0x38 then M.w8(box + 0x10, 0x38)
+  elseif step == 3 or step == 4 then M.w8(box + 0x0D, 5)
+  elseif step == 6 and n > 4 then M.w8(box + 0x10, 4) end
+end
+
 local function frame()
   if M.release then M.release() end     -- last frame's copy
   if not find_game() then return outputs_step(false) end
@@ -2810,6 +2849,7 @@ local function frame()
   V.rows_step()
   if SETTINGS.RANDOMIZE then randomizer_step(scene) end
   extras_step(scene)
+  V.fast_scene()
   outputs_step(false)
   Log.step(scene)
 end

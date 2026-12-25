@@ -974,3 +974,11 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **No "seen once" check found** in that code (only bit 0x40 of `0x0202E8B4`, 0 in all our states). New game, opening scene of stage 1: Start skipped it at the first viewing (free at frame 826 against 3995). The test copy had other save slots in use.
 - **Without command 1F:** 15 of the 16 base scenes (stage 11), the operator's short messages, some scenes at the end of missions.
 - **Tried:** bit 0x80 forced on during every scene with Start pressed again and again: 9 of 10 stages never got free, because the arrival itself was skipped and loaded again each time. Waits set to 0: stage 1's opening got stuck, 15 others fine.
+- **Built (`FAST_SCENES`, GBA): hold Start = the scene runs fast.** No checkpoint is needed: every command is still played. While `0x02000760` (held buttons) has Start:
+  waits (`0x0202E9F4`) lose 7 more frames per frame, never below 1; a message (`0x0202F388`: +0C 1/2 open, +0D step, +10 opening/closing, +20 next page) loses its next pages and closes.
+  Text with the byte F6 (a question) is left to the player.
+- **Full waits while Zero moves or the scene presses buttons for him** (`0x0202EA68`): else he jumped too early in stage 1's opening, missed the place the scene waits for, and it hung.
+- **Checked:** base scenes 3-15 started by hand: all ended, the longest 5662 -> 966 frames, another 4192 -> 344; with the real script 7, 9, 13, 14: same progress flags as without Start.
+  Openings of 16 stages (J) and 5 (US): same place, checkpoint and flags. mGBA dev build, `boss_low`: from the first boss's defeat to free play in the base, with results and save menu, 48 s;
+  without Start, pressing A, the first scene was not over after 100 s.
+- **Not checked:** the real scenes after 4 missions and after the second Area Zero (only scenes 9, 13, 14... started by hand), the ending, mGBA 0.10.5. DS and Steam: not built.

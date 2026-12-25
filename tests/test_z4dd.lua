@@ -1527,6 +1527,37 @@ load_mgba({ STREAM_FILE = "" })
 step(3)
 check(holding(Z4DD.state.pair[Z4DD.state.slot]), "US game code B4ZE: randomizer runs")
 
+---------------------------------------------------------------- hold Start: scenes run faster
+do
+  game_reset(); set_game("B4ZJ"); load_mgba({ STREAM_FILE = "" }); step(3)
+  local PAD, RUN, BOX, CMD, TEXT = 0x02000760, 0x0202E920, 0x0202F388, 0x08840000, 0x08870000
+  local function scene(step_no, n, text)
+    TEXT = TEXT + 0x100
+    w8(RUN + 2, 1); w32(RUN + 0x0C, CMD); w32(RUN + 0xD4, 0); w32(CMD, 0x0217)
+    w32(BOX + 0x0C, 1 | step_no << 8); w32(BOX + 0x10, n); w32(BOX + 0x1C, TEXT); w32(BOX + 0x20, TEXT + 9)
+    for i, c in ipairs(text or { 1, 2, 0xFE, 3, 0xFF }) do w8(TEXT + i - 1, c) end
+  end
+  w32(PAD, 8); scene(3, 0); step(1); w32(RUN + 0xD4, 60); scene(3, 0); w32(RUN + 0xD4, 60); step(1)
+  check(r32(RUN + 0xD4) == 53, "Start held: a wait gets shorter")
+  check(r8(BOX + 0x0D) == 5 and r32(BOX + 0x20) == 0, "Start held: the message closes, no more pages")
+  w32(RUN + 0xD4, 5); step(1); check(r32(RUN + 0xD4) == 1, "Start held: a wait never becomes 0")
+  w32(RUN + 0xD4, 60); w32(RUN + 0x148, 0x10); step(1); check(r32(RUN + 0xD4) == 60, "Start held: full waits while the scene presses buttons for Zero")
+  w32(RUN + 0x148, 0x8000); w32(0x02036654, r32(0x02036654) + 256); step(1); check(r32(RUN + 0xD4) == 60, "Start held: full waits while Zero moves")
+  step(1); check(r32(RUN + 0xD4) == 53, "Start held: shorter again when he stands")
+  scene(3, 0); w8(BOX + 0x0C, 2); step(1); check(r8(BOX + 0x0D) == 5, "Start held: the operator's kind of box, too")
+  scene(1, 4); step(1); check(r8(BOX + 0x10) == 0x38 and r8(BOX + 0x0D) == 1, "Start held: the box opens at once")
+  scene(6, 0x3C); step(1); check(r8(BOX + 0x10) == 4 and r8(BOX + 0x0D) == 6, "Start held: the box closes at once")
+  scene(4, 0, { 1, 0xFE, 0xF6, 1, 0xFF }); step(1)
+  check(r8(BOX + 0x0D) == 4 and r32(BOX + 0x20) == TEXT + 9, "Start held: a question waits for the player")
+  scene(3, 0); w32(CMD, 0x0101); step(1); check(r8(BOX + 0x0D) == 3, "Start held: other commands leave the message alone")
+  scene(3, 0); w32(RUN + 0xD4, 60); w8(RUN + 2, 0); step(1)
+  check(r32(RUN + 0xD4) == 60 and r8(BOX + 0x0D) == 3, "Start held without a scene: nothing changed")
+  scene(3, 0); w32(RUN + 0xD4, 60); w32(PAD, 1); step(1)
+  check(r32(RUN + 0xD4) == 60 and r8(BOX + 0x0D) == 3, "Start not held: the scene runs as in the game")
+  w32(PAD, 8); Z4DD.settings.FAST_SCENES = false; step(1)
+  check(r32(RUN + 0xD4) == 60 and r8(BOX + 0x0D) == 3, "FAST_SCENES = false: the scene runs as in the game")
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 print(fails == 0 and "ALL PASS" or "FAILED")
 os.exit(fails == 0 and 0 or 1)
