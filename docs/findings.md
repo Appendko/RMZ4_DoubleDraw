@@ -884,7 +884,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Damage, Steam, enemy held in place, shuffle on and off by turns:** 4 per hit, Heavy 8, the same with and without; the hit rates were alike too (the misses come from holding the enemy).
 - **Not tested:** mGBA 0.10.5; a person playing.
 
-## 2026-12-25: switches and vines react to any weapon (GBA J/US, DS J/US)
+## 2026-12-25: switches and vines react to any weapon (GBA J/US, DS J/US, Steam)
 - **Switches (Teleporter Base):** the game notes other attacks on a switch (0x08 in its hit word) but only the empty Z-Knuckle's grab (0x20000) pulls it. A pull sets +B4 and one bit in two
   lists. The script does the same after any hit. All 54 weapons pull a switch from right in front of it; most shots, bombs and rods also from further away.
 - **Vines (Subterranean Forest):** a cut stalk grows back; state 4 removes it. All weapons but the Lamp's plain light clear the six stalks (GBA J: all 54 tried; GBA US and DS: seven weapons).
@@ -896,4 +896,8 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **DS freeze, only in tests:** putting Zero from the last switch straight into the middle room freezes the game, also after four real pulls. Walking in is fine.
 - **Open:** in one DS run the corridor's door to the middle room stayed shut for the 10 seconds Zero walked against it. It opened in the next 31 full runs and in 24 tries from one savestate. Cause not known.
 - **Also checked:** nothing happens by itself in 2500 frames; setting off = as in the game; the empty Z-Knuckle still pulls switches; vines go at its first hit.
-- **Not tested:** mGBA; Steam (switches are left alone there until the first list's address is known).
+- **Steam:** the lists found the same way (real pulls with the script off). Four switches pulled with Card Key, Hive Bomb, Iron Pipe and Beam Shot: the message, then the boss, as after four
+  real pulls. Lamp and Electric Rod (Spin) pull too. Vines: Beam Shot, Spread Shot (Homing), Ice Shield, Iron Pipe, Hive Bomb and Card Key clear all six stalks, the plain Lamp none.
+  Setting off: nothing happens. Object lists right at every check, no script error, the longest step 16 ms.
+- **Small:** a hit made while the setting is off counts when it is turned on later (the mark 0x08 stays set too).
+- **Not tested:** mGBA; a person playing.

@@ -131,14 +131,14 @@ Tiles and colors of each weapon: table `PICTURES` in lua/z4dd.lua. In the last s
 ## Switches and vines (`ANY_ATTACK`)
 Solid objects (list and slots: "Object lists" above). J addresses; GBA US is the same, DS US is 0x1D00 lower.
 
-| What | GBA | DS |
-|---|---|---|
-| Hit result word of an object: 0x01 hit, 0x08 touched by an attack without effect, 0x20000 grabbed by the empty Z-Knuckle. 0x04 (touched by Zero) stays set after he left | +88 | +98 |
-| Switch: solid ID 0x45, stage 14; its number (0 up, 1 down, 2 left, 3 right) | +11 | +15 |
-| Switch: 1 = pulled now; it moves 12 pixels and stays | +B4 | +C4 |
-| Things done, one bit each, for this stage / for the save. Switch: bit 0x4A + number | `0x0202E8B4`, `0x02035880` | `0x02145260`, `0x02149EAC` |
-| Vine stalk: solid ID 0x2E, stage 6; its HP (255; cut at 249 or less) | +A4 | +B4 |
-| Vine: 0 whole, 1 in the hand, 2 burning, 3 cut (grows back), 4 gone | +10 | +14 |
+| What | GBA | DS | Steam |
+|---|---|---|---|
+| Hit result word of an object: 0x01 hit, 0x08 touched by an attack without effect, 0x20000 grabbed by the empty Z-Knuckle. 0x04 (touched by Zero) stays set after he left | +88 | +98 | +F0 |
+| Switch: solid ID 0x45, stage 14; its number (0 up, 1 down, 2 left, 3 right) | +11 | +15 | +1D |
+| Switch: 1 = pulled now; it moves 12 pixels and stays | +B4 | +C4 | +128 |
+| Things done, one bit each, for this stage / for the save. Switch: bit 0x4A + number | `0x0202E8B4`, `0x02035880` | `0x02145260`, `0x02149EAC` | `0x1423FEDDC`, `0x1425215D4` |
+| Vine stalk: solid ID 0x2E, stage 6; its HP (255; cut at 249 or less) | +A4 | +B4 | +118 |
+| Vine: 0 whole, 1 in the hand, 2 burning, 3 cut (grows back), 4 gone | +10 | +14 | +1C |
 
 Places of the switches: up 3424,120; down 3535,3000; left 304,1560; right 6655,1560; the room in the middle: 3480,1583.
 
