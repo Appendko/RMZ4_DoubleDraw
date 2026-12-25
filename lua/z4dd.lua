@@ -166,7 +166,7 @@ local GBA = {
   VRAM     = 0x06010000, TILE_SIZE = 32, -- sprite pictures, bytes per tile
   SHEETS   = { 0x088AD420, 0x088AD964, 0x088AED78, 0x088AEF88, 0x088ADEE4 }, TILES_END = 0xB8,  -- how the held weapons are put together; end of the unused tiles
   TILES_BLADE = 0x60, TILES_A = 0x30, TILES_B = 0x90, -- the blade's picture; unused tiles
-  SHADOW_ROW = 12, SHIELD_ROWS = { 3, 4, 6, 7, 1 }, -- sprite colors: dash shadow; free most of the time
+  SHADOW_ROW = 12, FREE_ROWS = { 3, 1, 7, 6, 4 }, -- sprite colors: dash shadow; rows to borrow, the first ones the game uses least
   SHIELD_TILES = 0x30,   -- where the game puts the picture of a shield without an offset
   KINDS_AT = 4,          -- the pointer in TILEKIND shifted right by 25 (ROM)
   PICTURE  = 0x30 * 32,  -- bytes: 48 tiles, a blade's or Zero's picture
@@ -229,7 +229,7 @@ local function ds_map(d)
     DRAWN = true, PARRY_ONCE = true, KINDS_AT = 1,
     VRAM = 0x06400000, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128, SHIELD_LOADS = 0x181,
     SHEETS = { 0x02243FE8, 0x02247268, 0x0225FC8C, 0x02262218, 0x0225D2D4 }, SHEETS_DS = true, TILES_END = 0x400,
-    SHADOW_ROW = 6, SHIELD_ROWS = { 9, 4, 1, 11, 14 },
+    SHADOW_ROW = 6, FREE_ROWS = { 9, 1, 14, 15, 11, 4 },
     NOP = 0x0200E8DB, FREE = 0x0200E8B9,             -- NOP: the end of FREE, only a return
     DRAW_TURNED = 0x0200AF75, DRAW_SCALED = 0x0200B375,
     NOT_SHOT = { [0x021904D4] = true, [0x02190474] = true }, THROWN_END = 0x02189FB9, SHIELD_START = 0x02186801,
@@ -267,7 +267,7 @@ local STEAM = {
   -- For the visible traits. The pictures are where the DS has them, in memory the game asks for: VRAM_AT is a pointer to its owner
   VRAM_AT = 0x142A00A40, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128,
   SHEETS_LIKE = { 0x02243FE8, 0x02247268, 0x0225FC8C, 0x02262218, 0x0225D2D4 }, TILES_END = 0x400,   -- as on the DS, but moved
-  SHADOW_ROW = 6, RED_ROW = 4,
+  SHADOW_ROW = 6,
   FLIST = 0x14251F040, FPOOL = 0x142568140, FPOOL_SIZE = 0xE8, DUST = 0x1401287D0,
   -- the pointers to its pictures (+70, +B8) are taken from an effect that is always there: DUST_LIKE, its update function
   DUST_LIKE = 0x140125780, DUST_LOOK = { [0x10] = 0x000B0505, [0x18] = 0x0001000100000001, [0x38] = 0x0000010008000000,
@@ -275,7 +275,7 @@ local STEAM = {
   PARRY_ONCE = true, ZOBJ = STEAM_ZERO, NOT_SHOT = {},
   WLIST = 0x14251EF40, ELIST = 0x14251F000, EWPOOL = 0x142566280, ESIZE = 0x148, SLIST = 0x14251F080, SPOOL = 0x142544250, SSIZE = 0x168,
   NOP = 0x140507A3B, FREE = 0x140507A10, DRAW_SCALED = 0x140506E40, DRAW_TURNED = 0x140506E40, THROWN_END = 0x14045BC20,
-  SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, SHIELD_ROWS = { 9, 4, 1, 11, 14 }, OAM = 0x14261F000,
+  SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, FREE_ROWS = { 9, 14, 15, 11, 4 }, OAM = 0x14261F000,
   -- constant data that looks like a Zero who holds shield 0-4 (+18: 0 or 1, +137: the shield, +1CA: 0 or 1, else the game crashes)
   SHIELD_OWNER = { [0] = 0x141CA04A0, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
   SHIELD_FIRST = { [0] = 0x11150000, 0x400B0000, 0x29204A49, 0x2460621F, 0x332C0000 },   -- the first two colors of each
@@ -1197,8 +1197,57 @@ function V.colors(row)
   for i = 0, 28, 4 do t[#t + 1] = string.format("%08X", M.r32(row_colors(row) + i)) end
   return table.concat(t, " ")
 end
-function V.log_row(who, row)
-  if Log.on then Log.add("color row %d taken by %s; before: %s", row, who, V.colors(row)) end
+-- Color rows are borrowed: most are loaded once, when a part of a stage starts, so whatever the script leaves there stays
+-- wrong (the Particle Beam's colors, a boss's). "colors" are 8 words with the keys 0, 4 .. 28.
+V.rows = {}                                          -- who -> its row, the game's colors, the script's colors
+V.back = {}                                          -- rows to give back in a moment: the game draws an ended object once more
+function V.take_row(who, colors, not_this)
+  local l = V.rows[who]
+  if not l then
+    for i, old in ipairs(V.back) do                  -- the one it has just given back
+      if old.who == who and old.row ~= not_this then l = table.remove(V.back, i); V.rows[who] = l; break end
+    end
+  end
+  if not l then
+    local used = { [not_this or -1] = true }
+    for _, other in pairs(V.rows) do used[other.row] = true end
+    for _, old in ipairs(V.back) do used[old.row] = true end
+    for i = 0, 127 do                                -- what is on the screen now
+      local o = (A.OAM or 0x07000000) + i * 8
+      if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
+    end
+    l = { who = who, row = A.FREE_ROWS[1], old = {}, mine = {} }
+    for _, row in ipairs(A.FREE_ROWS) do
+      if not used[row] then l.row = row; break end
+    end
+    V.rows[who] = l
+    if Log.on then Log.add("color row %d taken by %s; before: %s", l.row, who, V.colors(l.row)) end
+  end
+  for i = 0, 28, 4 do
+    local now = M.r32(row_colors(l.row) + i)
+    if now ~= l.mine[i] then l.old[i] = now end      -- also when the game has loaded new ones since
+    if now ~= colors[i] then M.w32(row_colors(l.row) + i, colors[i]) end
+    l.mine[i] = colors[i]
+  end
+  return l.row
+end
+function V.give_row(who)
+  local l = V.rows[who]
+  if not l then return end
+  V.rows[who], l.wait = nil, 3
+  V.back[#V.back + 1] = l
+end
+function V.rows_step()                               -- every frame
+  for n = #V.back, 1, -1 do
+    local l = V.back[n]
+    l.wait = l.wait - 1
+    if l.wait <= 0 then
+      table.remove(V.back, n)
+      for i = 0, 28, 4 do
+        if M.r32(row_colors(l.row) + i) == l.mine[i] then M.w32(row_colors(l.row) + i, l.old[i]) end
+      end
+    end
+  end
 end
 local function zero_xy() return r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y) end
 
@@ -1399,20 +1448,21 @@ local function gemini_record(list)
 end
 
 -- The weapon's colors as reds of the same brightness, like the dash shadow but easier to see
-local function red_colors(objs)
-  local from, to = row_colors(2), row_colors(A.RED_ROW or 1)
+local function red_row(objs)
+  local from, reds = row_colors(2), {}
   if A.WSLOTS then                                 -- Steam: the weapon's colors are in row 1 or 2
     for _, t in pairs(objs) do
       local row = t[O.PALETTE // 8 * 8] >> (O.SLOT % 8 * 8) & 0xFF
       if row == 1 or row == 2 then from = row_colors(row) end
     end
   end
-  for i = 1, 15 do
+  for i = 0, 15 do
     local v = r16(from + i * 2)
     local l = math.min(1, ((v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31)) / 310)
-    w16(to + i * 2, math.floor(14 + 17 * math.min(1, l * 1.4)) | math.floor(27 * l ^ 1.6) << 5
-      | math.floor(4 + 23 * l ^ 1.6) << 10)
+    local red = math.floor(14 + 17 * math.min(1, l * 1.4)) | math.floor(27 * l ^ 1.6) << 5 | math.floor(4 + 23 * l ^ 1.6) << 10
+    reds[i // 2 * 4] = (reds[i // 2 * 4] or 0) | red << i % 2 * 16
   end
+  return V.take_row("Gemini", reds)
 end
 
 local function set_look(o, palette)
@@ -1424,7 +1474,6 @@ end
 local function gemini_step(list, on)
   if not gemini then
     if not on then return end
-    V.log_row("Gemini", A.RED_ROW or 1)
     gemini = { frames = {}, now = 0, parts = {}, blade = S.pair[S.slot].type == 7 }
   end
   local g = gemini
@@ -1440,11 +1489,12 @@ local function gemini_step(list, on)
   end
   if not f then
     if g.body then release(g.body); g.body = nil end
+    V.give_row("Gemini")
     return
   end
   if not g.body then g.body = copy(next(f.objs)) end   -- the swing itself may be over: from its record
   if not g.body then return end
-  red_colors(f.objs)
+  local red = red_row(f.objs)
   for i, v in pairs(f.zero) do M.wp(g.body + i, moved(v, A.ZOBJ, g.body)) end
   M.w8(g.body + O.FLAGS, f.flags & 0x10 | 0x0B)     -- shown, hits nothing
   set_look(g.body, A.SHADOW_ROW)
@@ -1459,7 +1509,7 @@ local function gemini_step(list, on)
         -- not: update function, slot ID, memory of its hits
         if i ~= O.UPDATE and i ~= O.UID and (i < O.OPPONENT or i >= (O.CALLBACK and O.CALLBACK + 8 or O.OPPONENT + 0x20)) then M.wp(o + i, moved(v, a, o)) end
       end
-      set_look(o, A.RED_ROW or 1)
+      set_look(o, red)
       if f.blade then set_tile(o, A.TILES_A) end
       local defs = t[O.BODY]
       local function old(i) return t[i // O.LIST.UNIT * O.LIST.UNIT] >> i % O.LIST.UNIT * 8 & 0xFF end
@@ -1634,21 +1684,15 @@ local function shield_colors(b)
       b.colors[i] = v
     end
   end
-  local there = b.row ~= nil
-  for i = 0, 28, 4 do there = there and M.r32(row_colors(b.row) + i) == b.colors[i] end
-  if there then return end
-  local used = { [A.RED_ROW or 1] = S.traits[1].gemini }
-  for i = 0, 127 do                                -- what is on the screen now
-    local o = (A.OAM or 0x07000000) + i * 8
-    if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
+  local l, not_this = V.rows.shield, nil
+  if l then
+    local there = true
+    for i = 0, 28, 4 do there = there and M.r32(row_colors(l.row) + i) == b.colors[i] end
+    if there then return end
+    if b.moves < #A.FREE_ROWS then V.give_row("shield"); not_this = l.row end
   end
-  if b.row and b.moves < #A.SHIELD_ROWS then used[b.row] = true end
-  for _, row in ipairs(A.SHIELD_ROWS) do
-    if not used[row] then b.row = row; break end
-  end
-  b.row, b.moves = b.row or A.SHIELD_ROWS[1], b.moves + 1
-  V.log_row("the floating shield", b.row)
-  for i = 0, 28, 4 do M.w32(row_colors(b.row) + i, b.colors[i]) end
+  b.moves = b.moves + 1
+  b.row = V.take_row("shield", b.colors, not_this)
   M.w8(b.o + O.PALETTE, b.row); M.w8(b.o + O.PALETTE + 1, b.row)
   M.w32(b.o + O.TILE, M.r32(b.o + O.TILE) & ~0xF000 | b.row << 12)
 end
@@ -2078,6 +2122,7 @@ function V.forget()
   V.recoil = nil
   for o in pairs(copies) do copies[o] = nil end
   tracks, swings, waves, spin, gemini, giants, orbit, barrier = {}, {}, {}, nil, nil, {}, nil, nil
+  V.give_row("shield"); V.give_row("Gemini")
   attack, last_weapon = 0, nil
 end
 
@@ -2092,6 +2137,7 @@ local function end_copies(list, paused)             -- paused: the carpet waits 
   if barrier and live[barrier.o] then M.wp(barrier.o + O.UPDATE, A.NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
   tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
+  V.give_row("shield"); V.give_row("Gemini")
 end
 
 -- Not in play: a pause changes nothing, everything else ends the copies
@@ -2187,20 +2233,10 @@ local function alive(e) return e and M.rp(e.o + O.UPDATE) == A.NOP and M.rp(e.o 
 local function remove(e)
   if alive(e) then M.w8(e.o + O.FLAGS, 0x0A); M.wp(e.o + O.UPDATE, A.FREE) end
 end
-function V.card_forget() hand, boom, count, held, done = nil, nil, 0, 0, false end
+function V.card_forget() hand, boom, count, held, done = nil, nil, 0, 0, false; V.give_row("the Card Key's new weapon") end
 function V.card_end() remove(hand); remove(boom); V.card_forget() end
 
 local function looks_right() return M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 end
-local function free_row()                            -- colors nothing on the screen uses
-  local used = { [A.RED_ROW or 1] = S.traits[S.slot].gemini }
-  for i = 0, 127 do
-    local o = (A.OAM or 0x07000000) + i * 8
-    if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
-  end
-  for _, row in ipairs(A.SHIELD_ROWS) do if not used[row] then return row end end
-  return A.SHIELD_ROWS[1]
-end
-
 -- sheets: where the thrust's pictures are; on Steam all of them lie as on the DS, but somewhere else in memory
 local function show(w, sheets)
   remove(hand); remove(boom)
@@ -2225,12 +2261,13 @@ local function show(w, sheets)
   M.w8(o + O.FLAGS, 0x0A)                            -- not to be seen yet
   local tiles = S.traits[S.slot].gemini and A.TILES_A or math.min(A.TILES_B, A.TILES_END - n)   -- Gemini uses the others
   M.put(tile_at(tiles), M.get(at + move, n * A.TILE_SIZE))
-  hand = { o = o, sprites = sheet[p[1]] + move, age = 0, back = 0, row = free_row(), slot = S.slot, x = p[3], y = p[4], colors = {} }
+  hand = { o = o, sprites = sheet[p[1]] + move, age = 0, back = 0, slot = S.slot, x = p[3], y = p[4], colors = {} }
   for i = 0, 28, 4 do hand.colors[i] = M.r32(colors + move + i) end
-  V.log_row("the Card Key's new weapon", hand.row)
+  V.give_row("the Card Key's new weapon")
+  local row = V.take_row("the Card Key's new weapon", hand.colors)
   M.wp(o + O.SPRITES, hand.sprites)
   w16(o + O.FRAME, p[2] + (ds and p[1] == 5 and 1 or 0))
-  M.w32(o + O.TILE, hand.row << 12 | 0x800 | (tiles - first))
+  M.w32(o + O.TILE, row << 12 | 0x800 | (tiles - first))
 end
 
 local function hand_step(thrust)
@@ -2244,9 +2281,7 @@ local function hand_step(thrust)
   M.w8(o + O.MIRROR, right and 1 or 0)
   M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x100000 | (right and 0x100000 or 0))
   M.w32(o + O.X, x + (right and far or -far) * 256); M.w32(o + O.Y, y - (hand.y + UP) * 256)
-  for i = 0, 28, 4 do                                -- the game may load its own colors there
-    if M.r32(row_colors(hand.row) + i) ~= hand.colors[i] then M.w32(row_colors(hand.row) + i, hand.colors[i]) end
-  end
+  V.take_row("the Card Key's new weapon", hand.colors)   -- again: the game may load its own there
   M.w8(o + O.FLAGS, (hand.age < DELAY and 0x0A or 0x0B) | (right and 0x10 or 0))
 end
 
@@ -2297,6 +2332,7 @@ function V.card_step()
   if not thrust then count, held, done = 0, 0, false end
   if thrust and done then M.w8(thrust + O.FLAGS, M.r8(thrust + O.FLAGS) & ~1) end   -- the card is gone, its thrust still hits
   hand_step(thrust)
+  if not hand then V.give_row("the Card Key's new weapon") end
   boom_step()
 end
 end)()
@@ -2364,7 +2400,7 @@ function V.step()
   for o in pairs(waves) do if not copies[o] then waves[o] = nil end end
   if spin and not copies[spin.o] then spin = nil end
   if orbit and not copies[orbit.o] then orbit = nil end
-  if barrier and not copies[barrier.o] then V.carpet_end(); barrier = nil end
+  if barrier and not copies[barrier.o] then V.carpet_end(); barrier = nil; V.give_row("shield") end
   V.carpet_clean()
   if gemini and gemini.body and not copies[gemini.body] then gemini.body = nil end
 
@@ -2771,6 +2807,7 @@ local function frame()
   if scene ~= "jump" then S.scene = scene end
   if scene == "jump" then was_play = false end   -- next play frame re-applies at once
   tick = tick + 1
+  V.rows_step()
   if SETTINGS.RANDOMIZE then randomizer_step(scene) end
   extras_step(scene)
   outputs_step(false)

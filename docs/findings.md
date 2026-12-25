@@ -915,7 +915,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked, no fault found:** Orbit with all 54 weapons in both slots; SELECT during an attack does nothing in the game itself. Pause menu: traits go on (BizHawk 8 cases x 3; mGBA dev 5).
   Homing Rising Bomb turns to its target.
 - **mGBA dev after the fix:** Orbit (4 weapons), Triple mashed and from the Card Key, Hammer Spin after Hive Bomb.
-- **Open:** wrong colors of the beam in the last part of the Particle Beam stage (Heat Genblem). Not seen yet. Suspect: the colors that floating shields, the Card Key's new weapon and
+- **Open:** (cause found and fixed, see "color rows" below) wrong colors of the beam in the last part of the Particle Beam stage (Heat Genblem). Not seen yet. Suspect: the colors that floating shields, the Card Key's new weapon and
   Gemini write into a free color row are never put back. Stage 7 is the Artificial Sun (0.0 % on the screen), not this one.
 - **Steam:** not tested with these changes (the gun has ID 03 there too).
 
@@ -949,3 +949,19 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - Blades and rods only; not shields or the Lamp's light. The larger hit area is a copy in RAM, so the damage is doubled there and in the weapon object.
 - **GBA J:** all 17 blades and rods, enemy 24, 48 and 62 px away: every hit exactly twice the normal one, also a swing's first hit. Two bosses: the same. **DS US:** one boss, three weapons: twice or more
   (more hits through the larger reach). **Steam:** offline tests only.
+
+## 2026-12-25: color rows are borrowed now (wrong beam colors in the Particle Beam stage; GBA J/US, DS J/US)
+- **Cause:** the game loads most sprite color rows once, when a part of a stage starts, and never again. The script wrote its own colors into rows that were not on the screen at that
+  moment and left them there. Stage 03, state s03_04: row 6 = the beam, row 4 = the big boss, row 5 = scraps; one write into any of them stays until the part ends.
+  With a floating shield (row 3) and the Card Key shuffle, the script took row 4, or 6 or 7 when 4 was in use. The friend's exact moment was not replayed.
+- **Everywhere, not only stage 03:** shield + Card Key + a Gemini swing, then compare the rows. Changed for good with the old script: GBA J 71 of 71 states, GBA US 15 of 16, DS J 19 of 20, DS US 21 of 21.
+  With the new one: only what the game changes by itself with plain weapons, and DS row 1, where the game puts a shield's colors when it starts one.
+- **Which rows (98 GBA states, 320 frames of walking each):** never on the screen: 1, 2, 3, 12; 4, 6 and 7 in most stages. Row 1: the shots of 0301, 0305, 0306, 0309, 050B; Gemini left it red.
+  DS (131 states): never 2, 6, 9; row 1 once; 3 always on J; 4 in many boss rooms; 14 and 15 rarely.
+- **Now:** a row is borrowed: the first free one of FREE_ROWS (GBA 3, 1, 7, 6, 4; DS 9, 1, 14, 15, 11, 4; Steam 9, 14, 15, 11, 4), its colors are kept and come back 3 frames after the
+  end (sooner, the ended shield was black for one frame). Colors the game loads meanwhile stay. Gemini borrows only while its copies are there; on Steam it always used row 4, a boss row.
+- **Steam:** offline tests only.
+
+## 2026-12-25: the published 2.0-beta.1 in mGBA 0.10.5 (GBA J)
+- No fault: Triple (also mashed and after the pause menu), Homing, Recoil, Ice, Gemini, Spin (also after a bomb), Wave in four directions, Giant, RGB, Orbit, four shields, Card Key, sub-tanks after a death,
+  hits on the boss of stage 10, 65 s of random play at 59.5 fps with 6 draws. Lists right, no script error.

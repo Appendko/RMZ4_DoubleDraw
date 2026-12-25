@@ -745,14 +745,14 @@ do
   end
 
   -- Gemini
-  begin("0700", T.gemini); w32(TILE, 0xABCD); w32(TILE + 0x60 * 32, 0x5555); w32(Z + 0x48, 0x0400); w8(A.READY, 3)
+  begin("0700", T.gemini); w32(0x03002D24, 0x3333); w32(TILE, 0xABCD); w32(TILE + 0x60 * 32, 0x5555); w32(Z + 0x48, 0x0400); w8(A.READY, 3)
   a = spawn(); game(1); w32(TILE, 0); w32(TILE + 0x60 * 32, 0); w32(Z + 0x54, 0x30000); game(23)
   check(#ours() == 0, "Gemini: nothing before 24 frames"); game(1)
   local g = ours()
   check(#g == 2, "Gemini: a second Zero and the blade")
   check(s32(g[1] + 0x54) == 0x20000 and r8(g[1] + 10) & 4 == 0 and r32(g[1] + 0x48) & 0xF3FF == 0xC090 and r32(TILE + 0x90 * 32) == 0xABCD, "Gemini: body in the recorded place and picture")
-  check(r32(g[2] + 0x48) & 0xF3FF == 0x1030 and r32(TILE + 0x30 * 32) == 0x5555 and r8(g[2] + 0xAB) == 5 and r8(g[2] + 0x25) == 0x18, "Gemini: blade in red, half damage, behind Zero")
-  drop(a); game(26); check(#ours() == 0 and #live() == 0, "Gemini: gone with the end of the swing")
+  check(r32(g[2] + 0x48) & 0xF3FF == 0x3030 and r32(0x03002D24) ~= 0x3333 and r32(TILE + 0x30 * 32) == 0x5555 and r8(g[2] + 0xAB) == 5 and r8(g[2] + 0x25) == 0x18, "Gemini: blade in red, half damage, behind Zero")
+  drop(a); game(26); check(#ours() == 0 and #live() == 0, "Gemini: gone with the end of the swing"); game(3); check(r32(0x03002D24) == 0x3333, "Gemini: the row's old colors come back")
   begin("0312", T.gemini); a = spawn(BOX); w8(BOX + 3, 0xFF); game(25); g = ours()
   check(#g == 2 and r8(g[2] + 0xAA) == 0 and r32(g[1] + 0x48) & 0x3FF == 0x90, "Lamp with Gemini: still no damage, clear of the Lamp's picture")
 
@@ -795,16 +795,20 @@ do
   game(10); check(r32(a + 0x14) == 0x08040D9D and r8(a + 12) == 2, "Orbit: disappears after two rounds")
 
   -- Barrier: the shield is the second weapon and floats while Zero uses the first
-  begin("0311", Z4DD.normal); w32(0x08959BFC + 4, 0x1234); w16(0x07000004, 0x3000); S.pair[2] = weapon("0403"); S.traits[2] = T.barrier; game(1); a = live()[1]
+  begin("0311", Z4DD.normal); w32(0x08959BFC + 4, 0x1234); w16(0x07000004, 0x3000); w32(0x03002CE0, 0x1111); w32(0x03002CE4, 0x1112); w32(0x03002DA4, 0x7777); S.pair[2] = weapon("0403"); S.traits[2] = T.barrier; game(1); a = live()[1]
   check(#live() == 1 and r32(a + 0x14) ~= NOP and r32(a + 0x14) >> 24 == 8 and r8(a + 9) == 2, "Barrier: the game starts a shield")
   game(1); game(2); check(#ours() == 1 and r32(a + 0x54) == 0x20000 + 17 * 256 and r8(a + 10) == 0x1F and r32(a + 0xB4) == Z, "Barrier: floats in front of Zero")
   check(holding(S.pair[1]), "Barrier: Zero holds the other weapon")
-  check(r32(a + 0x48) >> 12 & 15 == 4, "Barrier: drawn with its own color row")
-  check(r32(0x03002D00 + 2 * 32 + 4) == 0x1234, "Barrier: own colors in a row that is not on the screen")
-  w32(0x03002D00 + 2 * 32 + 4, 0x4321); game(1); check(r8(a + 0x22) == 6 and r32(0x03002D00 + 4 * 32 + 4) == 0x1234, "Barrier: next row when the game takes this one")
+  check(r32(a + 0x48) >> 12 & 15 == 1, "Barrier: drawn with its own color row")
+  check(r32(0x03002CE4) == 0x1234, "Barrier: own colors in a row that is not on the screen")
+  w32(0x03002CE4, 0x4321); game(1); check(r8(a + 0x22) == 7 and r32(0x03002DA4) == 0x1234, "Barrier: next row when the game takes this one"); game(3)
+  check(r32(0x03002CE4) == 0x4321 and r32(0x03002CE0) == 0x1111, "Barrier: the game's new colors stay, its other ones come back")
   w8(Z + 10, 5); w32(Z + 0x54, 0x28000); game(1); check(r32(a + 0x54) == 0x28000 - 17 * 256 and r8(a + 10) == 0x0F, "Barrier: follows him and turns")
   w8(A.TYPEC, 1); game(20); check(holding(S.pair[1]) and S.slot == 1 and #ours() == 1, "Barrier: R does not switch to the shield")
   w8(A.WTYPE, 0); game(5); check(#ours() == 1, "Barrier: stays when the other weapon is thrown away")
+  do local keep = { S.pair[2], S.traits[2] }; S.pair[2], S.traits[2] = weapon("0506"), Z4DD.normal; S.rolls = S.rolls + 1; game(1); check(r32(0x03002DA4) == 0x1234, "Barrier: its colors stay while the game still draws it"); game(3)
+    check(r32(0x03002DA4) == 0x7777, "Barrier: the row's old colors come back when the shield is gone")
+    S.pair[2], S.traits[2] = keep[1], keep[2]; S.rolls = S.rolls + 1; game(6); a = ours()[1] end
   -- hit: 04 with 00 or 01 after it; dying: 04 with 02
   w8(A.TYPEC, 0); S.traits[1] = T.homing; Z4DD.settings.TRAIT_COLOR = true; game(5); set_pal(1, 0x1234); step(1)
   local mine = pal(1)
@@ -937,7 +941,8 @@ do
     end, c
   end
   local function things() local t, e = {}, r32(FH + 0x14); while e ~= FH + 0x14 and #t < 70 do t[#t + 1] = e; e = r32(e) end; return t end
-  local function card_begin(trait, other, t2) begin("0608", trait or Z4DD.normal); effects(64); w32(0x8948140, 0x13572468); w32(0x8948740, 0x0BCD1234); S.pair[2] = weapon(other or "0311"); S.traits[2] = t2 or Z4DD.normal; S.shuffles = 0; game(1) end
+  local function card_begin(trait, other, t2) begin("0608", trait or Z4DD.normal); effects(64); w32(0x8948140, 0x13572468); w32(0x8948740, 0x0BCD1234); S.pair[2] = weapon(other or "0311"); S.traits[2] = t2 or Z4DD.normal; S.shuffles = 0; for row = 0, 15 do if row ~= 2 then w32(0x03002CC0 + row * 32, 0x1000 + row) end end; game(1) end
+  local function rows_right() for row = 0, 15 do if row ~= 2 and r32(0x03002CC0 + row * 32) ~= 0x1000 + row then return false end end; return true end
   Z4DD.shuffle_pick = function() return weapon("0505") end
   card_begin(); local frame, c = thrust(); w8(c + 10, 0x15)
   for _ = 1, 8 do frame() end
@@ -954,13 +959,13 @@ do
   check(n == 18, "Card Key: the arm stays out 8 frames longer (" .. n .. ")")
   check(r32(e[1] + 0x14) == FREE, "Card Key: the explosion is over"); game(3)
   check(r32(e[2] + 0x14) == NOP and s32(e[2] + 0x54) < s32(Z + 0x54) + 30 * 256, "Card Key: the weapon comes back with the arm"); game(1)
-  check(r32(e[2] + 0x14) == FREE and S.shuffles == 1, "Card Key: then it is gone, one weapon for each thrust")
+  check(r32(e[2] + 0x14) == FREE and S.shuffles == 1, "Card Key: then it is gone, one weapon for each thrust"); game(3); check(rows_right(), "Card Key: the row's old colors come back")
   card_begin(T.gemini); frame = thrust(); for _ = 1, 10 do frame() end; e = things()
   check(r32(0x06010000 + 0x30 * 32) == 0x13572468, "Card Key with Gemini: another place for the picture")
   card_begin(nil, "0400", T.barrier); local rolls = S.rolls; frame = thrust(); for _ = 1, 10 do frame() end
   check(S.pair[2].id == "0505" and not S.traits[2].barrier and S.rolls == rolls, "Card Key: replaces a floating shield, not a new draw"); game(3)
   card_begin(); frame = thrust(); for _ = 1, 12 do frame() end; e = things(); w8(A.ZMODE + 1, 9); game(1); w8(A.ZMODE + 1, 0)
-  check(#e == 2 and r32(e[1] + 0x14) == FREE and r32(e[2] + 0x14) == FREE, "Card Key: dialogue ends the pictures")
+  check(#e == 2 and r32(e[1] + 0x14) == FREE and r32(e[2] + 0x14) == FREE, "Card Key: dialogue ends the pictures"); w8(A.ZMODE + 1, 9); game(3); w8(A.ZMODE + 1, 0); check(rows_right(), "Card Key: and gives the row back")
   card_begin(); effects(20); frame = thrust(); for _ = 1, 12 do frame() end; check(S.shuffles == 1 and #things() == 0, "Card Key: no pictures when the game needs its effects")
   card_begin(); S.pair[1] = weapon("0607"); frame = thrust(); for _ = 1, 9 do frame() end; check(S.shuffles == 0, "other rods do not shuffle")
   Z4DD.shuffle_pick = nil; local kinds2, same = {}, 0
@@ -1426,8 +1431,8 @@ do
     if #t == 3 then
       local z, b = t[2], t[3]; if r8(z + 0x3A) == 4 then z, b = b, z end
       check(r32(z + 0x84) & 0x3FF == 0x3CB and has(0x3CB, 0x1000) and r8(z + 0x3A) == 6 and r8(z + 0x12) & 4 == 0, "Steam: Gemini: Zero's picture in the shadow's color")
-      check(r32(b + 0x84) & 0x3FF == 0x3A0 and has(0x3A0, 0x5000) and r8(b + 0x3A) == 4 and r64(b + 0x78) == b + 0xA0 and r8(b + 0x11F) == 4, "Steam: Gemini: the weapon in red, half the damage")
-      check(r16(SLOTS + 4 * 32 + 6) & 31 > 20, "Steam: Gemini: its red colors")
+      check(r32(b + 0x84) & 0x3FF == 0x3A0 and has(0x3A0, 0x5000) and r8(b + 0x3A) == 9 and r64(b + 0x78) == b + 0xA0 and r8(b + 0x11F) == 4, "Steam: Gemini: the weapon in red, half the damage")
+      check(r16(SLOTS + 9 * 32 + 6) & 31 > 20, "Steam: Gemini: its red colors")
     end
     over_with(o); game(10); check(#all(WL) == 0 and not bad, "Steam: Gemini: gone, lists right: " .. tostring(bad))
     draw("0308", N, "0402", T.giant3); game(8); t = all(WL); local g3 = nil
