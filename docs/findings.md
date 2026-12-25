@@ -903,3 +903,18 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **mGBA (dev build, GBA J):** all four switches pulled with weapons; with the setting off nothing (tried on two). Vines: Beam Shot, Iron Pipe and Hive Bomb clear all six stalks, the plain Lamp
   none, setting off none.
 - **Not tested:** mGBA 0.10.5; a person playing.
+
+## 2026-12-25: bugs from the first play test of 2.0 (mGBA; GBA J)
+- **Traits stopped until the next scene change (GBA only):** the pool of weapon objects starts at 020379B0, not 02038110 (that is slot 8 of 24). With more than 16 objects the list looked
+  wrong and the script switched the visible traits off until the next scene. 4 times in 13500 frames of random play before, never in 27000 after, with up to 24 objects. Shots in slots 0-7
+  also got no damage, speed or element. DS has the right start (checked: 0215211C, 24 slots). Now a wrong list is only skipped for that frame.
+- **Triple after the Card Key:** slots keep the hit data of the object before, so the gun in Zero's hand (ID 03) looked like an attack and was tripled itself. Now ID 03 is never an attack.
+  All 30 shots and bombs: the same number of objects from the Card Key as from a draw.
+- **Triple with B mashed:** 02036700 stays 3 from one shot to the next, 02036701 goes back to 1. Only the first shot was tripled. Now every one (10 weapons GBA, 4 DS).
+- **Spin (Hammer) missing:** a bomb or shot of the other weapon still in the air was taken for the swing. IDs of shots and bombs now never count as a swing (Spin, Wave, Giant, Gemini).
+- **Checked, no fault found:** Orbit with all 54 weapons in both slots; SELECT during an attack does nothing in the game itself. Pause menu: traits go on (BizHawk 8 cases x 3; mGBA dev 5).
+  Homing Rising Bomb turns to its target.
+- **mGBA dev after the fix:** Orbit (4 weapons), Triple mashed and from the Card Key, Hammer Spin after Hive Bomb.
+- **Open:** wrong colors of the beam in the last part of the Particle Beam stage (Heat Genblem). Not seen yet. Suspect: the colors that floating shields, the Card Key's new weapon and
+  Gemini write into a free color row are never put back. Stage 7 is the Artificial Sun (0.0 % on the screen), not this one.
+- **Steam:** not tested with these changes (the gun has ID 03 there too).

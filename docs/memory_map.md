@@ -47,7 +47,7 @@ and add new candidates: HP `0x020366A4`, lives `0x02035910`, invincibility `0x02
 
 | Address | Meaning |
 |---|---|
-| `0x0202FE48` | List of weapon objects (+0A free slots, +10 first free, +14 first, +18 last); pool `0x02038110`, 24 slots of 0xEC |
+| `0x0202FE48` | List of weapon objects (+0A free slots, +10 first free, +14 first, +18 last); pool `0x020379B0`, 24 slots of 0xEC |
 | `0x0202FE98` | List of enemies; pool `0x03004B80`, 18 slots of 0xC4 |
 | `0x0202FEC0` | List of the enemies' shots; pool `0x03003920`, 24 slots of 0xC4 (+0x54/+0x58 position, +0x5C/+0x60 speed, +0x74 hit data) |
 | `0x0202E912` | Checkpoint. Any stage in a test: stage to `0x0202E910`, checkpoint here (0 always exists), then 0x300 to `0x0202F610` |
@@ -67,7 +67,7 @@ Zero 1-4 share one game code, so the script also checks three objects that only 
 | Game mode, 00 04 00 00 = play | 0202F610 | 02147094 |
 | Stage, 0x11 = base | 0202E910 | 021452E8 (seen: 0x11 base, 0x01 first stage, 0x0D final area) |
 | Zero's object | 02036600 | 0214E7C4 |
-| Weapon objects | 02038110, 16 x 0xEC | 0215211C, 24 x 0xFC |
+| Weapon objects | 020379B0, 24 x 0xEC | 0215211C, 24 x 0xFC |
 | Enemy objects | 03004B80, 18 x 0xC4 | 02149FF8, 18 x 0xD4 |
 | Boss objects | 0203A440 | 0214EAA8, 5 x 0xF4; first boss uses the last one, 0214EE78 |
 | Weapon colors (sprite palette 2) | 03002D00 | 020349F4 (whole sprite palette buffer 020349B4) |

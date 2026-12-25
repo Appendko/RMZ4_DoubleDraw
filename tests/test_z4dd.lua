@@ -328,7 +328,7 @@ check(Z4DD.trait_choices(weapon("0307"))[1] == T.heavy2, "Ice Buster: heavy with
 check(Z4DD.shown_power(weapon("0302"), T.heavy) == "10x4", "power: hits per shot kept")
 check(Z4DD.shown_power(weapon("030A"), T.rapid) == "2/4", "power: both parts scaled")
 check(Z4DD.shown_power(weapon("0310"), T.rapid) == "1", "power: never below 1")
-local WOBJ, EOBJ, BOSSOBJ, DEFS = 0x02038110 + 3 * 0xEC, 0x03004B80 + 5 * 0xC4, 0x0203A440, 0x08855000
+local WOBJ, EOBJ, BOSSOBJ, DEFS = 0x020379B0 + 3 * 0xEC, 0x03004B80 + 5 * 0xC4, 0x0203A440, 0x08855000
 local function use(id, trait)
   game_reset()
   S.pair = { weapon(id), weapon(id:sub(1, 2) == "07" and "0311" or "0700") }
@@ -476,7 +476,7 @@ check(colors[31] and colors[31 << 5] and colors[31 << 10] and rgb_seen > 40, "RG
 
 ---------------------------------------------------------------- visible traits (GBA)
 do
-  local H, POOL0, Z, N = 0x0202FE48, 0x02038110, 0x02036600, 24
+  local H, POOL0, Z, N = 0x0202FE48, 0x020379B0, 0x02036600, 24
   local NOP, FREE, GAMEFN, BOX = 0x080055C1, 0x080055A5, 0x08040001, 0x08855100
   local function r16(a) return r8(a) | r8(a + 1) << 8 end
   local function s32(a) local v = r32(a); return v >= 0x80000000 and v - 0x100000000 or v end
@@ -572,6 +572,9 @@ do
   check(r32(l[2] + 0x7C) == l[2] + 0x54 and r8(l[2] + 0x1C) == 2 and r32(l[2] + 0x14) == GAMEFN, "Triple: a shot of its own")
   for _ = 1, 5 do for _, o in ipairs(live()) do w32(o + 0x54, r32(o + 0x54) + 1000) end; game(1) end
   check(#live() == 3 and s32(l[3] + 0x58) == y0 + 6 * 309 and s32(l[1] + 0x58) == y0, "Triple: paths stay apart, copies make no copies")
+  begin("0311", T.triple); w8(A.READY, 3); w8(A.READY + 1, 1); game(2); w8(A.READY + 1, 3); game(30)
+  w8(A.READY + 1, 1); a = spawn(); game(1); w32(a + 0x54, r32(a + 0x54) + 1000); game(1)
+  check(#live() == 3, "Triple: also the next shot when B is mashed (the attack state never ends)")
   begin("0311", T.triple); w8(A.READY, 1); a = spawn(); game(1); w32(a + 0x54, r32(a + 0x54) + 1000); game(3)
   check(#live() == 1, "Triple: not for objects that appear without an attack")
   begin("0311", T.triple); w8(A.READY, 3); a = spawn(nil, 0x30000); game(1); w32(a + 0x54, 0x30400); game(3)
@@ -618,6 +621,28 @@ do
   -- a list that looks wrong
   begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w32(a + 4, 0); step(5)
   check(r16(H + 10) == N - 1, "wrong list: no copies")
+  w32(a + 4, H + 0x14); w8(A.READY, 1); game(1); w8(A.READY, 3); game(3)
+  check(#ours() == 1, "a list that was wrong for a moment: the traits work again at once")
+  begin("0700", T.wave); for _ = 1, 17 do spawn(0x08853BAC) end; w8(A.READY, 3); a = spawn(); game(3)
+  check(#ours() == 1, "18 of the 24 slots in use: the traits still work")
+
+  -- the slots keep old hit data: the gun in Zero's hand can look like an attack
+  begin("0311", T.triple); w8(A.READY, 3); a = spawn(); w8(a + 9, 3); game(1); w32(a + 0x54, r32(a + 0x54) + 1000); game(2)
+  check(#live() == 1, "Triple: never the gun in Zero's hand")
+  begin("0311", T.homing); a = spawn(); w8(a + 9, 3); set_hp(EOBJ, 10); w8(EOBJ + 10, 5); w32(EOBJ + 0x54, 0x20000 + 20000); w32(EOBJ + 0x58, 0x18000 - 20000)
+  game(1); w32(a + 0x54, 0x20000 + 1000); game(1); check(s32(a + 0x58) == 0x18000, "Homing: never the gun in Zero's hand"); set_hp(EOBJ, 0)
+
+  -- a bomb thrown before is still there when a blade is swung
+  for _, t in ipairs({ T.spin, T.wave }) do
+    begin("0702", t); o = spawn(); w8(o + 9, 0x0F); game(3); w8(A.READY, 3); a = spawn(); w8(a + 9, 0x15); game(2)
+    check(#ours() == 1 and r8(ours()[1] + 9) == 0x15, t.id .. ": the blade, not an old bomb")
+  end
+  begin("0702", T.giant); o = spawn(BOX); w8(o + 9, 0x0F); w8(A.READY, 3); a = spawn(BOX); w8(a + 9, 0x15); game(2)
+  check(r16(o + 0x50) == 0x100 and r16(a + 0x50) == 0x180, "giant: the blade, not an old bomb")
+  begin("0702", T.gemini); o = spawn(); w8(o + 9, 0x0F); game(30); check(#ours() == 0, "gemini: not for an old bomb")
+  begin("0702", T.heavy2); S.pair[2], S.traits[2] = weapon("0506"), Z4DD.normal; w8(A.TYPEC, 1); game(9)
+  o = spawn(); w8(o + 9, 0x23); game(2); w8(A.TYPEC, 0); game(9)
+  check(S.slot == 1 and r8(o + 0xAA) & 1 == 0, "an old bomb keeps its own trait")
 
   -- Lamp with an element
   begin("0312", T.ice2); w8(BOX + 3, 0xFF); a = spawn(BOX); w8(A.READY, 3)
@@ -1148,7 +1173,7 @@ do
   local function shot(id, trait)
     S.pair = { weapon(id), weapon(id) }; S.traits = { trait, trait }; S.remaining = 9999
     w8(a + 0x12, 0); st(40)
-    w8(a + 0x10, 1); w8(a + 0x11, 3); w64(a + 0xC8, 0x141D214B0); w8(0x141D214B0 + 3, 6)
+    w8(a + 0x10, 1); w8(a + 0x11, 0x0B); w64(a + 0xC8, 0x141D214B0); w8(0x141D214B0 + 3, 6)
     w8(a + 0x11E, 0); w32(a + 0xA8, 0x600); w32(a + 0xAC, 0); w8(a + 0x12, 1); st(1)
   end
   shot("0308", Z4DD.traits.heavy)

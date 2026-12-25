@@ -134,7 +134,7 @@ local GBA = {
   DONE     = { 0x0202E8B4, 0x02035880 }, -- two lists of things done, one bit each: this stage / the save
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
   -- Objects (Zero 3 decomp layout, checked in Zero 4: docs/findings.md)
-  WPOOL    = 0x02038110, -- weapon objects (shots, blades...), 24 slots
+  WPOOL    = 0x020379B0, -- weapon objects (shots, blades...), 24 slots
   EPOOL    = 0x03004B80, -- enemy objects, 18 slots
   BOSS     = 0x0203A440, -- boss object
   WPALETTE = 0x03002D00, -- u16 x16 colors of Zero's weapon and its shots (sprite palette 2); the game
@@ -734,6 +734,14 @@ local function clear_speed(s, a)
   end
 end
 
+-- IDs of weapon objects. Slots keep the hit data of the object before, so the data alone can make the gun in Zero's
+-- hand look like an attack. And a shot or bomb of the other weapon can still fly when a blade or rod is swung.
+local HELD_GUN = 0x03
+local FLYING = {}
+for id in ("04 05 06 07 08 0B 0F 11 12 13 14 16 17 18 1A 1B 1F 20 22 23 24 25 26 2C 2E 2F 34 35 36"):gmatch("%x+") do
+  FLYING[tonumber(id, 16)] = true
+end
+
 local function read_shots()
   local active, wtype = S.traits[S.slot], S.pair[S.slot].type
   local flies = wtype == 3 or wtype == 5
@@ -741,14 +749,14 @@ local function read_shots()
     local a = A.WPOOL + i * A.WPOOL_SIZE
     local defs = M.rp(a + O.BODY)
     clear_speed(shots[i], a)
-    if copies[a] or M.r8(a + O.KIND) ~= 1 or defs >> 24 ~= O.HITDATA or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
+    if copies[a] or M.r8(a + O.KIND) ~= 1 or M.r8(a + O.ID) == HELD_GUN or defs >> 24 ~= O.HITDATA or M.r8(defs) ~= 0 or M.r8(defs + 1) ~= 0 then
       shots[i] = nil                       -- not an attack of Zero's
     else
       -- The ID byte belongs to the slot, not to the shot: a slot that comes back to life is a new shot
       local s, live = shots[i], M.r8(a + O.FLAGS) & 1 == 1
       if not s or (live and not s.live) then s = { trait = active, wtype = wtype, arc = ARC[S.pair[S.slot].id],
         straight = STRAIGHT[S.pair[S.slot].id], start_y = O[START_Y[S.pair[S.slot].id]] }; shots[i] = s end
-      if not flies then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
+      if not flies and not FLYING[M.r8(a + O.ID)] then s.trait = active; s.wtype = wtype end   -- blades and rods keep one object
       s.live = live
       s.over = M.r8(a + O.OVERRIDE)
       local d = M.r8(a + O.DAMAGE)
@@ -994,8 +1002,7 @@ local THROWN = 0x0A                                   -- ID of a weapon thrown a
 local LIGHT = 0x2F                                    -- ID of the Lamp's light, shown every other frame
 local tracks, swings, waves, spin, gemini, giants, orbit = {}, {}, {}, nil, nil, {}, nil
 local barrier = nil
-local attack = 0                                      -- frames since the present attack started
-local broken = false                                  -- the list looked wrong: no copies until the next scene
+local attack, attack_part = 0, 0                      -- frames since the present attack started, the game's byte for its part
 local last_weapon, stopped_for = nil, 0
 
 local function w16(a, v) M.w8(a, v & 0xFF); M.w8(a + 1, v >> 8 & 0xFF) end
@@ -1102,10 +1109,13 @@ end
 
 local function is_attack(a)
   local defs = M.rp(a + O.BODY)
-  return not copies[a] and M.r8(a + O.KIND) == 1 and defs >> 24 == O.HITDATA
+  return not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.ID) ~= HELD_GUN and defs >> 24 == O.HITDATA
     and (M.r8(a + O.FLAGS) & 1 == 1 or M.r8(a + O.ID) == LIGHT)
     and not A.NOT_SHOT[defs] and M.r8(defs) == 0 and M.r8(defs + 1) == 0
 end
+
+-- With a blade or rod in use: something the other weapon threw or shot before
+local function from_before(a) return S.pair[S.slot].type >= 6 and FLYING[M.r8(a + O.ID)] end
 
 local function set_tile(o, tile) M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x3FF | tile) end
 local function tile_at(n) return (A.VRAM or M.rp(M.rp(A.VRAM_AT) + 0x50) + 0x400000) + n * A.TILE_SIZE end
@@ -1190,7 +1200,7 @@ end
 local function ready_swings(list)
   local out, seen = {}, {}
   for _, a in ipairs(list) do
-    if is_attack(a) and M.r8(a + O.FLAGS) & 4 == 4 and M.r8(a + O.MODE) == 1 then
+    if is_attack(a) and not from_before(a) and M.r8(a + O.FLAGS) & 4 == 4 and M.r8(a + O.MODE) == 1 then
       seen[a] = true
       local anim, picture, s = M.r8(a + O.ANIM), r16(a + O.FRAME), swings[a]
       if not s or s.anim ~= anim or attack == 1 then s = { anim = anim, still = 0 }; swings[a] = s end
@@ -1278,7 +1288,8 @@ local DELAY = 24
 local function gemini_record(list)
   local objs, first = nil, false
   for _, a in ipairs(list) do
-    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.ID) ~= THROWN and M.rp(a + O.UPDATE) ~= A.FREE then
+    if not copies[a] and M.r8(a + O.KIND) == 1 and M.r8(a + O.ID) ~= THROWN and not from_before(a)
+      and M.rp(a + O.UPDATE) ~= A.FREE then
       local t = {}
       for i = O.LIST.DATA, A.WPOOL_SIZE - O.LIST.UNIT, O.LIST.UNIT do t[i] = M.rp(a + i) end
       objs = objs or {}
@@ -1424,7 +1435,7 @@ local function giant_step(list, size)
     local g = giants[a]
     if g and M.r8(a + O.ID) ~= g.id then g = giant_end(a) end   -- the slot has a new object, with its own values
     -- the Lamp: only its light (the lamp itself has the last weapon's hit data in its first frame)
-    if (size and is_attack(a) and M.r8(a + O.MODE) == 1 and (not lamp or M.r8(a + O.ID) == LIGHT)) or (g and M.r8(a + O.MODE) == 1 and not copies[a]) then
+    if (size and is_attack(a) and not from_before(a) and M.r8(a + O.MODE) == 1 and (not lamp or M.r8(a + O.ID) == LIGHT)) or (g and M.r8(a + O.MODE) == 1 and not copies[a]) then
       seen[a] = true
       local defs = M.rp(a + O.BODY)
       if not g then
@@ -1968,7 +1979,7 @@ function V.forget()
   V.recoil = nil
   for o in pairs(copies) do copies[o] = nil end
   tracks, swings, waves, spin, gemini, giants, orbit, barrier = {}, {}, {}, nil, nil, {}, nil, nil
-  attack, broken, last_weapon = 0, false, nil
+  attack, last_weapon = 0, nil
 end
 
 -- End every copy, give the weapon its own look back
@@ -1999,7 +2010,6 @@ function V.wait(scene)
     if list then end_copies(list) end
     V.forget()
   end
-  broken = false
 end
 
 ------------------------------------ Card Key: the shuffle
@@ -2240,13 +2250,9 @@ end)()
 
 
 function V.step()
-  if not A.WLIST or broken then return end
+  if not A.WLIST then return end
   local list = objects()
-  if not list then
-    V.forget()
-    broken = true
-    return
-  end
+  if not list then V.forget(); return end           -- wrong right now: change nothing, look again in the next frame
   -- Ours are the ones that still do nothing and are in the list; others of that kind are left over
   -- from a savestate.
   local idle = {}
@@ -2267,7 +2273,10 @@ function V.step()
   last_weapon, stopped_for = weapon, 0
 
   local trait = S.traits[S.slot]
-  attack = M.r8(A.READY) == 0x03 and attack + 1 or 0
+  -- Mashing B: the next attack starts before the last one is over, then the second byte goes back to 1
+  local part = M.r8(A.READY + 1)
+  attack = M.r8(A.READY) == 0x03 and (part == 1 and attack_part > 1 and 1 or attack + 1) or 0
+  attack_part = part
   steer(list, trait)
   if trait.wave or trait.spin then
     for _, a in ipairs(ready_swings(list)) do
