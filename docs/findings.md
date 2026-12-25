@@ -1039,3 +1039,12 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Ending, Start held:** about 3 minutes (5 without a key); the credits keep about their own speed. It ends in the base, at the question whether to save.
 - **Not checked:** the same scenes reached by really playing 4 missions and the second Area Zero.
 - **Random play, 25 minutes, log on:** 24 places, 11 bosses, 169 draws; no bad list, no error, no crash; slowest step 141 ms, once.
+
+## Idea, not built: a real skip with our own checkpoints (2026-12-26)
+- **Question:** the game's skip loads the stage again at a checkpoint, and most scenes have none behind them (see "Skipping scenes"). Could the script provide it?
+- **Yes, scene by scene.** The checkpoint is a number in memory (GBA `0x0202E912`; `0x0202E913` replaces it unless FF). Each scene would need:
+  1. a checkpoint the stage already has, right behind the scene; else the script also has to place Zero after the load;
+  2. the mark that says the scene is over, else it starts again after the load (the endless loop of 9 of 10 stages when the skip was forced on);
+  3. everything the scene itself changes (progress, next mission, doors). A missed one could get into the player's save and show up much later.
+- **Cost:** finding and testing these for every scene, on GBA, DS and Steam. Hold Start is one rule for all scenes, and the game does its own steps.
+- **Plan:** hold Start stays the general way. If scenes still feel too slow: first try to make hold Start faster, then a real skip for single scenes. Candidates: base scenes 9, 13, 14 (15-23 s on Steam with Start held). Waiting for the user to name scenes after playing.
