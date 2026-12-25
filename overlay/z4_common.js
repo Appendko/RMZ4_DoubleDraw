@@ -2,7 +2,7 @@
 // 200 ms and keeps the last good state if a read fails. Names come from weapons.js (z4Data).
 //   window.rmState = {"active":true,"weapons":[{"id":"0301","type":3,"item":1,"name":..,
 //     "power":..,"trait":"heavy"},{..}],"slot":1,"interval":30000,"remaining":12345,"running":true,
-//     "scene":"play","rolls":3}
+//     "scene":"play","rolls":3,"shuffles":0}   (shuffles: weapons changed by the Card Key)
 (function () {
   var params = new URLSearchParams(location.search);
   var lang = (params.get('lang') || 'zh').toLowerCase().split('-')[0];
@@ -22,7 +22,7 @@
     fire:     { color: '#ff7a4d', en: 'Fire',     ja: '炎属性',     zh: '火屬性', element: 'Fire' },
     ice:      { color: '#7fd4ff', en: 'Ice',      ja: '氷属性',     zh: '冰屬性', element: 'Ice' },
     thunder:  { color: '#ffe23d', en: 'Thunder',  ja: '雷属性',     zh: '雷屬性', element: 'Thunder' },
-    // GBA only, from 2.0
+    // from 2.0
     rgb:      { color: '#ff5fa2', en: 'RGB',      ja: 'RGB',        zh: 'RGB' },
     homing:   { color: '#5cf07f', en: 'Homing',   ja: 'ホーミング', zh: '追蹤' },
     triple:   { color: '#ffa04a', en: 'Triple',   ja: 'トリプル',   zh: '三重' },

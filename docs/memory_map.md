@@ -114,6 +114,20 @@ tables and hit data listed here are at the same address, except the dust's funct
 | Weapon colors on the screen | 05000240 | 05000240: the buffer is copied to it before the script runs, so the script changes both |
 | Held buttons (u16) | 0202E914 | 021452EC |
 
+## Card Key thrust and the held weapons' pictures
+
+Found 2026-12-25 for the shuffle (findings.md), checked in the game on all three. Offsets are in the object.
+
+| What | GBA (J and US) | DS (J and US) | Steam |
+|---|---|---|---|
+| Thrust object: ID 0x30, mode 01, step (0 = 4 frames out, 1 = 5 frames) | +0C, +0D | +10, +11 | +18, +19 |
+| Its own timer; the thrust ends when it is 5 | +12 | +16 | +1E |
+| Frames left of Zero's animation picture (u16) | Zero +72 | Zero +7E | Zero +C2 |
+| Picture sheets of the held weapons (offset table and parts) | `0x088AD420`, `0x088AD964`, `0x088AED78`, `0x088AEF88`, `0x088ADEE4` | `0x02243FE8`, `0x02247268`, `0x0225FC8C`, `0x02262218`, `0x0225D2D4` | same as DS, all moved by one constant; the Card Key's thrust points to the third one |
+| Explosion: the game's common effect sheet, pictures 5, 6, 7, 10, 11, always loaded | `0x08C1C3E0`, tile word `E8C6` | `0x02270620`, tile word `889F` | tile word `889F` |
+
+Tiles and colors of each weapon: table `PICTURES` in lua/z4dd.lua. In the last sheet the DS and Steam picture numbers are one higher.
+
 ## TODO: from the original script, unverified
 
 "Use in script" says how the old script uses the address.

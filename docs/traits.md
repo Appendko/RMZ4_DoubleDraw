@@ -1,7 +1,7 @@
 # Weapon traits
 
 On by default: every draw also gives each weapon one trait, or none. The overlay shows it as a badge, with the
-changed power and element. Traits last until the next draw and are never saved.
+changed power and element. Traits last until the next draw (or until the Card Key changes the weapon) and are never saved.
 
 A weapon and its shots take the color of the trait (`TRAIT_COLOR = false` turns this off). Barrier shields and Giant
 shields keep their own colors.
@@ -70,6 +70,22 @@ Chances in percent:
 | Fire, Ice, Thunder | 10 together | 10 together | | | | 15 each |
 | RGB | | | | | | 15 |
 | No trait | 10 | 10 | 10 | 10 | 5 | 10 |
+
+### Card Key: Shuffle
+
+Not a trait: in 2.0 the Card Key always does this. (It only opens the way to a sub-tank that you already have from the
+start, so it was of little use. With `FREE_ICEWOLF_SUBTANK = false` it still opens it.)
+
+![The Card Key is thrust, explodes, and the new weapon is in Zero's hand; the overlay changes the other card](media/cardkey_en.webp)
+
+- Every thrust changes your **other** weapon. The card explodes, and Zero draws back his arm with the new weapon in his
+  hand. Press R to use it. As often as you like.
+- The new weapon gets a trait like any draw. Only a shield that would float by itself (Reflect, Barrier, Carpet, Giant)
+  comes without one.
+- The Card Key stays, and so does the countdown: the next normal draw comes when it would have come.
+- The card still hits enemies as before, and the Card Key can have a trait of its own. With Rapid the thrust is too short to
+  see the new weapon in the hand; it is changed all the same.
+- `CARD_SHUFFLE = false` turns it off.
 
 ## 1.1 and 1.2
 

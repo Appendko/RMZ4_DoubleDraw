@@ -871,3 +871,15 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   Control on DS, Reflect without the fix: it takes parts of the laser, Zero is not hurt, and the parts stay longer (gone at frame 517 instead of 400).
 - **Slow steps:** 15 more minutes of mixed play on Steam (14 places, 8 bosses, 99 draws): 55074 steps, the longest 31 ms, Cheat Engine's memory 168 to 176 MB. The 141 to 188 ms steps of
   the night did not come back; cause still not known.
+
+## 2026-12-25: Card Key shuffle (GBA J/US, DS J/US, mGBA, Steam)
+- **How it works:** the thrust (object ID 0x30) has its own timer, apart from Zero's animation. Holding both back for 8 frames keeps the arm out: 9 frames until the card explodes (4 out, 5 held),
+  5 until the new weapon is in the hand, about 5 frames with the arm out, 4 back. Only Zero's animation held: the arm stays, the thrust ends early.
+- **Pictures:** the held weapon is one picture from five sheets, the explosion is the game's own. Both are shown with the shared effect object also used for the carpet's dust.
+  Picture data is the same on GBA J and US, on DS J and US, and in 36 DS memory dumps from different stages. Steam has the DS data, moved by one constant; the script takes it from the thrust.
+- **Checked:** all 54 weapons in the hand on GBA and DS (J and US), 53 on Steam (its pool has no Gear Bomb); Gemini, Wave, Spin, Giant, Orbit cards; both directions; mashing (9 shuffles in 300 frames),
+  with Rapid, with R, with the menu opened in the middle of a thrust, leaving the stage in the middle of a thrust: the object lists stayed right. mGBA dev build: five weapons and mashing.
+- **Steam:** the same timeline frame by frame as DS. 9 minutes of random play with the Card Key in every pair: 9 places, 59 draws, no error, lists right at every check.
+  One slow step of 156 ms (all others up to 32 ms), as in the long night test; cause still not known.
+- **Damage, Steam, enemy held in place, shuffle on and off by turns:** 4 per hit, Heavy 8, the same with and without; the hit rates were alike too (the misses come from holding the enemy).
+- **Not tested:** mGBA 0.10.5; a person playing.

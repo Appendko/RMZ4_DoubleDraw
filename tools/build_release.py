@@ -5,6 +5,7 @@ Layout (z4dd.lua next to overlay/, so the script's default STREAM_FILE works):
         z4dd.lua        for the emulators
         Z4DD_Steam.CT   the same script as a Cheat Engine table (tools/build_ct.py)
         README.md, LICENSE
+        docs/           traits.md and the pictures and clips that it and the README show
         overlay/  overlay.html, cards.html, deck.html, z4_common.js, weapons.js, CREDITS.md, img/
 
 The version is read from the script header ("Z4DD 1.0 ..."). Run the offline tests first:
@@ -36,6 +37,12 @@ def main():
     build_ct.write(os.path.join(top, "Z4DD_Steam.CT"))
     for f in ("README.md", "LICENSE"):
         shutil.copy(os.path.join(ROOT, f), top)
+    pages = [os.path.join("docs", "traits.md"), "README.md"]
+    text = "".join(open(os.path.join(ROOT, p), encoding="utf-8").read() for p in pages)
+    os.makedirs(os.path.join(top, "docs", "media"))
+    shutil.copy(os.path.join(ROOT, pages[0]), os.path.join(top, "docs"))
+    for f in sorted(set(re.findall(r"\(\.?(?:docs/)?media/([\w.]+)\)", text))):
+        shutil.copy(os.path.join(ROOT, "docs", "media", f), os.path.join(top, "docs", "media"))
     for f in OVERLAY_FILES:
         shutil.copy(os.path.join(ROOT, "overlay", f), os.path.join(top, "overlay"))
     shutil.copytree(os.path.join(ROOT, "overlay", "img"), os.path.join(top, "overlay", "img"))

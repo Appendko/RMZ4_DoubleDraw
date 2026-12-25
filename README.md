@@ -13,7 +13,8 @@ The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) an
 [Chinese](docs/media/cards_zh.webp)).
 
 New in 2.0 (not released yet, still being tested): traits you can see. Shots home in, blades fly off, shields
-float in front of Zero, and one of them is a flying carpet. **[See all 18 traits](docs/traits.md)**.
+float in front of Zero, and one of them is a flying carpet. **[See all 18 traits](docs/traits.md)**. And the Card Key
+is useful now: every thrust [changes your other weapon](docs/traits.md#card-key-shuffle).
 
 New in 1.1: every drawn weapon gets a random **trait** and takes its color.
 
@@ -149,6 +150,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `PAUSE_IN_TALK` | `true` | The countdown waits in dialogue and menus |
 | `TRAITS` | `true` | Weapon traits: each drawn weapon also gets a random trait ([list](docs/traits.md)); `false` = plain weapons, as in 1.0 |
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
+| `CARD_SHUFFLE` | `true` | Every thrust of the Card Key changes your other weapon ([more](docs/traits.md#card-key-shuffle)); `false` = as in the game |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
