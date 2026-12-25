@@ -279,6 +279,8 @@ local STEAM = {
   -- For the visible traits. The pictures are where the DS has them, in memory the game asks for: VRAM_AT is a pointer to its owner
   VRAM_AT = 0x142A00A40, TILE_SIZE = 128, TILES_BLADE = 0x2B, TILES_BLADE1 = 0x13, TILES_A = 0x3A0, TILES_B = 0x3CB, PICTURE = 0x18 * 128,
   SHEETS_LIKE = { 0x02243FE8, 0x02247268, 0x0225FC8C, 0x02262218, 0x0225D2D4 }, TILES_END = 0x400,   -- as on the DS, but moved
+  -- its sheets are moved too: found from the swing's own sheet, HEAD is how the right one starts
+  BEAM = { SPRITES = 0x02233624, FRAME = 9, PICTURE = 0x022329F8, SIZE = 832, DRAW = 0x140505AB0, HEAD = { 0x00010038, 0x0102003C } }, FLYING_ZERO = true,
   SHADOW_ROW = 6,
   FLIST = 0x14251F040, FPOOL = 0x142568140, FPOOL_SIZE = 0xE8, DUST = 0x1401287D0,
   -- the pointers to its pictures (+70, +B8) are taken from an effect that is always there: DUST_LIKE, its update function
@@ -964,27 +966,28 @@ local function tint_steam(color)
     restore_colors()
     steam_color, steam_weapon, search_due = color, id, 0
     if color then for own, list in pairs(spots[id] or {}) do recolor(list, own, color) end end
-    -- RGB: the game loads the colors only with a new picture, and the Lamp's stays the same: change them on the screen too
-    if next(before) and S.traits[S.slot].rgb then
+    -- The game loads the colors only with a new picture (RGB: the Lamp's stays the same): change them on the screen too
+    if next(before) then
       for n = 1, 2 do
         local row = A.WSLOTS + n * 32 + 2
         local own = before[bytes_at(row, 30)]
-        for _, c in ipairs(own and changed or {}) do
-          if c[2] == own then writeBytes(row, { c[3]:byte(1, -1) }); break end
-        end
+        local new = own
+        for _, c in ipairs(own and changed or {}) do if c[2] == own then new = c[3]; break end end
+        if new then writeBytes(row, { new:byte(1, -1) }) end
       end
     end
   end
   if not color or M.r8(A.READY) ~= 0x03 or tick < search_due then return end   -- learn during attacks
   -- RGB: the colors on the screen can still be the last ones of ours
   if S.traits[S.slot].rgb and next(spots[id] or {}) then return end
-  local own, tried = nil, {}
+  local own, tried, row = nil, {}, nil
   for i = 0, A.WPOOL_N - 1 do
     local a = A.WPOOL + i * A.WPOOL_SIZE
     local n = M.r8(a + O.SLOT)      -- its color slot: 1 or 2 (more: colors shared with other things)
     -- ID 4 is the plain bullet, which has the buster's colors
     if M.r8(a + O.KIND) == 1 and M.r8(a + O.FLAGS) & 1 == 1 and M.r8(a + O.ID) ~= 4 and (n == 1 or n == 2) then
-      own = own or bytes_at(A.WSLOTS + n * 32 + 2, 30)
+      row = row or A.WSLOTS + n * 32 + 2
+      own = own or bytes_at(row, 30)
       if not own or is_ours(own) then return end
       local from = M.rp(a + O.SPRITES) - BACK
       -- more than one object can be live (an old one keeps its flag): try each sprite pointer
@@ -1000,6 +1003,9 @@ local function tint_steam(color)
         spots[id] = spots[id] or {}
         spots[id][own] = list
         recolor(list, own, color)
+        -- this attack has already loaded the old ones
+        local c = changed[#changed]
+        if c and c[2] == own then writeBytes(row, { c[3]:byte(1, -1) }) end
         return
       end
     end
@@ -1136,8 +1142,11 @@ local function release(o)
   if M.rp(o + O.UPDATE) ~= A.NOP then return end
   if old then
     for _, i in ipairs({ O.ANGLE, O.DRAW, O.SHAPE, O.SIZE, O.VX, O.VY, O.OVERRIDE - 2, O.ELEMENT }) do
-      i = i // O.LIST.UNIT * O.LIST.UNIT
-      M.wp(o + i, old[i] or 0)
+      local at = i // O.LIST.UNIT * O.LIST.UNIT
+      local v = old[at] or 0
+      -- The game may draw the ended object once more. In a slot it never used this is 0: the Steam game crashed there
+      if i == O.DRAW and v == 0 then v = A.BEAM.DRAW end
+      M.wp(o + at, v)
     end
   end
   M.w8(o + O.KIND, 1)                                -- all objects of this list have it
@@ -1387,7 +1396,7 @@ local function thrust(list, a)
   return angle, M.r8(a + O.FLAGS) & 0x10 ~= 0 and 1 or -1, found
 end
 local function wave_start(a, list)
-  if S.pair[S.slot].type == 7 and A.BEAM then return V.beam_start(a) end
+  if S.pair[S.slot].type == 7 and A.BEAM and V.beam_start(a) then return end
   if S.pair[S.slot].type == 6 and A.FLYING_ZERO and V.zero_start(a, list) then return end
   local o, tiles = copy_swing(a)
   if not o then return end
@@ -1566,10 +1575,19 @@ end
 -- The swing's own arc is still on the screen: the crescent comes 2 frames later (from the kept values), out from behind it
 local ARC_FRAMES, BEHIND_ARC = 3, 0x14
 V.beams = {}
-function V.beam_start(a)
-  local t = {}
+function V.beam_start(a)                             -- false: the crescent's picture is not there
+  local t, move, head = {}, 0, A.BEAM.HEAD
+  if head then
+    move = nil
+    for _, sheet in ipairs(A.SHEETS_LIKE) do
+      local d = M.rp(a + O.SPRITES) - sheet
+      if d > 0 and M.r32(A.BEAM.SPRITES + d) == head[1] and M.r32(A.BEAM.SPRITES + d + 4) == head[2] then move = d; break end
+    end
+    if not move then return false end
+  end
   for i = O.LIST.DATA, A.WPOOL_SIZE - O.LIST.UNIT, O.LIST.UNIT do t[i] = M.rp(a + i) end
-  V.beams[#V.beams + 1] = { a = a, values = t, damage = damage_of(a), wait = ARC_FRAMES, right = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 }
+  V.beams[#V.beams + 1] = { a = a, values = t, move = move, damage = damage_of(a), wait = ARC_FRAMES, right = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 }
+  return true
 end
 local function beam(b)
   local o, right = copy(b.a, b.values), b.right
@@ -1579,9 +1597,9 @@ local function beam(b)
   halve(o, b.damage)
   M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~0x10 | (right and 0x15 or 5))
   local tiles = S.traits[2].barrier and A.TILES_B or A.TILES_A       -- always the same picture
-  M.put(tile_at(tiles), M.get(B.PICTURE, B.SIZE))
+  M.put(tile_at(tiles), M.get(B.PICTURE + b.move, B.SIZE))
   local row = V.take_row("Wave", row_of(function(i) return i == 4 and mix(color, 1, 0.93) or mix(color, 1, 0.25) end))
-  M.wp(o + O.SPRITES, B.SPRITES); w16(o + O.FRAME, B.FRAME); M.wp(o + O.DRAW, B.DRAW)
+  M.wp(o + O.SPRITES, B.SPRITES + b.move); w16(o + O.FRAME, B.FRAME); M.wp(o + O.DRAW, B.DRAW)
   M.w8(o + O.PALETTE, row); M.w8(o + O.PALETTE + 1, row); M.w8(o + O.LAYER, BEHIND_ARC)
   -- the picture looks to the right by itself, Zero's own to the left
   M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x10F3FF | row << 12 | tiles | (right and 0 or 0x100000))
