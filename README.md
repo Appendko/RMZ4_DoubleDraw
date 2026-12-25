@@ -56,9 +56,9 @@ come from the wikis, so on the US game they can differ from the in-game English 
 - **No bare hands needed:** the four switches of the Teleporter Base and the vines in the Subterranean Forest react to any
   weapon, not only to the empty Z-Knuckle (`ANY_ATTACK`). Only the light of the Lamp does not cut vines.
 - **Extras** (each can be turned off; see [Settings](#settings)):
-  - refill your sub-tanks whenever you are in the base;
+  - refill your sub-tanks after a death, after a mission and in the base;
   - give the sub-tank of the Cold Sleep Facility (Ice Wolf stage);
-  - unlock all recipes; optionally all parts;
+  - unlock all recipes and all parts;
   - optional shorter weapon cooldown;
   - shorter boss invincibility after a hit (60 frames instead of the game's 90).
 
@@ -154,10 +154,10 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
 | `CARD_SHUFFLE` | `true` | Every thrust of the Card Key changes your other weapon ([more](docs/traits.md#card-key-shuffle)); `false` = as in the game |
 | `ANY_ATTACK` | `true` | The switches of the Teleporter Base and the vines of the Subterranean Forest react to any weapon; `false` = as in the game (empty Z-Knuckle) |
-| `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
+| `SUBTANK_REFILL` | `true` | Refill owned sub-tanks after a death, after a mission and in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
-| `FREE_PART` | `false` | All parts (saved) |
+| `FREE_PART` | `true` | All parts (saved) |
 | `COOLDOWN_BOOST` | `false` | Shorter weapon cooldown |
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |
 | `STREAM_FILE` | `"overlay/z4_stream.js"` | The overlay's data file, `""` = off |

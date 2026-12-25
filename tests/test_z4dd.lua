@@ -254,13 +254,34 @@ step(1)
 check(holding(pp[S.slot]) and same_pair(S.pair, pp), "after a savestate load: same pair, re-applied")
 
 -- extras
-check(r8(A.TANKS + 3) == 0x00, "Ice Wolf sub-tank given (0xFF -> 0x00)")
+check(r8(A.TANKS + 3) ~= 0xFF, "Ice Wolf sub-tank given")
 check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20, "no refill outside the base")
 w8(A.TANKS + 2, 0x05); w8(A.TANKS + 3, 0x00); w8(A.STAGE, 0x11); step(1)
 check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x20,
   "base: owned sub-tanks filled, not-owned kept")
-check(r8(A.RECIPES) == 0x4F and r8(A.RECIPES + 6) == 0x4F and r8(A.RECIPES + 7) == 0,
-  "recipes: low nibble set on 7 bytes")
+w8(0x020366A4, 16); w8(A.TANKS + 2, 5); w8(A.ZMODE + 1, 9); step(1); check(r8(A.TANKS + 2) == 0x20, "base: also during a dialogue"); w8(A.ZMODE + 1, 0)
+do   -- a new stage, a death, a savestate
+  local function use() w8(A.TANKS + 2, 5); w8(A.TANKS + 3, 0) end
+  local function tanks() return r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x20 end
+  local function die() w8(0x020366A4, 0); w8(A.ZMODE + 1, 4); step(3); igt_running = false; step(5) end
+  local function live() w8(0x020366A4, 16); w8(A.ZMODE + 1, 0); igt_running = true; step(2) end
+  use(); w8(A.STAGE, 0x08); step(1); check(tanks(), "sub-tanks: full in a new stage")
+  use(); step(50); check(r8(A.TANKS + 2) == 5, "sub-tanks: once only")
+  w8(A.ZMODE + 1, 4); step(3); w8(A.ZMODE + 1, 0); step(3); check(r8(A.TANKS + 2) == 5, "sub-tanks: not after a hit")
+  die(); check(r8(A.TANKS + 2) == 5, "sub-tanks: not while dying"); live(); check(tanks(), "sub-tanks: full after a death")
+  use(); step(20); check(r8(A.TANKS + 2) == 5, "sub-tanks: once per death")
+  die(); w8(0x020366A4, 64); w8(A.ZMODE + 1, 0); step(1); use(); step(1); use(); live()    -- the game puts the old values back while Zero appears
+  check(tanks(), "sub-tanks: full after a death, also when the game writes them again")
+  die(); w32(A.IGT, 100); live(); check(tanks(), "sub-tanks: full after a game over (the time jumps back)")
+  use(); igt_running = false; step(5); check(r8(A.TANKS + 2) == 5, "sub-tanks: not in a pause")
+  w32(A.GMODE, 0x300); w8(A.STAGE, 0x11); step(3); check(r8(A.TANKS + 2) == 5, "sub-tanks: not while the base loads")
+  w32(A.GMODE, 0x400); w8(A.ZMODE + 1, 9); step(1); check(tanks(), "sub-tanks: full in the scene after a mission, before the game saves (the time stands still)")
+  w8(A.ZMODE + 1, 0); igt_running = true; step(1)
+  use(); w32(A.IGT, 9000); w8(A.STAGE, 0x05); step(5); check(r8(A.TANKS + 2) == 5, "sub-tanks: not by a savestate from another stage")
+  w8(A.STAGE, 0x11); step(1)
+end
+check(r8(A.RECIPES) == 0xFF and r8(A.RECIPES + 6) == 0xFF and r8(A.RECIPES + 7) == 0,
+  "recipes and parts: set on 7 bytes")
 S.traits = { Z4DD.normal, Z4DD.normal }   -- (a Rapid weapon makes it 30)
 w8(A.BOSS_INV, 90); step(1)
 check(r8(A.BOSS_INV) == 60, "boss invincibility 90 -> 60")
@@ -640,6 +661,21 @@ do
   begin("060B", T.wave); w8(A.READY, 3); a = spawn(); game(2); check(#ours() == 0, "Wave: rods after 3 frames"); game(1)
   check(#ours() == 1 and r32(ours()[1] + 0x48) & 0x3FF == 0x60, "Wave: rods keep their picture")
   w8(A.TYPEC, 1); game(9); check(#ours() == 0 and #live() == 1, "a swap ends the copies"); w8(A.TYPEC, 0)
+
+  -- rods are thrust forward, up, up or down at an angle: Wave flies that way
+  for _, d in ipairs({ { 0x00, 0x10, 1280, 0 }, { 0x40, 0x10, 0, -1280 }, { 0x20, 0x10, 905, -905 }, { 0xE0, 0x10, 905, 905 }, { 0x20, 0, -905, -905 }, { 0x40, 0, 0, -1280 } }) do
+    begin("0604", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 0x24, d[1]); w8(a + 10, 0x45 | d[2])
+    local tip = spawn(); w8(tip + 0x24, 0x52); w8(tip + 10, 5)        -- its spark has no direction of its own
+    if d[1] == 0x20 then w8(a + 10, r8(a + 10) & ~4 | 0x40); w32(a + 0x74, 0) end     -- (some rods: the first part hits nothing)
+    if d[1] == 0x20 then local e = spawn(); w8(e + 10, 5) end
+    game(3); local g = ours(); check(#g == 2, "Wave: rod and spark")
+    local x, y = {}, {}; for i, c in ipairs(g) do x[i], y[i] = s32(c + 0x54), s32(c + 0x58) end
+    game(2); for i, c in ipairs(g) do
+      check(math.abs(s32(c + 0x54) - x[i] - 2 * d[3]) < 4 and math.abs(s32(c + 0x58) - y[i] - 2 * d[4]) < 4, string.format("Wave: rod at angle %02X, part %d", d[1], i))
+    end
+  end
+  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 0x24, 0x40); game(2); o = ours()[1]; x = r32(o + 0x54); game(1)
+  check(math.abs(r32(o + 0x54) - x) == 1280, "Wave: blades always forward")
 
   -- the slot gets its old values back
   begin("060B", T.wave); w8(A.READY, 3); w8(slot(1) + 0xAB, 0x77); a = spawn(); game(3); o = ours()[1]; check(o == slot(1), "the first free slot is taken")
@@ -1085,7 +1121,7 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   D.step(3)
   check(D.holding(S.pair[1]), code .. ": weapon written")
   check(r8(Z + 0xD1) == S.pair[1].type and r8(Z + 0xEF) == 2 and r8(Z + 0xF6) == 0xFF, code .. ": sub weapon, attack C, ammo")
-  check(r8(Z + 0xCF) == 0 and r8(D.RECIPES) == 0x0F, code .. ": free sub-tank and recipes")
+  check(r8(Z + 0xCF) == 0 and r8(D.RECIPES) == 0xFF, code .. ": free sub-tank and recipes")
   S.traits = { Z4DD.normal, Z4DD.normal }          -- R does not switch to a floating shield
   w8(Z + 0xF0, 1); D.step(10)
   check(S.slot == 2 and D.holding(S.pair[2]), code .. ": R switches")
@@ -1210,7 +1246,7 @@ do
   st(3)
   check(holding(S.pair[1]) and r8(Z + 0x135) == S.pair[1].type and r8(Z + 0x15A) == 0xFF, "Steam: weapon, sub weapon, ammo")
   check(wrote[Z + 0x134] == 4, "Steam: weapon type and item in one write")
-  check(r8(0x142521654) == 0x0F and r8(Z + 0x133) == 0 and r8(Z + 0x130) == 5, "Steam: recipes, free sub-tank, no refill in a stage")
+  check(r8(0x142521654) == 0xFF and r8(Z + 0x133) == 0 and r8(Z + 0x130) == 5, "Steam: recipes, free sub-tank, no refill in a stage")
   check(weapon("0505") == nil and #Z4DD.pool == 53, "Steam: Gear Bomb left out")
   S.pair, S.traits = { weapon("0308"), weapon("0700") }, { Z4DD.normal, Z4DD.normal }; S.remaining = 9999; st(1)
   w8(Z + 0x154, 1); st(10); check(S.slot == 2 and holding(S.pair[2]), "Steam: R switches")

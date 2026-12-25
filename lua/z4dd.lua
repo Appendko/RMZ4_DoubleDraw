@@ -33,10 +33,11 @@ local SETTINGS = {
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
-  SUBTANK_REFILL = true,  -- 回到基地自動補滿E罐 / refill owned sub-tanks in the base
+  SUBTANK_REFILL = true,  -- 死亡後、任務結束後(進入新關卡)和在基地時自動補滿E罐 / refill owned sub-tanks after a
+                          -- death, after a mission (in the next stage) and in the base
   FREE_ICEWOLF_SUBTANK = true, -- 送冰狼關(凍眠設施)E罐 / give the Cold Sleep Facility sub-tank
   FREE_RECIPE    = true,  -- 全配方 / all recipes
-  FREE_PART      = false, -- 全晶片 / all parts
+  FREE_PART      = true,  -- 全晶片 / all parts
   COOLDOWN_BOOST = false, -- 武器冷卻縮短 / shorter weapon cooldown
   BOSS_INVINCIBILITY = 60, -- Boss受傷後無敵幀數(原本90), 0 = 不改 / boss invincibility frames
                            -- after a hit (game: 90), 0 = leave alone
@@ -324,7 +325,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0 test 4"   -- shown in the log
+local BUILD = "2.0 test 5"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   if host == "ce" then ce_note = msg; return end
@@ -1308,7 +1309,22 @@ local function copy_swing(a)
 end
 
 local WAVE_SPEED, WAVE_FRAMES = 5 * 256, 36
-local function wave_start(a)
+-- A rod's own part (flag 0x40) knows the angle of the thrust: 00 forward, 40 up, 20 between, E0 forward and down.
+-- Its other parts have other angles, and some do not know left from right.
+local function thrust(list, a)
+  local angle = 0
+  if S.pair[S.slot].type == 6 then
+    for _, part in ipairs(list) do
+      if not copies[part] and M.r8(part + O.KIND) == 1 and M.r8(part + O.ID) ~= HELD_GUN and not from_before(part)
+        and M.rp(part + O.UPDATE) ~= A.FREE and M.r8(part + O.FLAGS) & 0x41 == 0x41 then
+        a, angle = part, M.r8(part + O.ANGLE) * math.pi / 128
+        break
+      end
+    end
+  end
+  return angle, M.r8(a + O.FLAGS) & 0x10 ~= 0 and 1 or -1
+end
+local function wave_start(a, list)
   local o, tiles = copy_swing(a)
   if not o then return end
   if tiles then
@@ -1316,7 +1332,8 @@ local function wave_start(a)
       if w.tiles == tiles then release(other); waves[other] = nil end
     end
   end
-  waves[o] = { tiles = tiles, age = 0, speed = M.r8(o + O.FLAGS) & 0x10 ~= 0 and WAVE_SPEED or -WAVE_SPEED }
+  local angle, way = thrust(list, a)
+  waves[o] = { tiles = tiles, age = 0, vx = round(way * WAVE_SPEED * math.cos(angle)), vy = round(-WAVE_SPEED * math.sin(angle)) }
 end
 local function wave_step()
   for o, w in pairs(waves) do
@@ -1325,7 +1342,8 @@ local function wave_step()
     if w.age > WAVE_FRAMES or M.rp(o + O.OPPONENT) ~= 0 or M.r32(o + O.STATUS) ~= 0 then
       release(o); waves[o] = nil
     else
-      M.w32(o + O.X, r32s(o + O.X) + w.speed)
+      M.w32(o + O.X, r32s(o + O.X) + w.vx)
+      if w.vy ~= 0 then M.w32(o + O.Y, r32s(o + O.Y) + w.vy) end
     end
   end
 end
@@ -2362,7 +2380,7 @@ function V.step()
   steer(list, trait)
   if trait.wave or trait.spin then
     for _, a in ipairs(ready_swings(list)) do
-      if trait.wave then wave_start(a) else spin_start(a) end
+      if trait.wave then wave_start(a, list) else spin_start(a) end
     end
   end
   V.copy_hits(list)
@@ -2497,17 +2515,29 @@ local function randomizer_step(scene)
   if SETTINGS.ANY_ATTACK then V.any_attack() end
 end
 
+local refill, tank_stage = false, nil               -- the sub-tanks are to be filled; the last stage
 local function extras_step(scene)
-  if scene ~= "play" then return end
-  if SETTINGS.FREE_ICEWOLF_SUBTANK then
-    local a = A.TANKS + ICEWOLF_TANK - 1
-    if M.r8(a) == NOT_OWNED then M.w8(a, 0x00) end
+  local stage = M.r8(A.STAGE)
+  if scene == "jump" then tank_stage = nil         -- a savestate, or the save after a game over
+  else
+    if tank_stage and stage ~= tank_stage then refill = true end
+    tank_stage = stage
   end
-  if SETTINGS.SUBTANK_REFILL and M.r8(A.STAGE) == BASE_STAGE then
+  local dying = M.r8(A.ZMODE1) == 0x04 and M.r8(A.ZOBJ + O.HP) == 0
+  if dying then refill = true end
+  -- Not only in play: after a mission comes a scene in the base with the time stopped, then the game's menu to save.
+  local ready = scene ~= "jump" and M.r32(A.GMODE) == GMODE_PLAY and not dying
+  if SETTINGS.SUBTANK_REFILL and ready and (refill or stage == BASE_STAGE) then
+    if scene == "play" then refill = false end     -- the game writes the old values again just before
     for i = 0, 3 do
       local v = M.r8(A.TANKS + i)
       if v ~= NOT_OWNED and v ~= TANK_FULL then M.w8(A.TANKS + i, TANK_FULL) end
     end
+  end
+  if scene ~= "play" then return end
+  if SETTINGS.FREE_ICEWOLF_SUBTANK then
+    local a = A.TANKS + ICEWOLF_TANK - 1
+    if M.r8(a) == NOT_OWNED then M.w8(a, 0x00) end
   end
   local mask = (SETTINGS.FREE_RECIPE and 0x0F or 0) | (SETTINGS.FREE_PART and 0xF0 or 0)
   if mask ~= 0 then

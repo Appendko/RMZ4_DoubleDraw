@@ -934,3 +934,13 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **How a hit is seen:** the boss's timer goes up while a copy has status bit 4. The copy's "opponent" is no use: it holds the last thing touched, often another part of the boss.
 - **Out of the hammer's reach** only the copy hits (halved, and these two bosses halve again: 10 -> 2).
 - DS: one boss, never below "no trait". Steam: offline tests only.
+
+## 2026-12-25: sub-tanks after deaths and missions, Wave of the rods (GBA J, DS J/US)
+- **Sub-tanks "sometimes" not refilled:** after a mission the game loads the base (stage 11) with a scene in which the in-game time stands still, then opens a menu (mode 05, not looked at; probably to save).
+  The script refilled only while the time ran. It also never refilled after a death: the game keeps the used tanks.
+- **Now:** a death or a new stage number asks for a refill; it is done as soon as the game mode is 0400 again, and every frame until Zero is in control (one frame after a respawn the game
+  writes the old values back). A savestate from another stage does not count as a new stage. Seen: deaths on GBA and DS, the first boss to the base in mGBA (GBA). Game over: the game loads the saved tanks (full in this save).
+- **All parts** are on by default (user's wish); they go into the save, as the recipes.
+- **Wave, rods:** the part with flag 0x40 has the angle of the thrust at +24: 00 forward, 40 up, 20 between, E0 forward and down. The waves fly that way now, all 12 rods on GBA, 3 on DS.
+  The Electric Nail's spark has no left or right of its own and flew backwards before.
+- **Steam:** offline tests only.
