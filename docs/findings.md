@@ -944,3 +944,8 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Wave, rods:** the part with flag 0x40 has the angle of the thrust at +24: 00 forward, 40 up, 20 between, E0 forward and down. The waves fly that way now, all 12 rods on GBA, 3 on DS.
   The Electric Nail's spark has no left or right of its own and flew backwards before.
 - **Steam:** offline tests only.
+
+## 2026-12-25: Giant does 2x damage (user's wish; it is rare, 5%)
+- Blades and rods only; not shields or the Lamp's light. The larger hit area is a copy in RAM, so the damage is doubled there and in the weapon object.
+- **GBA J:** all 17 blades and rods, enemy 24, 48 and 62 px away: every hit exactly twice the normal one, also a swing's first hit. Two bosses: the same. **DS US:** one boss, three weapons: twice or more
+  (more hits through the larger reach). **Steam:** offline tests only.

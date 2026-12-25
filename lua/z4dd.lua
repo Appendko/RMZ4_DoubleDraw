@@ -325,7 +325,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0 test 5"   -- shown in the log
+local BUILD = "2.0 test 6"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   if host == "ce" then ce_note = msg; return end
@@ -528,7 +528,7 @@ local TRAITS = {
   wave     = { id = "wave",     color = { 0.20, 0.95, 0.85 }, wave = true },
   gemini   = { id = "gemini",   color = { 1.00, 0.35, 0.40 }, gemini = true },
   spin     = { id = "spin",     color = { 0.75, 1.00, 0.25 }, spin = true },
-  giant    = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 1.5 },
+  giant    = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 1.5, damage = 2 },
   giant2   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, giant = 2 },   -- Lamp; larger parts would be cut off
   orbit    = { id = "orbit",    color = { 0.50, 0.58, 1.00 }, orbit = true },
   -- Shields that float in front of Zero. tint: in the trait's color, others keep their own
@@ -1535,7 +1535,8 @@ local function giant_step(list, size)
       local defs = M.rp(a + O.BODY)
       if not g then
         g = { draw = M.rp(a + O.DRAW), shape = M.r32(a + O.SHAPE), b = M.r8(a + O.FLAGS2), defs = defs,
-              sprites = M.rp(a + O.SPRITES), age = 0, id = M.r8(a + O.ID) }
+              sprites = M.rp(a + O.SPRITES), age = 0, id = M.r8(a + O.ID),
+              damage = S.traits[S.slot].damage or 1 }
         g.boxes = copy(a)
         if not g.boxes then return end
         M.w8(g.boxes + O.FLAGS, 0)
@@ -1563,6 +1564,7 @@ local function giant_step(list, size)
             w16(to + b * 24 + i, math.max(-32768, math.min(32767, math.floor(s16(defs + b * 24 + i) * size))))
           end
         end
+        if not no_damage(M.r8(defs + 3)) then M.w8(to + 3, math.min(0xFE, scale(M.r8(defs + 3), g.damage))) end
         if not blade then M.wp(a + O.BODY, to)
         else
           g.hitter = g.hitter or copy(a)

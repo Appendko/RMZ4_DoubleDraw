@@ -760,7 +760,8 @@ do
   begin("060B", T.giant); w8(A.READY, 3); a = spawn(BOX); game(1)
   local b = r32(a + 0x74)
   check(r16(a + 0x50) == 0x180 and r32(a + 0x38) == 0x08002E69 and r8(a + 10) & 0x40 ~= 0, "Giant: drawn 1.5 times as large")
-  check(b >> 24 == 2 and r8(b + 3) == 9 and r16(b + 16) == 0x1800 and r16(b + 18) == 0xE800 and r16(b + 24 + 22) == 0x2401, "Giant: every hit box 1.5 times as large, full damage")
+  check(b >> 24 == 2 and r8(b + 3) == 18 and r16(b + 16) == 0x1800 and r16(b + 18) == 0xE800 and r16(b + 24 + 22) == 0x2401, "Giant: every hit box 1.5 times as large, twice the damage")
+  check(r8(a + 0xAB) == 18 and r8(a + 0xAA) & 1 == 1 and Z4DD.shown_power(weapon("060B"), T.giant) == "20", "Giant: twice the damage, also on the card")
   game(2); check(r32(a + 0x74) == b and #ours() == 1, "Giant: stays")
   w8(a + 12, 2); game(2); check(r16(a + 0x50) == 0x100 and r32(a + 0x74) == BOX and #ours() == 0, "Giant: the slot is as before afterwards")
   -- the game puts a new object (here: the held lamp) into the slot between two looks of the script
@@ -773,6 +774,7 @@ do
   begin("0700", T.giant); w8(A.READY, 3); a = spawn(BOX); w8(a + 0x24, 7); game(1)
   check(r32(a + 0x74) == BOX and r8(a + 0x24) == 0 and #ours() == 2, "Giant: blades keep their data, a second object hits")
   g = ours()[2]; check(r8(g + 10) & 5 == 4 and r32(g + 0x74) >> 24 == 2, "Giant: ...which is not seen")
+  check(r8(r32(g + 0x74) + 3) == 18 and (r8(g + 0xAA) & 1 == 0 or r8(g + 0xAB) == 18), "Giant: ...and hits twice as hard")
   drop(a); game(2); check(#live() == 0, "Giant: all gone")
 
   begin("0312", T.giant2); w8(BOX + 3, 0xFF); a = spawn(BOX); w8(a + 9, 0x2F); w32(a + 0x3C, 0x08856000); w8(A.READY, 3)
@@ -1417,7 +1419,7 @@ do
     draw("0701", T.giant, "0308", N); o = swing(7); game(4)
     check(r64(o + 0x68) == 0x140506E40 and r16(o + 0x8C) == 384 and r16(o + 0x8E) == 384 and r32(o + 0x80) == 0x1300, "Steam: Giant: drawn larger")
     local big = nil; for _, x in ipairs(all(WL)) do local d = r64(x + 0xC8); if x ~= o and d ~= DEFS then big = d end end
-    check(big and r32(big) == 0x08010000 and r16(big + 20) == 0x3000 and r16(big + 16) == 0x1800, "Steam: Giant: larger hit area")
+    check(big and r32(big) == 0x10010000 and r16(big + 20) == 0x3000 and r16(big + 16) == 0x1800, "Steam: Giant: larger hit area")
     w8(o + 0x18, 2); game(2); check(r64(o + 0x68) == 0x140505AB0 and r32(o + 0x80) == 0x1000, "Steam: Giant: the slot as it was"); over_with(o); check(#all(WL) == 0, "Steam: Giant: gone")
     draw("0701", T.gemini, "0308", N); w32(SLOTS + 32 + 4, 0x7FFF0010); o = swing(8); game(27); t = all(WL)
     check(#t == 3, "Steam: Gemini: Zero and the weapon again (" .. #t .. ")")

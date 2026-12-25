@@ -28,7 +28,7 @@ One weapon for each of the 18 traits, recorded on GBA.
 | Wave | A copy of the blade flies forward, a rod's in the direction of the thrust, and disappears at its first hit; half damage |
 | Gemini | A second Zero repeats your swing a moment later, where you did it; half damage. Lamp: the light only |
 | Spin | A copy of the blade turns once around Zero; half damage |
-| Giant | The swing and its reach are 1.5 times as large; shields and the Lamp's light are 2 times as large |
+| Giant | The swing and its reach are 1.5 times as large, with 2x damage; shields and the Lamp's light are 2 times as large, without more damage |
 | Reflect | The shield turns enemy shots around, and they hurt enemies. Big beams are only blocked. The wall turrets' lasers go through every shield, as in the original game |
 | Recoil | A parry: just as you raise the shield (B, the first 10 frames), it does 8 damage to what touches it and pushes it away. Holding it only blocks. Bosses are not pushed |
 | Barrier | The shield blocks what comes from the front |
