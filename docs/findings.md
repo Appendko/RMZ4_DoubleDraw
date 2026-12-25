@@ -883,3 +883,17 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   One slow step of 156 ms (all others up to 32 ms), as in the long night test; cause still not known.
 - **Damage, Steam, enemy held in place, shuffle on and off by turns:** 4 per hit, Heavy 8, the same with and without; the hit rates were alike too (the misses come from holding the enemy).
 - **Not tested:** mGBA 0.10.5; a person playing.
+
+## 2026-12-25: switches and vines react to any weapon (GBA J/US, DS J/US)
+- **Switches (Teleporter Base):** the game notes other attacks on a switch (0x08 in its hit word) but only the empty Z-Knuckle's grab (0x20000) pulls it. A pull sets +B4 and one bit in two
+  lists. The script does the same after any hit. All 54 weapons pull a switch from right in front of it; most shots, bombs and rods also from further away.
+- **Vines (Subterranean Forest):** a cut stalk grows back; state 4 removes it. All weapons but the Lamp's plain light clear the six stalks (GBA J: all 54 tried; GBA US and DS: seven weapons).
+- **Right in front of them** many attacks start behind the target and miss. So attacking within 44 pixels, looking at it, counts as a hit. First idea, the mark "touched by Zero" (0x04), was
+  wrong: it stays set after Zero has left.
+- **Same as real pulls:** four switches pulled with weapons, or by the empty Z-Knuckle with the setting off: the same bits, and the same scene in the middle room (GBA J, a finished mission: back to the base).
+  In a running mission (GBA US, DS J and US) the operator's message comes, then WARNING and the boss. With three switches nothing happens (GBA US).
+- **DS, first list:** a guess (stage ID - 0x5C, as on GBA) was wrong, the script wrote a byte elsewhere and no boss came. Comparing the memory before and after real pulls gave the right address.
+- **DS freeze, only in tests:** putting Zero from the last switch straight into the middle room freezes the game, also after four real pulls. Walking in is fine.
+- **Open:** in one DS run the corridor's door to the middle room stayed shut for the 10 seconds Zero walked against it. It opened in the next 31 full runs and in 24 tries from one savestate. Cause not known.
+- **Also checked:** nothing happens by itself in 2500 frames; setting off = as in the game; the empty Z-Knuckle still pulls switches; vines go at its first hit.
+- **Not tested:** mGBA; Steam (switches are left alone there until the first list's address is known).

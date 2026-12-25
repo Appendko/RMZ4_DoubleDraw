@@ -27,6 +27,9 @@ local SETTINGS = {
   TRAIT_COLOR    = true,  -- 有特性的武器會變色 / a weapon with a trait gets the trait's color in the game
 
   CARD_SHUFFLE   = true,  -- 磁卡鑰匙: 每刺一次就換掉另一把武器 / every thrust of the Card Key changes the other weapon
+  ANY_ATTACK     = true,  -- 轉送基地的開關和地下樹林的藤蔓: 任何武器都打得動, 不必空手 / the switches in the
+                          -- Teleporter Base and the vines in the Subterranean Forest react to every weapon,
+                          -- not only to the empty Z-Knuckle
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
@@ -128,6 +131,7 @@ local GBA = {
   READY    = 0x02036700, -- u8 x3 weapon action state ("ready" bytes)
   TANKS    = 0x020366BC, -- u8 x4 sub-tanks; 0xFF = not owned, 0x20 = full
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
+  DONE     = { 0x0202E8B4, 0x02035880 }, -- two lists of things done, one bit each: this stage / the save
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
   -- Objects (Zero 3 decomp layout, checked in Zero 4: docs/findings.md)
   WPOOL    = 0x02038110, -- weapon objects (shots, blades...), 24 slots
@@ -203,6 +207,7 @@ local function ds_map(d)
     TANKS = zero + 0xCC, WTYPE = zero + 0xD0, WSUB = zero + 0xD1, WITEM = zero + 0xD3,
     ATTACK = zero + 0xEF, TYPEC = zero + 0xF0, AMMO = zero + 0xF6, WDISP = zero + 0x10A, LOADED = zero + 0x108,
     READY = zero + 0x110, RECIPES = 0x02149F2C - d,
+    DONE = { 0x02145260 - d, 0x02149EAC - d },
     WPOOL = 0x0215211C - d, WPOOL_N = 24, WPOOL_SIZE = 0xFC,
     EPOOL = 0x02149FF8 - d, EPOOL_N = 18, EPOOL_SIZE = 0xD4,
     BOSS = 0x0214EE78 - d, BOSS_INV = 0x0214EE78 - d + 0xA4,
@@ -1791,6 +1796,7 @@ local function free_at(x, y, reach, thin)           -- the row y, from x - reach
 end
 
 local function solids() return chain(A.SLIST, A.SPOOL, A.SSIZE or A.EPOOL_SIZE, SOLID_N, true) end
+V.solids = solids
 local function ours(a) return M.rp(a + O.UPDATE) == A.NOP and M.r8(a + O.ID) == SOLID_ID end
 
 local function new_floor(x, y)
@@ -2185,6 +2191,53 @@ end
 end)()
 
 
+------------------------------------ Switches and vines: any attack works
+-- The game wants the empty Z-Knuckle there. A switch notices other attacks but does nothing; a vine has to be cut and
+-- then grows back for two seconds. So do what the game does after a pull. An attack made right against them starts
+-- behind them and hits nothing: attacking them from this close counts as well. (The game's own mark for "touches Zero",
+-- 0x04 in the hit word, stays set after he left: no use here.)
+;(function()
+local FOREST, TELEPORTER = 0x06, 0x0E                -- the stages
+local SWITCH, VINE = 0x45, 0x2E                      -- the objects' IDs
+local TOUCHED, PULLED = 0x08, 0x20000                -- how it was hit: by an attack without effect, by the empty Z-Knuckle
+local CLOSE_X, CLOSE_Y = 44 * 256, 40 * 256          -- walking into one leaves 9-17 pixels; from 40 on, the attacks hit
+local WHOLE, GONE = 0xFF, 4                          -- a vine's HP at first, its last state
+local SWITCH_BIT = 0x4A                              -- the first switch's bit in the two lists of things done
+
+function V.any_attack()
+  local stage = M.r8(A.STAGE)
+  local id = stage == TELEPORTER and SWITCH or stage == FOREST and VINE
+  if not id or not A.SLIST or not A.DONE then return end
+  local wtype = M.r8(A.WTYPE)
+  local attacking = M.r8(A.READY) == 0x03 and wtype >= 3 and wtype <= 7
+  local lamp = wtype == 3 and M.r8(A.WITEM) == 0x12  -- its light cuts nothing
+  local zx, zy = r32s(A.ZOBJ + O.X), r32s(A.ZOBJ + O.Y)
+  local way = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 and 1 or -1
+  for _, a in ipairs(V.solids() or {}) do
+    if M.r8(a + O.ID) == id and M.r8(a + O.MODE) == 1 then
+      local hit = M.r32(a + O.STATUS - 4)
+      local ahead = (r32s(a + O.X) - zx) * way
+      local close = attacking and ahead >= 0 and ahead <= CLOSE_X and math.abs(r32s(a + O.Y) - zy) <= CLOSE_Y
+      if hit & PULLED ~= 0 then                      -- the game does the rest
+      elseif id == VINE then
+        local state = a + O.MODE + 4
+        if (r16(a + O.HP) < WHOLE or close and not lamp) and M.r8(state) ~= GONE then
+          M.w8(state, GONE); M.w8(a + O.MODE + 1, 0); M.w8(a + O.MODE + 2, 0)
+        end
+      elseif (close or hit & TOUCHED ~= 0) and M.r8(a + O.OWNER) == 0 then
+        local bit = SWITCH_BIT + M.r8(a + O.MODE + 5)
+        local at, mask = bit >> 3, 1 << (bit & 7)
+        if M.r8(A.DONE[1] + at) & mask == 0 then
+          M.w8(a + O.OWNER, 1)                       -- it moves by itself now
+          for _, list in ipairs(A.DONE) do M.w8(list + at, M.r8(list + at) | mask) end
+        end
+      end
+    end
+  end
+end
+end)()
+
+
 function V.step()
   if not A.WLIST or broken then return end
   local list = objects()
@@ -2301,6 +2354,7 @@ local function randomizer_step(scene)
     if scene == "talk" and SETTINGS.TRAITS and is_hit() then
       trait_frame()
       if SETTINGS.CARD_SHUFFLE then V.card_step() end
+      if SETTINGS.ANY_ATTACK then V.any_attack() end
       return
     end
     if scene == "talk" then tint(nil) end
@@ -2346,6 +2400,7 @@ local function randomizer_step(scene)
   if (SETTINGS.COOLDOWN_BOOST or S.traits[S.slot].rapid) and tick % 5 == 0 then cooldown_step() end
   if SETTINGS.TRAITS then trait_frame() end
   if SETTINGS.CARD_SHUFFLE then V.card_step() end
+  if SETTINGS.ANY_ATTACK then V.any_attack() end
 end
 
 local function extras_step(scene)

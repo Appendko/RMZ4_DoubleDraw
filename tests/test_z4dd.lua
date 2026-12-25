@@ -856,6 +856,38 @@ do
   local many = 0; for _ in pairs(kinds2) do many = many + 1 end; check(many > 15 and same == 0, "Card Key: never a rod, never the same again (" .. many .. " weapons)")
   Z4DD.settings.CARD_SHUFFLE = false; card_begin(); frame = thrust(); on, n = true, 0; while on and n < 40 do on, n = frame() end
   check(S.shuffles == 0 and n == 10 and S.pair[2].id == "0311", "CARD_SHUFFLE = false: the normal Card Key"); Z4DD.settings.CARD_SHUFFLE = true
+
+  -- Switches and vines: any attack works
+  local STAGE, L1, L2 = 0x0202E910, 0x0202E8B4, 0x02035880
+  local function put(id, no, dx)                   -- one object of the game, dx pixels to the right of Zero
+    begin("0308", Z4DD.normal); S.pair[2] = weapon("0704"); S.traits[2] = Z4DD.normal; solid_reset()
+    w8(STAGE, id == 0x45 and 0x0E or 0x06); w8(Z + 10, 0x15); w8(A.READY, 1); w8(L1 + 9, 0); w8(L2 + 9, 0x80)
+    local o = solid(0)
+    w32(SH + 0x10, r32(o)); w16(SH + 10, 21); w32(SH + 0x14, o); w32(SH + 0x18, o); w32(o, SH + 0x14); w32(o + 4, SH + 0x14)
+    w8(o + 8, 6); w8(o + 9, id); w8(o + 0x0C, 1); w8(o + 0x0D, 2); w8(o + 0x0E, 3); w8(o + 0x11, no or 0); w8(o + 0xA4, 0xFF); w8(o + 0xA5, 0)
+    w32(o + 0x54, s32(Z + 0x54) + dx * 256); w32(o + 0x58, s32(Z + 0x58))
+    return o
+  end
+  local o = put(0x45, 2, 100); game(5)
+  check(r8(o + 0xB4) == 0 and r8(L1 + 9) == 0, "Switch: nothing by itself")
+  w8(A.READY, 3); game(2); check(r8(o + 0xB4) == 0, "Switch: an attack far away does nothing")
+  w32(o + 0x88, 4); game(2); check(r8(o + 0xB4) == 0, "Switch: the old mark of Zero's touch does nothing")
+  w32(o + 0x88, 8); game(1)
+  check(r8(o + 0xB4) == 1 and r8(L1 + 9) == 0x10 and r8(L2 + 9) == 0x90, "Switch: a hit pulls it, both lists get its bit")
+  w8(o + 0xB4, 0); game(2); check(r8(o + 0xB4) == 0, "Switch: only once")
+  o = put(0x45, 3, 100); w32(o + 0x88, 0x20008); game(2); check(r8(o + 0xB4) == 0, "Switch: the Z-Knuckle's pull is left to the game")
+  o = put(0x45, 3, 30); game(2); check(r8(o + 0xB4) == 0, "Switch: standing there does nothing")
+  w8(A.READY, 3); game(1); check(r8(o + 0xB4) == 1 and r8(L1 + 9) == 0x20, "Switch: an attack right in front of it pulls it")
+  o = put(0x45, 0, -30); w8(A.READY, 3); game(2); check(r8(o + 0xB4) == 0, "Switch: not when Zero looks away")
+  o = put(0x45, 0, 30); w8(STAGE, 5); w8(A.READY, 3); game(2); check(r8(o + 0xB4) == 0, "Switch: only in its stage")
+  o = put(0x2E, 0, 100); w32(o + 0x88, 1); game(2); check(r8(o + 0x10) == 0, "Vine: a hit without damage does nothing")
+  w8(o + 0xA4, 0xFE); game(1); check(r8(o + 0x10) == 4 and r8(o + 0x0D) == 0 and r8(o + 0x0E) == 0, "Vine: damage removes it")
+  o = put(0x2E, 0, 20); w8(A.READY, 3); game(1); check(r8(o + 0x10) == 4, "Vine: an attack right in front of it, too")
+  o = put(0x2E, 0, 20); w8(o + 0x0C, 0); S.pair[1] = weapon("0312"); w8(A.WITEM, 0x12); game(3); w8(o + 0x0C, 1); w8(A.READY, 3); game(1); check(r8(A.WITEM) == 0x12 and r8(o + 0x10) == 0, "Vine: the Lamp's light does not cut")
+  Z4DD.settings.ANY_ATTACK = false
+  o = put(0x45, 0, 30); w32(o + 0x88, 8); w8(A.READY, 3); game(2); check(r8(o + 0xB4) == 0, "ANY_ATTACK = false: switches as in the game")
+  o = put(0x2E, 0, 20); w8(o + 0xA4, 0xF0); w8(A.READY, 3); game(2); check(r8(o + 0x10) == 0, "ANY_ATTACK = false: vines as in the game")
+  Z4DD.settings.ANY_ATTACK = true; solid_reset(); w8(STAGE, 0); w8(A.READY, 0)
   Z4DD.settings.TRAITS = false; card_begin(); frame = thrust(); for _ = 1, 9 do frame() end; check(S.shuffles == 1, "Card Key: also without traits"); Z4DD.settings.TRAITS = true
   begin("0311", Z4DD.normal); game(5)
 

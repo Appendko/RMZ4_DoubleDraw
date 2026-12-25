@@ -53,6 +53,8 @@ come from the wikis, so on the US game they can differ from the in-game English 
   and menus. A new pair is put in on the next moment you are in control.
 - **Weapons stay full:** ammo is refilled. If you throw the weapon away (SELECT) or pick up an
   enemy's weapon, the drawn weapon comes back after 0.5 s (`BUFFER`).
+- **No bare hands needed:** the four switches of the Teleporter Base and the vines in the Subterranean Forest react to any
+  weapon, not only to the empty Z-Knuckle (`ANY_ATTACK`). Only the light of the Lamp does not cut vines.
 - **Extras** (each can be turned off; see [Settings](#settings)):
   - refill your sub-tanks whenever you are in the base;
   - give the sub-tank of the Cold Sleep Facility (Ice Wolf stage);
@@ -151,6 +153,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `TRAITS` | `true` | Weapon traits: each drawn weapon also gets a random trait ([list](docs/traits.md)); `false` = plain weapons, as in 1.0 |
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
 | `CARD_SHUFFLE` | `true` | Every thrust of the Card Key changes your other weapon ([more](docs/traits.md#card-key-shuffle)); `false` = as in the game |
+| `ANY_ATTACK` | `true` | The switches of the Teleporter Base and the vines of the Subterranean Forest react to any weapon; `false` = as in the game (empty Z-Knuckle) |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks in the base (saved) |
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
