@@ -297,7 +297,7 @@ local STEAM = {
   KEYS = STEAM_ZERO + 0x250,   -- the newest entry of a list of the last frames; same bits as on the GBA
   PAD = 0x14256DDC0,           -- the buttons as read, in scenes and in the pause menu too
   RUNNER = 0x1423FE6D0, MESSAGE = 0x1426377F0, SCENES_AT = 0x141,   -- hold Start: scenes run faster
-  SCENE_O = { COMMAND = 0x10, WAIT = 0x13C, BUTTONS = 0x1CC, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x20, NEXT = 0x28 },
+  SCENE_O = { SIZE = 16, COMMAND = 0x10, WAIT = 0x13C, BUTTONS = 0x1CC, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x20, NEXT = 0x28 },
   TILES = 0x1425E8E20, TILEKIND = 0x1425E87E0, CAMERA_Y = 0x1425E8804,
 }
 local STEAM_O = {
@@ -3045,18 +3045,60 @@ end
 -- Hold Start: a scene runs faster. All its commands are still played in their order, so nothing it does is lost;
 -- only the waiting gets shorter, and each message closes on its first page. A question waits for the player.
 -- Not the waits while the scene moves Zero with buttons of its own: he would jump too early and miss the place
--- where the scene waits for him (first stage's opening).
-V.SCENE_O = { COMMAND = 0x0C, WAIT = 0xD4, BUTTONS = 0x148, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x1C, NEXT = 0x20 }   -- GBA, DS
+-- where the scene waits for him (first stage's opening). Ducking (Down alone) does not move him.
+-- Pictures that move or fade by the scene's clock: { command, from, to }. The game does something at one exact
+-- clock value; "to" is two frames before it.
+V.SCENE_CLOCK = { [0x0125] = { { 2, 0xAE } }, [0x0425] = { { 2, 0xAE } }, [0x0725] = { { 2, 0xBE } },
+  [0x0A25] = { { 3, 0x18E }, { 0x192, 0x1AE } } }
+-- "Mission start" and the like (object 14): the last count of each step, by the banner's kind. The stage's title
+-- (object 3) has one count, which must pass 0xA0.
+V.BANNER = { [0] = { [0] = 0x26, 0, 0, 0x20 }, { [0] = 0x26, 0, 0, 0x20 }, { [0] = 0x26, 0, 0, 0x20 },
+  { [0] = 0x1B, 0x19, 0x3F, 0x1B, 0x19 } }
+V.SCENE_O = { SIZE = 8, COMMAND = 0x0C, CLOCK = 0xD0, WAIT = 0xD4, FADE = 0x144, BUTTONS = 0x148, BANNER = 0x154, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x1C, NEXT = 0x20 }   -- GBA, DS
 function V.fast_scene()
   if not A.RUNNER or not SETTINGS.FAST_SCENES then return end
   if r16(A.PAD) & 8 == 0 or M.r8(A.RUNNER + 2) & 1 == 0 or M.r8(A.GMODE + 1) ~= 4 then return end
   local F, box = A.SCENE_O or V.SCENE_O, A.MESSAGE
   local wait, command = M.r32(A.RUNNER + F.WAIT), M.rp(A.RUNNER + F.COMMAND)
   local x, y = M.r32(A.ZOBJ + O.X), M.r32(A.ZOBJ + O.Y)
-  local moves = x ~= V.scene_x or y ~= V.scene_y or r16(A.RUNNER + F.BUTTONS) & 0x3FF ~= 0
+  local moves = x ~= V.scene_x or y ~= V.scene_y or r16(A.RUNNER + F.BUTTONS) & 0x37F ~= 0
   V.scene_x, V.scene_y = x, y
-  if wait > 1 and wait < 0x10000 and not moves then M.w32(A.RUNNER + F.WAIT, math.max(1, wait - 7)) end
-  if command >> 24 ~= A.SCENES_AT or r16(command) ~= 0x0217 then return end   -- it waits for a message
+  V.scene_still = moves and 0 or (V.scene_still or 0) + 1     -- at the top of a jump he stands still for a frame
+  -- Command 1B.01 starts something in the room that takes its own time: the red alarm in the base changes the
+  -- picture's colors for up to 62 frames. A fade to black (14 with bit 1) in that time would not stay black.
+  V.scene_age = (V.scene_age or 0) + 1
+  local passed = (command - (V.scene_at or command)) // F.SIZE
+  if passed > 0 and passed < 64 then
+    for i = 0, passed - 1 do if r16(V.scene_at + F.SIZE * i) == 0x011B then V.scene_signal = V.scene_age end end
+  end
+  V.scene_at = command
+  if wait > 0 and wait < 0x10000 and command >> 24 == A.SCENES_AT and r16(command) & 0x02FF == 0x0214
+    and V.scene_age - (V.scene_signal or -99) < 66 then
+    if wait < 3 then M.w32(A.RUNNER + F.WAIT, 3) end
+  elseif wait > 1 and wait < 0x10000 and V.scene_still > 3 then M.w32(A.RUNNER + F.WAIT, 1) end
+  -- a fade: its last step comes next (low half: which one, high half: 0-40)
+  local fade = F.FADE and M.r32(A.RUNNER + F.FADE) or 0      -- Steam: not known yet
+  if fade & 0xFFFF ~= 0 and fade >> 16 < 0x40 then M.w32(A.RUNNER + F.FADE, fade & 0xFFFF | 0x400000) end
+  if command >> 24 ~= A.SCENES_AT then return end
+  local now = r16(command)
+  if F.CLOCK then
+    local clock = M.r32(A.RUNNER + F.CLOCK)
+    for _, c in ipairs(V.SCENE_CLOCK[now] or {}) do
+      if clock >= c[1] and clock < c[2] then M.w32(A.RUNNER + F.CLOCK, c[2]); break end
+    end
+  end
+  local banner = F.BANNER and M.rp(A.RUNNER + F.BANNER) or 0
+  local object = banner >> 24 ~= 2 and banner >> 24 ~= 3 and 0 or M.r8(banner + 9)
+  if A.SCENES_AT == 2 then banner = banner + 4 end              -- DS: the object's next fields are 4 bytes later
+  if (object == 14 or object == 3) and M.r8(banner + 0x0C) == 1 then
+    local count = M.r8(banner + 0x12)
+    if object == 14 then
+      local last = V.BANNER[M.r8(banner + 0x10)]
+      last = last and last[M.r8(banner + 0x0E)]
+      if last and count ~= last then M.w8(banner + 0x12, last) end
+    elseif count < 0x9E then M.w8(banner + 0x12, 0x9E) end
+  end
+  if now ~= 0x0217 then return end   -- it waits for a message
   local kind = M.r8(box + F.KIND)
   if kind ~= 1 and kind ~= 2 then return end
   local text = M.rp(box + F.PAGE)

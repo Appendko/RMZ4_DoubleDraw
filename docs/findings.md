@@ -1054,3 +1054,18 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Base scenes 3-15 started by hand, Start held:** all ended, 27 to 964 frames. Pressing A: 9 4354 -> 344, 11 2551 -> 155, 13 3193 -> 492, 15 819 -> 97 frames; same last command and place.
 - **Scene 7** ends with Ciel's question (save?): it waits for the player, as it should.
 - No script error; 59-60 fps. The game's own skip was blocked for the test. Not checked: the ending, the US ROM, the scenes reached by playing.
+
+## Faster hold Start (2026-12-26, GBA and DS; Steam only the waits, not run there yet)
+- **Waits** end at once when Zero has stood still for more than 3 frames; ducking (scene button Down alone) counts as standing. Before: 7 frames per frame.
+- **Fades:** runner +144, low half = which one (2, 6, 10 out, 1, 5, 9 in), high half = 0-40. Set to 40 the game draws the final picture itself.
+- **Stage title and "mission start":** command 16.00 waits for the object at runner +154. Object 3 (title): one count at +12 to exactly A0. Object 14: step at +0E, kind at +10, count at +12.
+  In GBA these objects are at `0x03xxxxxx`; on DS the fields from +0C on are 4 bytes later.
+- **Pictures by the scene's clock** (+D0): 25.01 and 25.04 act at exactly B0, 25.07 at C0, 25.0A (19 ending pictures) fades from 150 to 190 and ends after 1AE. The clock is set to 2 frames before.
+- **A trap, seen only in the pictures, not in the data:** command 1B.01 starts the red alarm in the base (scenes 3, 5, 11, 13), which changes the colors for up to 62 frames.
+  A fade to black in that time came back lit, without Zero. Now a fade out waits until 66 frames after the last 1B.01.
+- **Frames, Start held, GBA J (pressing A -> beta 3 -> now):** base scene 9 2997 -> 343 -> 133, 13 3103 -> 492 -> about 250, 14 3723 -> 965 -> 134; stage 1's opening 3379 -> 1377 -> about 690; other openings 196 -> 196 -> 8; ending 16538 -> 9441 -> 388.
+  Scenes 3 and 5 are about as before (alarm).
+- **DS (beta 3 -> now):** scene 13 535 -> 284, 14 (US) 1002 -> 219, stage 1's opening 1386 -> 716, other openings 216 -> 45, stage 4's 576 -> 413.
+- **Checked, old against new:** GBA J base scenes 3-15, ending, 10 openings: same place, checkpoint, mode, objects, progress data and end picture (one random number differs). All 252 scenes of stages 1-16 started by hand: none hangs that ended before.
+  DS J and US: base scenes and 9 openings, same end. J scene 14 does not end in this test, with beta 3 neither. mGBA 0.10.5: openings 1, 2, 5, base 3, 11, 13, 14. mGBA dev: first boss to the base.
+- **Not checked:** scenes reached by playing 4 missions and the second Area Zero; the ending on DS; Steam.

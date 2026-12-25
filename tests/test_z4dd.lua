@@ -1305,9 +1305,9 @@ do
       w32(BOX + 0x0C, 1 | step << 8); w32(BOX + 0x10, n); w64(BOX + 0x20, TEXT); w64(BOX + 0x28, TEXT + 27) end
     for i, c in ipairs({ 1, 2, 0xFE, 3, 0xFF }) do w8(TEXT + i - 1, c) end
     w32(PAD, 0); scene(3, 0); st(2); check(r32(RUN + 0x13C) == 60 and r8(BOX + 0x0D) == 3, "Steam scene: Start not held, nothing changed")
-    w32(PAD, 8); st(1); scene(3, 0); st(1); check(r32(RUN + 0x13C) == 53 and r8(BOX + 0x0D) == 5, "Steam scene: Start held, a shorter wait, the message closes")
+    w32(PAD, 8); st(4); scene(3, 0); st(1); check(r32(RUN + 0x13C) == 1 and r8(BOX + 0x0D) == 5, "Steam scene: Start held, a shorter wait, the message closes")
     check(r32(BOX + 0x28) == 0 and r32(BOX + 0x2C) == 0, "Steam scene: no more pages, the whole pointer cleared")
-    w32(RUN + 0x1CC, 0x8010); st(1); check(r32(RUN + 0x13C) == 53, "Steam scene: full waits while the scene presses buttons for Zero")
+    w32(RUN + 0x13C, 60); w32(RUN + 0x1CC, 0x8010); st(5); check(r32(RUN + 0x13C) == 60, "Steam scene: full waits while the scene presses buttons for Zero")
     scene(4, 0); w8(TEXT + 1, 0xF6); w64(BOX + 0x20, TEXT + 1); st(1); check(r8(BOX + 0x0D) == 4, "Steam scene: a question waits for the player")
     w8(TEXT + 1, 2); w32(PAD, 0); w8(RUN + 2, 0); w32(BOX + 0x0C, 0); st(1)
   end
@@ -1612,13 +1612,42 @@ do
     w32(BOX + 0x0C, 1 | step_no << 8); w32(BOX + 0x10, n); w32(BOX + 0x1C, TEXT); w32(BOX + 0x20, TEXT + 9)
     for i, c in ipairs(text or { 1, 2, 0xFE, 3, 0xFF }) do w8(TEXT + i - 1, c) end
   end
-  w32(PAD, 8); scene(3, 0); step(1); w32(RUN + 0xD4, 60); scene(3, 0); w32(RUN + 0xD4, 60); step(1)
-  check(r32(RUN + 0xD4) == 53, "Start held: a wait gets shorter")
+  w32(PAD, 8); scene(3, 0); step(4); scene(3, 0); w32(RUN + 0xD4, 60); step(1)
+  check(r32(RUN + 0xD4) == 1, "Start held: a wait ends")
   check(r8(BOX + 0x0D) == 5 and r32(BOX + 0x20) == 0, "Start held: the message closes, no more pages")
-  w32(RUN + 0xD4, 5); step(1); check(r32(RUN + 0xD4) == 1, "Start held: a wait never becomes 0")
+  step(2); check(r32(RUN + 0xD4) == 1, "Start held: a wait never becomes 0")
   w32(RUN + 0xD4, 60); w32(RUN + 0x148, 0x10); step(1); check(r32(RUN + 0xD4) == 60, "Start held: full waits while the scene presses buttons for Zero")
   w32(RUN + 0x148, 0x8000); w32(0x02036654, r32(0x02036654) + 256); step(1); check(r32(RUN + 0xD4) == 60, "Start held: full waits while Zero moves")
-  step(1); check(r32(RUN + 0xD4) == 53, "Start held: shorter again when he stands")
+  step(3); check(r32(RUN + 0xD4) == 60, "Start held: standing for a moment (top of a jump) is not enough")
+  step(1); check(r32(RUN + 0xD4) == 1, "Start held: shorter again when he stands")
+  w32(RUN + 0xD4, 60); w32(RUN + 0x148, 0x8080); step(5); check(r32(RUN + 0xD4) == 1, "Start held: ducking is standing still")
+  w32(RUN + 0x148, 0x8000); w32(RUN + 0x144, 0x00050004); step(1); check(r32(RUN + 0x144) == 0x400004, "Start held: a fade goes to its last step")
+  w32(RUN + 0x144, 0); step(1); check(r32(RUN + 0x144) == 0, "Start held: no fade, nothing written")
+  do                                               -- an alarm, then a fade to black
+    local C = 0x08841000
+    scene(3, 0); w32(C, 0x0101); w32(C + 8, 0x011B); w32(C + 16, 0x0214); w32(RUN + 0x0C, C); step(1)
+    w32(RUN + 0x0C, C + 16); w32(RUN + 0xD4, 15); step(1); check(r32(RUN + 0xD4) == 15, "Start held: after an alarm, the fade to black keeps its wait")
+    w32(RUN + 0xD4, 1); step(1); check(r32(RUN + 0xD4) == 3, "Start held: ... and waits until the alarm is over")
+    step(75); check(r32(RUN + 0xD4) == 1, "Start held: ... then goes on")
+    w32(RUN + 0x0C, C); step(1); w32(C + 16, 0x0114); w32(RUN + 0x0C, C + 16); w32(RUN + 0xD4, 15); step(1)
+    check(r32(RUN + 0xD4) == 1, "Start held: an alarm does not hold other fades")
+  end
+  scene(3, 0); w32(CMD, 0x0725); w32(RUN + 0xD0, 1); step(1); check(r32(RUN + 0xD0) == 1, "Start held: a picture's first frame is left alone")
+  w32(RUN + 0xD0, 2); step(1); check(r32(RUN + 0xD0) == 0xBE, "Start held: a picture's clock stops before its exact frame")
+  w32(RUN + 0xD0, 0xBF); step(1); check(r32(RUN + 0xD0) == 0xBF, "Start held: ... and goes on by itself from there")
+  w32(CMD, 0x0A25); w32(RUN + 0xD0, 0x20); step(1); check(r32(RUN + 0xD0) == 0x18E, "Start held: an ending picture goes to its fade")
+  w32(RUN + 0xD0, 0x192); step(1); check(r32(RUN + 0xD0) == 0x1AE, "Start held: ... and then to its end")
+  do
+    local B = 0x03007000
+    w32(CMD, 0x0016); w32(RUN + 0x154, B); w8(B + 9, 14); w32(B + 0x0C, 1); w32(B + 0x10, 0)
+    step(1); check(r8(B + 0x12) == 0x26, "Start held: the banner's first step ends")
+    w8(B + 0x0E, 1); step(1); check(r8(B + 0x12) == 0, "Start held: the banner's second step ends")
+    w8(B + 0x10, 4); w8(B + 0x12, 9); step(1); check(r8(B + 0x12) == 9, "Start held: an unknown banner is left alone")
+    w8(B + 9, 3); step(1); check(r8(B + 0x12) == 0x9E, "Start held: the stage's title ends")
+    w8(B + 0x12, 0x9F); step(1); check(r8(B + 0x12) == 0x9F, "Start held: the title's last frames are left alone")
+    w8(B + 0x0C, 2); w8(B + 0x12, 5); step(1); check(r8(B + 0x12) == 5, "Start held: a finished title is left alone")
+    w32(RUN + 0x154, 0); w32(CMD, 0x0217)
+  end
   scene(3, 0); w8(BOX + 0x0C, 2); step(1); check(r8(BOX + 0x0D) == 5, "Start held: the operator's kind of box, too")
   scene(1, 4); step(1); check(r8(BOX + 0x10) == 0x38 and r8(BOX + 0x0D) == 1, "Start held: the box opens at once")
   scene(6, 0x3C); step(1); check(r8(BOX + 0x10) == 4 and r8(BOX + 0x0D) == 6, "Start held: the box closes at once")
