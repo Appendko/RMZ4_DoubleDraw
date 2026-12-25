@@ -965,3 +965,12 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 ## 2026-12-25: the published 2.0-beta.1 in mGBA 0.10.5 (GBA J)
 - No fault: Triple (also mashed and after the pause menu), Homing, Recoil, Ice, Gemini, Spin (also after a bomb), Wave in four directions, Giant, RGB, Orbit, four shields, Card Key, sub-tanks after a death,
   hits on the boss of stage 10, 65 s of random play at 59.5 fps with 6 draws. Lists right, no script error.
+
+## Skipping scenes: how the game does it (2026-12-25, GBA J, BizHawk; study only, nothing built)
+
+- **Scene = a list of 8-byte commands** (command, sub, u16, u32; FF ends). Runner at `0x0202E920` (+0C current command, +D4 wait), running while bit 0 of `0x0202E922` is set. Lists per stage: ROM `0x08842CF8`; start a scene: `0x080275F0`; commands: `0x08842C54` (41).
+- **The game's skip** (`0x0801F80C`): Start pressed and bit 0x80 of `0x0202E918` on -> game mode 0xF00, then the stage is loaded again at the checkpoint (`0x0202E912`; `0x0202E913` replaces it unless FF). Command 1F sub 0 turns the bit on, 1F sub 1 off.
+- **So a skip needs a checkpoint behind the scene.** The stage's code sets it (`0x0801F63C`) right beside the start of most scenes that allow a skip.
+- **No "seen once" check found** in that code (only bit 0x40 of `0x0202E8B4`, 0 in all our states). New game, opening scene of stage 1: Start skipped it at the first viewing (free at frame 826 against 3995). The test copy had other save slots in use.
+- **Without command 1F:** 15 of the 16 base scenes (stage 11), the operator's short messages, some scenes at the end of missions.
+- **Tried:** bit 0x80 forced on during every scene with Start pressed again and again: 9 of 10 stages never got free, because the arrival itself was skipped and loaded again each time. Waits set to 0: stage 1's opening got stuck, 15 others fine.
