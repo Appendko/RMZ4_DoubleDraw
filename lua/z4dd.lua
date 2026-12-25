@@ -175,6 +175,8 @@ local GBA = {
   SHEETS   = { 0x088AD420, 0x088AD964, 0x088AED78, 0x088AEF88, 0x088ADEE4 }, TILES_END = 0xB8,  -- how the held weapons are put together; end of the unused tiles
   TILES_BLADE = 0x60, TILES_A = 0x30, TILES_B = 0x90, -- the blade's picture; unused tiles
   SHADOW_ROW = 12, FREE_ROWS = { 3, 1, 7, 6, 4 }, -- sprite colors: dash shadow; rows to borrow, the first ones the game uses least
+  -- Wave: the crescent of the Z-Saber (how it is put together, frame, picture, tiles); a second Zero flies with a rod
+  BEAM = { SPRITES = 0x088ACB0C, FRAME = 9, PICTURE = 0x08933E80, TILES = 26, DRAW = 0x0800033D }, FLYING_ZERO = true,
   SHIELD_TILES = 0x30,   -- where the game puts the picture of a shield without an offset
   KINDS_AT = 4,          -- the pointer in TILEKIND shifted right by 25 (ROM)
   PICTURE  = 0x30 * 32,  -- bytes: 48 tiles, a blade's or Zero's picture
@@ -1370,19 +1372,22 @@ local WAVE_SPEED, WAVE_FRAMES = 5 * 256, 36
 -- A rod's own part (flag 0x40) knows the angle of the thrust: 00 forward, 40 up, 20 between, E0 forward and down.
 -- Its other parts have other angles, and some do not know left from right.
 local function thrust(list, a)
-  local angle = 0
+  local angle, found = 0, false
   if S.pair[S.slot].type == 6 then
+    a = A.ZOBJ                                       -- not known yet: where Zero looks
     for _, part in ipairs(list) do
       if not copies[part] and M.r8(part + O.KIND) == 1 and M.r8(part + O.ID) ~= HELD_GUN and not from_before(part)
         and M.rp(part + O.UPDATE) ~= A.FREE and M.r8(part + O.FLAGS) & 0x41 == 0x41 then
-        a, angle = part, M.r8(part + O.ANGLE) * math.pi / 128
+        a, found, angle = part, true, M.r8(part + O.ANGLE) * math.pi / 128
         break
       end
     end
   end
-  return angle, M.r8(a + O.FLAGS) & 0x10 ~= 0 and 1 or -1
+  return angle, M.r8(a + O.FLAGS) & 0x10 ~= 0 and 1 or -1, found
 end
 local function wave_start(a, list)
+  if S.pair[S.slot].type == 7 and A.BEAM then return V.beam_start(a) end
+  if S.pair[S.slot].type == 6 and A.FLYING_ZERO and V.zero_start(a, list) then return end
   local o, tiles = copy_swing(a)
   if not o then return end
   if tiles then
@@ -1525,6 +1530,184 @@ local function gemini_step(list, on)
       halve(o, old(O.OVERRIDE) & 1 == 1 and old(O.DAMAGE) or defs >> 24 == O.HITDATA and M.r8(defs + 3) or 0)
     end
   end
+end
+
+------------------------------------ Wave with its own pictures
+-- Blades: the crescent of the Z-Saber with a trail, and dust where it flies over the ground.
+-- Rods: the whole rod and a second Zero who holds it. Everything of one attack flies and ends together.
+V.flights, V.thrusts = {}, 0
+do
+local TRAIL = { 2, 4 }                               -- frames behind the crescent
+local function rgb15(r, g, b) return math.floor(r * 31 + 0.5) | math.floor(g * 31 + 0.5) << 5 | math.floor(b * 31 + 0.5) << 10 end
+local function row_of(color_of)                      -- 16 colors as 8 words
+  local t = {}
+  for i = 0, 15 do t[i // 2 * 4] = (t[i // 2 * 4] or 0) | color_of(i) << i % 2 * 16 end
+  return t
+end
+local function mix(c, to, part) return rgb15(c[1] + (to - c[1]) * part, c[2] + (to - c[2]) * part, c[3] + (to - c[3]) * part) end
+
+-- Unused tiles for a picture; the shield is in the first place
+local last_place = nil
+local function place()
+  last_place = (S.traits[2].barrier or last_place == A.TILES_A) and A.TILES_B or A.TILES_A
+  return last_place
+end
+local function flight(angle, way)
+  local f = { all = {}, hits = {}, from = {}, age = 0, way = way,
+              vx = round(way * WAVE_SPEED * math.cos(angle)), vy = round(-WAVE_SPEED * math.sin(angle)) }
+  V.flights[#V.flights + 1] = f
+  return f
+end
+local function add(f, o, x, y)
+  f.all[o] = { x = x or r32s(o + O.X), y = y or r32s(o + O.Y) }
+end
+
+-- The swing's own arc is still on the screen: the crescent comes 2 frames later (from the kept values), out from behind it
+local ARC_FRAMES, BEHIND_ARC = 3, 0x14
+V.beams = {}
+function V.beam_start(a)
+  local t = {}
+  for i = O.LIST.DATA, A.WPOOL_SIZE - O.LIST.UNIT, O.LIST.UNIT do t[i] = M.rp(a + i) end
+  V.beams[#V.beams + 1] = { a = a, values = t, damage = damage_of(a), wait = ARC_FRAMES, right = M.r8(A.ZOBJ + O.FLAGS) & 0x10 ~= 0 }
+end
+local function beam(b)
+  local o, right = copy(b.a, b.values), b.right
+  if not o then return end
+  local color, B = S.traits[S.slot].color, A.BEAM
+  local f = flight(0, right and 1 or -1)
+  halve(o, b.damage)
+  M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~0x10 | (right and 0x15 or 5))
+  local tiles = S.traits[2].barrier and A.TILES_B or A.TILES_A       -- always the same picture
+  M.put(tile_at(tiles), M.get(B.PICTURE, B.TILES * A.TILE_SIZE))
+  local row = V.take_row("Wave", row_of(function(i) return i == 4 and mix(color, 1, 0.93) or mix(color, 1, 0.25) end))
+  M.wp(o + O.SPRITES, B.SPRITES); w16(o + O.FRAME, B.FRAME); M.wp(o + O.DRAW, B.DRAW)
+  M.w8(o + O.PALETTE, row); M.w8(o + O.PALETTE + 1, row); M.w8(o + O.LAYER, BEHIND_ARC)
+  -- the picture looks to the right by itself, Zero's own to the left
+  M.w32(o + O.TILE, M.r32(o + O.TILE) & ~0x10F3FF | row << 12 | tiles | (right and 0 or 0x100000))
+  M.w8(o + O.MIRROR, M.r8(o + O.MIRROR) & ~1 | (right and 0 or 1))
+  -- one hit box as large as the picture; x and y of its middle, for a Zero who looks to the left
+  local defs, to = M.rp(o + O.BODY), o + O.HIT_BOX
+  for i = 0, 12, 4 do M.w32(to + i, M.r32(defs + i)) end
+  M.w8(to + 0x0B, 0)
+  w16(to + 16, -22 * 256); w16(to + 18, -17 * 256); w16(to + 20, 40 * 256); w16(to + 22, 40 * 256)
+  M.wp(o + O.BODY, to)
+  local zx, zy = zero_xy()
+  add(f, o, zx + f.way * 6 * 256, zy - 7 * 256)
+  f.hits[1], f.beam = o, o
+  f.ground = M.r8(A.ZMODE1) == 0 and zy
+end
+
+-- a: a part of the rod that hits and is out now. false: no room, only the rod flies
+function V.zero_start(a, list)
+  local angle, way, found = thrust(list, a)
+  if not found then return true end                  -- a spark before its rod: it flies with the rod
+  local f = V.last_flight
+  if f and f.thrust == V.thrusts then
+    if f.from[a] == "along" then f.from[a] = true; return true end      -- flies already, with its hit
+    local o = copy(a)
+    if not o then return true end
+    halve(o, damage_of(a))
+    if f.over or f.from[a] then                      -- some rods are ready twice in one thrust: a second hit, unseen
+      M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~1)
+      f = flight(angle, way)
+    end
+    f.from[a] = true; f.hits[#f.hits + 1] = o       -- else a part that was not ready with the others
+    add(f, o, r32s(a + O.X) + f.vx * f.age, r32s(a + O.Y) + f.vy * f.age)
+    return true
+  end
+  local parts = {}
+  for _, p in ipairs(list) do
+    local id = M.r8(p + O.ID)
+    if not copies[p] and M.r8(p + O.KIND) == 1 and id ~= HELD_GUN and id ~= THROWN and not from_before(p)
+      and M.r8(p + O.FLAGS) & 1 == 1 and M.rp(p + O.UPDATE) ~= A.FREE then parts[#parts + 1] = p end
+  end
+  if r16(A.WLIST + O.LIST.FREE) < #parts + 1 + KEEP_FREE then return false end
+  f = flight(angle, way)
+  f.thrust, V.last_flight = V.thrusts, f
+  local colors, color = {}, S.traits[S.slot].color
+  for i = 0, 15 do                                   -- Zero's own colors as shades of the trait's
+    local v = r16(row_colors(0) + i * 2)
+    local l = ((v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31)) / 310
+    colors[i] = l < 0.5 and mix(color, 0, 0.75 - 1.5 * l) or mix(color, 1, (l - 0.5) * 1.7)
+  end
+  local row, tiles = V.take_row("Wave", row_of(function(i) return colors[i] end)), place()
+  for _, other in ipairs(V.flights) do               -- its picture is needed again
+    if other.tiles == tiles and other.body then
+      if copies[other.body] then release(other.body) end
+      other.all[other.body], other.body = nil, nil
+    end
+  end
+  local body = copy(a)                               -- (there is room for it)
+  if not body then return true end
+  for i = O.PARENT, O.ANIM, O.LIST.UNIT do M.wp(body + i, moved(M.rp(A.ZOBJ + i), A.ZOBJ, body)) end
+  M.w8(body + O.FLAGS, M.r8(A.ZOBJ + O.FLAGS) & 0x10 | 0x0B)      -- shown, hits nothing
+  set_look(body, row)
+  set_tile(body, tiles)
+  M.put(tile_at(tiles), M.get(tile_at(0), A.PICTURE))
+  f.body, f.tiles = body, tiles
+  add(f, body)
+  for _, p in ipairs(parts) do
+    local o = copy(p)
+    if o then
+      f.from[p] = p == a or "along"
+      add(f, o)
+      if is_attack(p) and M.r8(p + O.FLAGS) & 4 == 4 then halve(o, damage_of(p)); f.hits[#f.hits + 1] = o end
+    end
+  end
+  return true
+end
+
+local function trail(f)
+  local o = f.beam
+  f.trail = f.trail or {}
+  for n, back in ipairs(TRAIL) do
+    if f.age >= back then
+      local t = f.trail[n]
+      if not t then
+        t = copy(o)
+        if t then f.trail[n] = t; M.w8(t + O.LAYER, 0x18) end
+      elseif not copies[t] then t = nil end
+      if t then
+        local at = f.all[o]
+        M.w32(t + O.X, at.x + f.vx * (f.age - back)); M.w32(t + O.Y, at.y)
+        -- the older, the fainter
+        M.w8(t + O.FLAGS, M.r8(o + O.FLAGS) & ~5 | ((f.age + n) % (n + 1) == 0 and 1 or 0))
+      end
+    end
+  end
+end
+local function finish(f)
+  f.over = true
+  for o in pairs(f.all) do if copies[o] then release(o) end end
+  for _, o in pairs(f.trail or {}) do if copies[o] then release(o) end end
+end
+function V.flights_step()
+  for n = #V.beams, 1, -1 do
+    local b = V.beams[n]
+    b.wait = b.wait - 1
+    if b.wait <= 0 then table.remove(V.beams, n); beam(b) end
+  end
+  for n = #V.flights, 1, -1 do
+    local f = V.flights[n]
+    f.age = f.age + 1
+    local over = f.age > WAVE_FRAMES
+    for _, o in ipairs(f.hits) do                    -- gone at the first hit, like a bullet
+      if not copies[o] or M.rp(o + O.OPPONENT) ~= 0 or M.r32(o + O.STATUS) ~= 0 then over = true end
+    end
+    if over then finish(f); table.remove(V.flights, n)
+    else
+      for o, at in pairs(f.all) do
+        if copies[o] then M.w32(o + O.X, at.x + f.vx * f.age); M.w32(o + O.Y, at.y + f.vy * f.age) end
+      end
+      if f.beam then
+        trail(f)
+        local x = f.all[f.beam].x + f.vx * f.age + f.way * 13 * 256
+        if f.ground and f.age % 5 == 0 and V.block(x, f.ground + 8 * 256, true) then V.dust(x, f.ground, f.way, true) end
+      end
+    end
+  end
+  if #V.flights == 0 then V.give_row("Wave") end
+end
 end
 
 ------------------------------------ Giant
@@ -1959,6 +2142,7 @@ local function free_at(x, y, reach, thin)           -- the row y, from x - reach
   return block(x - reach, y, thin) == false and block(x, y, thin) == false and block(x + reach, y, thin) == false
 end
 
+V.block = block
 local function solids() return chain(A.SLIST, A.SPOOL, A.SSIZE or A.EPOOL_SIZE, SOLID_N, true) end
 V.solids = solids
 local function ours(a) return M.rp(a + O.UPDATE) == A.NOP and M.r8(a + O.ID) == SOLID_ID end
@@ -1992,16 +2176,20 @@ local function remove_floor(o, old)
   M.wp(o + O.UPDATE, A.FREE)
 end
 
--- The dust of a dash. The game plays it and frees it.
-local function dust(x, y, dir)
+-- The dust of a dash. The game plays it and frees it. streak: the white streak at its start, else a small cloud
+local function dust(x, y, dir, streak)
   local o = V.effect(x, y)
   if not o then return end
   M.wp(o + O.UPDATE, A.DUST)
   if dir > 0 then
     M.w8(o + O.FLAGS, 0x1B); M.w32(o + O.TILE, M.r32(o + O.TILE) | 0x100000); M.w8(o + O.MIRROR, 1)
   end
+  if streak then
+    M.w32(o + O.MODE + 4, 0); w16(o + O.FRAME, 36); M.w32(o + O.ANIM, 0x0002000B)
+  end
 end
 
+V.dust = dust
 -- What shows its speed: shadows of the shield where it was some frames ago, and dust
 local SHADOWS, DUST_EVERY = { 4, 8, 12 }, 5
 local function speed_effects(c, shield, dy, hidden)
@@ -2131,7 +2319,8 @@ function V.forget()
   V.recoil = nil
   for o in pairs(copies) do copies[o] = nil end
   tracks, swings, waves, spin, gemini, giants, orbit, barrier = {}, {}, {}, nil, nil, {}, nil, nil
-  V.give_row("shield"); V.give_row("Gemini")
+  V.give_row("shield"); V.give_row("Gemini"); V.give_row("Wave")
+  V.flights, V.beams, V.last_flight = {}, {}, nil
   attack, last_weapon = 0, nil
 end
 
@@ -2146,7 +2335,8 @@ local function end_copies(list, paused)             -- paused: the carpet waits 
   if barrier and live[barrier.o] then M.wp(barrier.o + O.UPDATE, A.NOP) end   -- also in its first frames
   for o in pairs(copies) do release(o) end
   tracks, swings, waves, spin, gemini, barrier = {}, {}, {}, nil, nil, nil
-  V.give_row("shield"); V.give_row("Gemini")
+  V.give_row("shield"); V.give_row("Gemini"); V.give_row("Wave")
+  V.flights, V.beams, V.last_flight = {}, {}, nil
 end
 
 -- Not in play: a pause changes nothing, everything else ends the copies
@@ -2423,7 +2613,7 @@ function V.step()
   local part = M.r8(A.READY + 1)
   attack = M.r8(A.READY) == 0x03 and (part == 1 and attack_part > 1 and 1 or attack + 1) or 0
   attack_part = part
-  if attack == 1 then Log.count("attacks") end
+  if attack == 1 then Log.count("attacks"); V.thrusts = V.thrusts + 1 end
   steer(list, trait)
   if trait.wave or trait.spin then
     for _, a in ipairs(ready_swings(list)) do
@@ -2432,6 +2622,7 @@ function V.step()
   end
   V.copy_hits(list)
   wave_step()
+  V.flights_step()
   spin_step()
   gemini_step(list, trait.gemini)
   giant_step(list, trait.giant)

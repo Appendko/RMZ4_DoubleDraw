@@ -644,22 +644,37 @@ do
 
   -- Wave
   local TILE = 0x06010000
-  begin("0700", T.wave); w32(TILE + 0x60 * 32, 0x12345678); w8(A.READY, 3); a = spawn(); game(1)
-  check(#ours() == 0, "Wave: waits for the picture"); game(1)
+  begin("0700", T.wave); w32(0x08933E80, 0x12345678); w8(A.READY, 3); a = spawn(); game(1)
+  check(#ours() == 0, "Wave: waits for the picture"); game(2); check(#ours() == 0, "Wave: the crescent waits for the arc"); game(1)
+  check(r8(ours()[1] + 0x25) == 0x14 and r8(a + 0x25) ~= 0x14, "Wave: behind the arc")
   local o = ours()[1]
   check(#ours() == 1 and r8(o + 0xAB) == 5 and r8(o + 0xAA) == 1 and r8(a + 0xAA) == 0, "Wave: half damage (9 -> 5), the swing keeps its own")
   local tile = r32(o + 0x48) & 0x3FF
-  check((tile == 0x30 or tile == 0x90) and r32(TILE + tile * 32) == 0x12345678, "Wave: own picture")
-  local x = r32(o + 0x54); game(3); check(r32(o + 0x54) == x + 3 * 1280 and #ours() == 1, "Wave: 5 px per frame, one per swing")
+  check(tile == 0x30 and r32(TILE + tile * 32) == 0x12345678 and r32(o + 0x3C) == 0x088ACB0C and r16(o + 0x4E) == 9, "Wave: the crescent's picture")
+  local box, row = r32(o + 0x74), r32(o + 0x48) >> 12 & 15
+  check(box == o + 0xC0 and r8(box + 3) == 9 and r8(box + 11) == 0 and r16(box + 20) == 40 * 256, "Wave: a hit box as large as the crescent")
+  check(row == 3 and r16(0x03002D20 + 8) == 0x7FFD and s32(o + 0x58) == 0x18000 - 7 * 256, "Wave: its own color row")
+  local x = r32(o + 0x54); game(3); check(r32(o + 0x54) == x + 3 * 1280 and #ours() == 3, "Wave: 5 px per frame, one per swing, a trail behind it"); game(2)
+  local tr = ours(); check(#tr == 3 and r8(tr[2] + 10) & 4 == 0 and s32(tr[2] + 0x54) == s32(o + 0x54) - 2560 and s32(tr[3] + 0x54) == s32(o + 0x54) - 5120, "Wave: the trail is 2 and 4 frames behind and hits nothing")
+  x = r32(o + 0x54) - 3 * 1280
   igt_running = false; writes = {}; game(5); igt_running = true; game(1)
   check(next(writes) == nil or r32(o + 0x54) == x + 4 * 1280, "Wave: a pause stops it")
   w32(o + 0x80, EOBJ); game(2); check(#ours() == 0 and #live() == 1, "Wave: gone at the first hit")
-  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 10, 5); game(2); o = ours()[1]; x = r32(o + 0x54); game(1)
-  check(r32(o + 0x54) == x - 1280, "Wave: to the left"); game(40); check(#ours() == 0, "Wave: ends after 36 frames")
-  w8(a + 0x70, 1); game(2); check(#ours() == 1, "Wave: again with the next swing")
+  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w8(Z + 10, 5); game(4); o = ours()[1]; x = r32(o + 0x54); game(1)
+  check(r32(o + 0x48) & 0x100000 ~= 0 and r32(o + 0x54) == x - 1280, "Wave: to the left"); game(40); check(#ours() == 0, "Wave: ends after 36 frames")
+  w8(a + 0x70, 1); game(4); check(#ours() == 1, "Wave: again with the next swing")
   w8(A.ZMODE + 1, 9); game(1); w8(A.ZMODE + 1, 0); game(1); check(#ours() == 0, "dialogue ends the copies")
-  begin("060B", T.wave); w8(A.READY, 3); a = spawn(); game(2); check(#ours() == 0, "Wave: rods after 3 frames"); game(1)
-  check(#ours() == 1 and r32(ours()[1] + 0x48) & 0x3FF == 0x60, "Wave: rods keep their picture")
+  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); game(2); w8(A.TYPEC, 1); game(9); check(#ours() == 0, "Wave: a swap ends a crescent that is not out yet"); w8(A.TYPEC, 0); w8(A.READY, 1); drop(a); game(9)
+  begin("060B", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 10, 0x55); game(2); check(#ours() == 0, "Wave: rods after 3 frames"); w32(TILE, 0xABCD); game(1); local g = ours()
+  check(#g == 2 and r32(g[2] + 0x48) & 0x3FF == 0x60, "Wave: rods keep their picture")
+  local zt = r32(g[1] + 0x48) & 0x3FF
+  check(zt == 0x30 or zt == 0x90, "Wave: Zero flies with the rod, own tiles"); check(r32(TILE + zt * 32) == 0xABCD and r8(g[1] + 10) & 5 == 1 and r8(g[1] + 0xAA) & 1 == 0, "Wave: his picture; he hits nothing")
+  w32(g[2] + 0x80, EOBJ); game(2); check(#ours() == 0, "Wave: rod and Zero end at the first hit")
+  begin("060B", T.wave); w8(A.READY, 3); a = spawn(); game(6); check(#ours() == 0, "Wave: a spark waits for its rod")
+  o = spawn(); w8(o + 10, 0x55); game(3); check(#ours() >= 2, "Wave: and flies with it")
+  -- not enough free slots for all of it: only the part that hits, as before
+  begin("060B", T.wave); for _ = 1, 16 do spawn(0x08853BAC) end; w8(A.READY, 3); a = spawn(); w8(a + 10, 0x55); game(3); check(#ours() == 1, "Wave: no room for Zero")
+  begin("060B", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 10, 0x55); game(3)
   w8(A.TYPEC, 1); game(9); check(#ours() == 0 and #live() == 1, "a swap ends the copies"); w8(A.TYPEC, 0)
 
   -- rods are thrust forward, up, up or down at an angle: Wave flies that way
@@ -668,17 +683,17 @@ do
     local tip = spawn(); w8(tip + 0x24, 0x52); w8(tip + 10, 5)        -- its spark has no direction of its own
     if d[1] == 0x20 then w8(a + 10, r8(a + 10) & ~4 | 0x40); w32(a + 0x74, 0) end     -- (some rods: the first part hits nothing)
     if d[1] == 0x20 then local e = spawn(); w8(e + 10, 5) end
-    game(3); local g = ours(); check(#g == 2, "Wave: rod and spark")
+    game(3); local g = ours(); check(#g == (d[1] == 0x20 and 4 or 3), "Wave: Zero, rod and spark (" .. #g .. ")")
     local x, y = {}, {}; for i, c in ipairs(g) do x[i], y[i] = s32(c + 0x54), s32(c + 0x58) end
     game(2); for i, c in ipairs(g) do
       check(math.abs(s32(c + 0x54) - x[i] - 2 * d[3]) < 4 and math.abs(s32(c + 0x58) - y[i] - 2 * d[4]) < 4, string.format("Wave: rod at angle %02X, part %d", d[1], i))
     end
   end
-  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 0x24, 0x40); game(2); o = ours()[1]; x = r32(o + 0x54); game(1)
+  begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w8(a + 0x24, 0x40); game(4); o = ours()[1]; x = r32(o + 0x54); game(1)
   check(math.abs(r32(o + 0x54) - x) == 1280, "Wave: blades always forward")
 
   -- the slot gets its old values back
-  begin("060B", T.wave); w8(A.READY, 3); w8(slot(1) + 0xAB, 0x77); a = spawn(); game(3); o = ours()[1]; check(o == slot(1), "the first free slot is taken")
+  begin("060B", T.wave); w8(A.READY, 3); w8(slot(1) + 0xAB, 0x77); a = spawn(); w8(a + 10, 0x55); game(3); o = ours()[1]; check(o == slot(1), "the first free slot is taken")
   Z4DD.stop(); check(r32(o + 0x14) == FREE and r8(o + 0xAB) == 0x77, "script stop: copies freed, old values back")
 
   -- a savestate with a copy in it
@@ -688,9 +703,9 @@ do
   -- a list that looks wrong
   begin("0700", T.wave); w8(A.READY, 3); a = spawn(); w32(a + 4, 0); step(5)
   check(r16(H + 10) == N - 1, "wrong list: no copies")
-  w32(a + 4, H + 0x14); w8(A.READY, 1); game(1); w8(A.READY, 3); game(3)
-  check(#ours() == 1, "a list that was wrong for a moment: the traits work again at once")
-  begin("0700", T.wave); for _ = 1, 17 do spawn(0x08853BAC) end; w8(A.READY, 3); a = spawn(); game(3)
+  w32(a + 4, H + 0x14); w8(A.READY, 1); game(1); w8(A.READY, 3); game(5)
+  check(#ours() >= 1, "a list that was wrong for a moment: the traits work again at once")
+  begin("0700", T.wave); for _ = 1, 17 do spawn(0x08853BAC) end; w8(A.READY, 3); a = spawn(); game(4)
   check(#ours() == 1, "18 of the 24 slots in use: the traits still work")
 
   -- the slots keep old hit data: the gun in Zero's hand can look like an attack
@@ -701,7 +716,7 @@ do
 
   -- a bomb thrown before is still there when a blade is swung
   for _, t in ipairs({ T.spin, T.wave }) do
-    begin("0702", t); o = spawn(); w8(o + 9, 0x0F); game(3); w8(A.READY, 3); a = spawn(); w8(a + 9, 0x15); game(2)
+    begin("0702", t); o = spawn(); w8(o + 9, 0x0F); game(3); w8(A.READY, 3); a = spawn(); w8(a + 9, 0x15); game(t == T.wave and 4 or 2)
     check(#ours() == 1 and r8(ours()[1] + 9) == 0x15, t.id .. ": the blade, not an old bomb")
   end
   begin("0702", T.giant); o = spawn(BOX); w8(o + 9, 0x0F); w8(A.READY, 3); a = spawn(BOX); w8(a + 9, 0x15); game(2)
@@ -732,7 +747,7 @@ do
     w8(BO + 0x94, 90); w8(BO + 0x96, 9) end
   for _, t in ipairs({ T.spin, T.wave, T.gemini }) do
     begin("0700", t); w8(BO + 0x94, 0); w8(A.READY, 3); a = spawn(); game(t.gemini and 26 or 8)
-    o = ours()[#ours()]; boss_hit(o); game(1)
+    o = ours()[t.wave and 1 or #ours()]; boss_hit(o); game(1)
     check(r8(BO + 0x94) == 0 and r8(BO + 0x96) == 0, t.id .. ": its hit does not protect the boss")
     if not t.wave then
       check(r8(o + 10) & 4 == 0, t.id .. ": the copy hits nothing for now"); game(3)
@@ -741,7 +756,7 @@ do
     boss_hit(a); game(1); check(r8(BO + 0x94) > 0, t.id .. ": the swing's own hit does"); w32(a + 0x8C, 0)
     w8(BO + 0x94, 59); game(2); check(r8(BO + 0x94) == 59, t.id .. ": and goes on")
     w8(BO + 0x94, 0); w8(A.READY, 1); drop(a); game(70); w8(A.READY, 3); a = spawn(); game(t.gemini and 26 or 8)
-    o = ours()[#ours()]; check(o and r8(o + 10) & 4 == 4, t.id .. ": copies hit again later"); drop(a); game(40)
+    o = ours()[t.wave and 1 or #ours()]; check(o and r8(o + 10) & 4 == 4, t.id .. ": copies hit again later"); drop(a); game(40)
   end
 
   -- Gemini
