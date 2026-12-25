@@ -12,7 +12,7 @@ R switches between the two. An OBS overlay shows both weapons and the time to th
 The cards switching and drawing (also in [Japanese](docs/media/cards_ja.webp) and
 [Chinese](docs/media/cards_zh.webp)).
 
-New in 2.0 (not released yet, still being tested): traits you can see. Shots home in, blades fly off, shields
+New in 2.0: traits you can see. Shots home in, blades fly off, shields
 float in front of Zero, and one of them is a flying carpet. **[See all 18 traits](docs/traits.md)**. And the Card Key
 is useful now: every thrust [changes your other weapon](docs/traits.md#card-key-shuffle).
 
