@@ -690,6 +690,24 @@ do
   check(math.abs(s32(o + 0x54) - 0x28000) < 2 and math.abs(s32(o + 0x58) - (0x18000 - 36 * 256)) < 2 and r8(o + 0x24) == 0x80, "Spin: above Zero after half a turn")
   game(17); check(#ours() == 0, "Spin: one turn")
 
+  -- a boss hit by a copy: the swing itself must still hit
+  local BO = 0x0203A440
+  local function boss_hit(x) w32(x + 0x80, EOBJ + 0x74); w32(x + 0x8C, 4);   -- (the last thing it touched may be another one)
+    w8(BO + 0x94, 90); w8(BO + 0x96, 9) end
+  for _, t in ipairs({ T.spin, T.wave, T.gemini }) do
+    begin("0700", t); w8(BO + 0x94, 0); w8(A.READY, 3); a = spawn(); game(t.gemini and 26 or 8)
+    o = ours()[#ours()]; boss_hit(o); game(1)
+    check(r8(BO + 0x94) == 0 and r8(BO + 0x96) == 0, t.id .. ": its hit does not protect the boss")
+    if not t.wave then
+      check(r8(o + 10) & 4 == 0, t.id .. ": the copy hits nothing for now"); game(3)
+      check(r8(o + 10) & 4 == 0 and r8(a + 10) & 4 == 4, t.id .. ": only the copy")
+    end
+    boss_hit(a); game(1); check(r8(BO + 0x94) > 0, t.id .. ": the swing's own hit does"); w32(a + 0x8C, 0)
+    w8(BO + 0x94, 59); game(2); check(r8(BO + 0x94) == 59, t.id .. ": and goes on")
+    w8(BO + 0x94, 0); w8(A.READY, 1); drop(a); game(70); w8(A.READY, 3); a = spawn(); game(t.gemini and 26 or 8)
+    o = ours()[#ours()]; check(o and r8(o + 10) & 4 == 4, t.id .. ": copies hit again later"); drop(a); game(40)
+  end
+
   -- Gemini
   begin("0700", T.gemini); w32(TILE, 0xABCD); w32(TILE + 0x60 * 32, 0x5555); w32(Z + 0x48, 0x0400); w8(A.READY, 3)
   a = spawn(); game(1); w32(TILE, 0); w32(TILE + 0x60 * 32, 0); w32(Z + 0x54, 0x30000); game(23)

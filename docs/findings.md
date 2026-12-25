@@ -925,3 +925,12 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked:** GBA J in BizHawk and the mGBA dev build, DS J in BizHawk: log and mark written, no error.
 - **Buttons:** the game's own copy (0202E914) is not updated all the time, so the mark reads the console's register. In mGBA that must be the last call of the frame (docs/emu_api.md).
 - **Not tested:** mGBA 0.10.5.
+
+## 2026-12-25: Spin and Gemini cost damage on bosses (GBA J, DS J/US)
+- **Reported:** a Hammer with Spin does 1 damage to a boss. **Cause:** the half-damage copy hits first, the boss is then invincible, and the swing itself does nothing. Six button rhythms of 360 frames
+  each, 44 px away, two bosses: Flame Sword 165 and 160 without a trait, Spin 136 and 120, Gemini 124 and 113; MagPunch 64 and 60, Spin 45 and 52. The copy's touch on an invincible boss also delays the next swing.
+- **Fix (Spin, Wave, Gemini):** a copy's hit does not start the boss's timer; the copies hit nothing for that time instead, nor while the timer runs. Now Flame Sword Spin 189 and 174, Gemini 186 and 176;
+  MagPunch 72-76; Mega Hammer Spin 140 and 150, as without, Gemini 183 and 166. Never below "no trait" in the average. Wave as before.
+- **How a hit is seen:** the boss's timer goes up while a copy has status bit 4. The copy's "opponent" is no use: it holds the last thing touched, often another part of the boss.
+- **Out of the hammer's reach** only the copy hits (halved, and these two bosses halve again: 10 -> 2).
+- DS: one boss, never below "no trait". Steam: offline tests only.

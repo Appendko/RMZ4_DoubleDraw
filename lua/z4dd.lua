@@ -324,7 +324,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0 test 3"   -- shown in the log
+local BUILD = "2.0 test 4"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   if host == "ce" then ce_note = msg; return end
@@ -1137,6 +1137,38 @@ local function halve(o, n)
   if no_damage(n) then return end
   M.w8(o + O.DAMAGE, (n + 1) // 2)
   M.w8(o + O.OVERRIDE, M.r8(o + O.OVERRIDE) | 1)
+  V.weak[o] = true
+end
+
+-- A boss cannot be hit for a while after each hit. When a copy hit it first, the swing itself did nothing, and
+-- Spin and Gemini cost damage. So a copy's hit does not protect the boss; the copies hit nothing for that time instead.
+V.weak, V.rest, V.boss_time = {}, 0, 0
+function V.copy_hits(list)
+  V.rest = math.max(0, V.rest - 1)
+  local time, before = M.r8(A.BOSS_INV), V.boss_time
+  V.boss_time = time
+  if time <= before then return end                  -- not hit now
+  local by_copy = false
+  for _, a in ipairs(list) do
+    if M.r8(a + O.STATUS) & 4 == 4 then              -- it hit something in this frame
+      if not (copies[a] and V.weak[a]) then return end
+      by_copy = true
+    end
+  end
+  if not by_copy then return end
+  local limit = SETTINGS.BOSS_INVINCIBILITY
+  V.rest = limit and limit > 0 and math.min(limit, time) or time
+  M.w8(A.BOSS_INV, 0); M.w8(A.BOSS_INV + 2, 0); V.boss_time = 0
+end
+function V.copies_rest()
+  local rest = V.rest > 0 or M.r8(A.BOSS_INV) > 1    -- a copy that touches the protected boss delays the next swing
+  for o in pairs(V.weak) do
+    if not copies[o] then V.weak[o] = nil
+    elseif rest then
+      M.wp(o + O.OPPONENT, 0); M.w32(o + O.STATUS, 0)   -- the game leaves its old hit there now: do not count it again
+      if M.r8(o + O.FLAGS) & 4 == 4 then M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) & ~4); V.weak[o] = "resting" end
+    elseif V.weak[o] == "resting" then M.w8(o + O.FLAGS, M.r8(o + O.FLAGS) | 4); V.weak[o] = true end
+  end
 end
 local function damage_of(o)
   if M.r8(o + O.OVERRIDE) & 1 == 1 then return M.r8(o + O.DAMAGE) end
@@ -2333,11 +2365,13 @@ function V.step()
       if trait.wave then wave_start(a) else spin_start(a) end
     end
   end
+  V.copy_hits(list)
   wave_step()
   spin_step()
   gemini_step(list, trait.gemini)
   giant_step(list, trait.giant)
   orbit_step(list, trait.orbit)
+  V.copies_rest()
   V.recoil_step(list, trait.touch)
   barrier_step(S.traits[2].barrier)
   if barrier and barrier.age > START then
