@@ -1292,6 +1292,18 @@ do
     check(count("MARK") == 2, "Steam log: one second also in a pause, with 10 looks per second")
     w32(0x14256DDC0, 0); st(5); S.remaining = 9999
   end
+  do                                               -- hold Start in a scene
+    local RUN, BOX, CMD, TEXT, PAD = 0x1423FE6D0, 0x1426377F0, 0x141BF8BE0, 0x141D4AEC7, 0x14256DDC0
+    local function scene(step, n) w8(RUN + 2, 1); w64(RUN + 0x10, CMD); w32(CMD, 0x0217); w32(RUN + 0x13C, 60); w32(RUN + 0x1CC, 0x8000)
+      w32(BOX + 0x0C, 1 | step << 8); w32(BOX + 0x10, n); w64(BOX + 0x20, TEXT); w64(BOX + 0x28, TEXT + 27) end
+    for i, c in ipairs({ 1, 2, 0xFE, 3, 0xFF }) do w8(TEXT + i - 1, c) end
+    w32(PAD, 0); scene(3, 0); st(2); check(r32(RUN + 0x13C) == 60 and r8(BOX + 0x0D) == 3, "Steam scene: Start not held, nothing changed")
+    w32(PAD, 8); st(1); scene(3, 0); st(1); check(r32(RUN + 0x13C) == 53 and r8(BOX + 0x0D) == 5, "Steam scene: Start held, a shorter wait, the message closes")
+    check(r32(BOX + 0x28) == 0 and r32(BOX + 0x2C) == 0, "Steam scene: no more pages, the whole pointer cleared")
+    w32(RUN + 0x1CC, 0x8010); st(1); check(r32(RUN + 0x13C) == 53, "Steam scene: full waits while the scene presses buttons for Zero")
+    scene(4, 0); w8(TEXT + 1, 0xF6); w64(BOX + 0x20, TEXT + 1); st(1); check(r8(BOX + 0x0D) == 4, "Steam scene: a question waits for the player")
+    w8(TEXT + 1, 2); w32(PAD, 0); w8(RUN + 2, 0); w32(BOX + 0x0C, 0); st(1)
+  end
   local left = S.remaining; st(5, 2); check(S.remaining == left - 10, "Steam: skipped frames count")
   left = S.remaining; w32(IGT, r32(IGT) - 3000); w8(Z + 0x134, 1); st(3)
   check(S.remaining >= left - 4 and holding(S.pair[2]), "Steam: clock put back by a death: weapon back, countdown goes on")
@@ -1405,6 +1417,12 @@ do
     over = 99; draw("0701", N, "0403", T.barrier); game(10); sh = all(WL)[1]
     check(#all(WL) == 1 and r32(SLOTS + 32 * r8(sh + 0x3B)) == 0x2460621F, "Steam: a shield's colors are remembered")
     draw("0701", N, "0402", T.barrier); game(30); check(#all(WL) == 1 and not bad, "Steam: colors never right: a shield all the same"); over = 0
+    draw("0308", N, "0308", N); game(40)
+    local foe = make(EL); w64(foe + 0x20, 0); w8(foe + 0x3B, 9)
+    draw("0308", N, "0402", T.barrier); game(10); sh = all(WL)[1]
+    check(sh and r8(sh + 0x3B) == 14, "Steam: a shield keeps away from the colors of what is on the screen")
+    w64(foe + 0x20, FREE); draw("0308", N, "0308", N); game(40); draw("0308", N, "0402", T.barrier); game(10); sh = all(WL)[1]
+    check(sh and r8(sh + 0x3B) == 9, "Steam: else its usual color row")
     for item = 0, 4 do
       draw("0308", N, "040" .. item, T.barrier); game(6); t = all(WL)
       check(#t == 1 and r8(t[1] + 0x1F) == item or #t == 1 and r8(t[1] + 0x18) == 1, "Steam: Barrier: one object for shield " .. item)

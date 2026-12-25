@@ -1015,3 +1015,14 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Now:** `z4dd_log.txt` next to the table. The snapshot of a mark has no sprite counts there (the game keeps its sprite list elsewhere).
 - **Buttons:** `0x14256DDC0`, u16 with the GBA bits (Start 8), held buttons; also right in scenes and pause. Zero's own copy (`Zero+250`) stands still there.
 - **Checked in the game:** settings, draws, attacks, R, scenes, a death, stages, one mark after 1 s of L + R + Down, written once per second.
+
+## Fast scenes on Steam, and fixes checked in the game (2026-12-26)
+- **Addresses:** scene runner `0x1423FE6D0` (+02 bit 0 on, +10 u64 command, +13C wait, +1CC the buttons it presses for Zero, 8000 = none), commands are 16 bytes in `0x141xxxxxx`;
+  message box `0x1426377F0` (same as GBA up to +10, then u64 pointers: +18 text, +20 this page, +28 next page). Bit 0x80 of `0x1423FE6C8`: the game's own skip is allowed (scene already seen).
+- **How found:** memory before and after the first message of the opening; the buttons by pressing Left and Right in a scene and looking for bytes that follow.
+- **Times, Start held against pressing the button at each message:** opening 35.5 s / 68.3 s, stage 2 4.0 / 20.3 s, stage 4 9.8 / 16.6 s, stage 8 4.0 / 11.1 s. Zero ends at the same place; opening and stage 4: the same commands in the same order.
+  The bit for the game's own skip was switched off for this, as in a scene never seen.
+- **Not checked:** the scenes after 4 missions and after the second Area Zero, the ending.
+- **Spin, Gemini on a boss** (stage 4, 9-11 runs of 4.6 s each): Flame Sword 10.9 without a trait, Spin 10.7, Gemini 9.4; Mega Hammer 6.4, Spin 7.7, Gemini 7.7. The boss moves on, so these numbers are rough; no loss beyond that.
+- **On an enemy:** Flame Sword 10, Giant 10 + 10, Gemini 10 + 5. Triple is also tripled when B is mashed. Hammer Spin after a Hive Bomb: 3 swings, 3 copies. Borrowed color rows get their colors back.
+- **Free color row:** the address for the sprite list was empty on Steam, so a floating shield could take a row in use. Now the script looks at the row each object names (+3B).

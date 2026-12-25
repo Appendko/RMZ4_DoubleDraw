@@ -289,12 +289,15 @@ local STEAM = {
   PARRY_ONCE = true, ZOBJ = STEAM_ZERO, NOT_SHOT = {},
   WLIST = 0x14251EF40, ELIST = 0x14251F000, EWPOOL = 0x142566280, ESIZE = 0x148, SLIST = 0x14251F080, SPOOL = 0x142544250, SSIZE = 0x168,
   NOP = 0x140507A3B, FREE = 0x140507A10, DRAW_SCALED = 0x140506E40, DRAW_TURNED = 0x140506E40, THROWN_END = 0x14045BC20,
-  SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, FREE_ROWS = { 9, 14, 15, 11, 4 }, OAM = 0x14261F000,
+  SHIELD_START = 0x140450A80, SHIELD_LOADS = 0x181, FREE_ROWS = { 9, 14, 15, 11, 4 },
+  ROW_LISTS = { 0x14251EF80, 0x14251EFC0, 0x14251F000, 0x14251F040, 0x14251F080 },   -- bosses, enemies, their shots, effects, solids
   -- constant data that looks like a Zero who holds shield 0-4 (+18: 0 or 1, +137: the shield, +1CA: 0 or 1, else the game crashes)
   SHIELD_OWNER = { [0] = 0x141CA04A0, 0x141CA06F8, 0x141CA038C, 0x141CA87F8, 0x141CA1D58 },
   SHIELD_FIRST = { [0] = 0x11150000, 0x400B0000, 0x29204A49, 0x2460621F, 0x332C0000 },   -- the first two colors of each
   KEYS = STEAM_ZERO + 0x250,   -- the newest entry of a list of the last frames; same bits as on the GBA
   PAD = 0x14256DDC0,           -- the buttons as read, in scenes and in the pause menu too
+  RUNNER = 0x1423FE6D0, MESSAGE = 0x1426377F0, SCENES_AT = 0x141,   -- hold Start: scenes run faster
+  SCENE_O = { COMMAND = 0x10, WAIT = 0x13C, BUTTONS = 0x1CC, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x20, NEXT = 0x28 },
   TILES = 0x1425E8E20, TILEKIND = 0x1425E87E0, CAMERA_Y = 0x1425E8804,
 }
 local STEAM_O = {
@@ -1236,9 +1239,17 @@ function V.take_row(who, colors, not_this)
     local used = { [not_this or -1] = true }
     for _, other in pairs(V.rows) do used[other.row] = true end
     for _, old in ipairs(V.back) do used[old.row] = true end
-    for i = 0, 127 do                                -- what is on the screen now
-      local o = (A.OAM or 0x07000000) + i * 8
+    for i = 0, A.ROW_LISTS and -1 or 127 do          -- what is on the screen now
+      local o = 0x07000000 + i * 8
       if r16(o) & 0x300 ~= 0x200 then used[r16(o + 4) >> 12] = true end
+    end
+    for _, at in ipairs(A.ROW_LISTS or {}) do        -- Steam: what the objects say
+      local head = at + O.LIST.HEAD
+      local a, n = M.rp(head), 0
+      while a ~= head and a >> 24 == head >> 24 and n < 40 do
+        used[M.r8(a + O.PALETTE + 1)] = true
+        a, n = M.rp(a), n + 1
+      end
     end
     l = { who = who, row = A.FREE_ROWS[1], old = {}, mine = {} }
     for _, row in ipairs(A.FREE_ROWS) do
@@ -3035,18 +3046,20 @@ end
 -- only the waiting gets shorter, and each message closes on its first page. A question waits for the player.
 -- Not the waits while the scene moves Zero with buttons of its own: he would jump too early and miss the place
 -- where the scene waits for him (first stage's opening).
+V.SCENE_O = { COMMAND = 0x0C, WAIT = 0xD4, BUTTONS = 0x148, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x1C, NEXT = 0x20 }   -- GBA, DS
 function V.fast_scene()
   if not A.RUNNER or not SETTINGS.FAST_SCENES then return end
   if r16(A.PAD) & 8 == 0 or M.r8(A.RUNNER + 2) & 1 == 0 or M.r8(A.GMODE + 1) ~= 4 then return end
-  local wait, command, box = M.r32(A.RUNNER + 0xD4), M.r32(A.RUNNER + 0x0C), A.MESSAGE
+  local F, box = A.SCENE_O or V.SCENE_O, A.MESSAGE
+  local wait, command = M.r32(A.RUNNER + F.WAIT), M.rp(A.RUNNER + F.COMMAND)
   local x, y = M.r32(A.ZOBJ + O.X), M.r32(A.ZOBJ + O.Y)
-  local moves = x ~= V.scene_x or y ~= V.scene_y or r16(A.RUNNER + 0x148) & 0x3FF ~= 0
+  local moves = x ~= V.scene_x or y ~= V.scene_y or r16(A.RUNNER + F.BUTTONS) & 0x3FF ~= 0
   V.scene_x, V.scene_y = x, y
-  if wait > 1 and wait < 0x10000 and not moves then M.w32(A.RUNNER + 0xD4, math.max(1, wait - 7)) end
+  if wait > 1 and wait < 0x10000 and not moves then M.w32(A.RUNNER + F.WAIT, math.max(1, wait - 7)) end
   if command >> 24 ~= A.SCENES_AT or r16(command) ~= 0x0217 then return end   -- it waits for a message
-  local kind = M.r8(box + 0x0C)
+  local kind = M.r8(box + F.KIND)
   if kind ~= 1 and kind ~= 2 then return end
-  local text = M.r32(box + 0x1C)
+  local text = M.rp(box + F.PAGE)
   if text >> 24 ~= A.SCENES_AT then return end
   if V.asked_at ~= text then                       -- look for a question once per page
     V.asked_at, V.asks = text, true
@@ -3056,11 +3069,11 @@ function V.fast_scene()
     end
   end
   if V.asks then return end
-  local step, n = M.r8(box + 0x0D), r16(box + 0x10)
-  if M.r32(box + 0x20) ~= 0 then M.w32(box + 0x20, 0) end
-  if step == 1 and n < 0x38 then M.w8(box + 0x10, 0x38)
-  elseif step == 3 or step == 4 then M.w8(box + 0x0D, 5)
-  elseif step == 6 and n > 4 then M.w8(box + 0x10, 4) end
+  local step, n = M.r8(box + F.STEP), r16(box + F.COUNT)
+  if M.rp(box + F.NEXT) ~= 0 then M.w32(box + F.NEXT, 0); if A.WSLOTS then M.w32(box + F.NEXT + 4, 0) end end
+  if step == 1 and n < 0x38 then M.w8(box + F.COUNT, 0x38)
+  elseif step == 3 or step == 4 then M.w8(box + F.STEP, 5)
+  elseif step == 6 and n > 4 then M.w8(box + F.COUNT, 4) end
 end
 
 local function frame()
