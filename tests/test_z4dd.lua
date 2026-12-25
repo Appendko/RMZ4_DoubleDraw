@@ -1121,6 +1121,16 @@ local function load_ds(code, d, overrides)
   return D
 end
 
+-- The buttons of the console read 0 there (all pressed): the mark must come from the game's own word.
+for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
+  local LOG = "test_log.txt"
+  local D = load_ds(code, d, { STREAM_FILE = "", LOG_FILE = ((tmp .. "/" .. LOG):gsub("\\", "/")) })
+  local function marks() local _, n = (read_out(LOG) or ""):gsub("MARK", ""); return n end
+  D.step(200); check(marks() == 0, code .. ": no mark without buttons")
+  w8(0x020335B4, 0x80); w8(0x020335B5, 0x03); D.step(100); check(marks() == 1, code .. ": L + R + Down marks once")
+  stop_cb(); os.remove(tmp .. "/" .. LOG)
+end
+
 for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   local D = load_ds(code, d, { STREAM_FILE = "", PERIOD = 2, TRAITS = true })
   local S, Z = Z4DD.state, D.Z

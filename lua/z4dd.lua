@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.1)                  #
+-- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.2)                  #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
 -- #  and on Steam: Zero/ZX Legacy Collection (Cheat Engine 7.7,    #
@@ -334,7 +334,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0-beta.1"   -- shown in the log
+local BUILD = "2.0-beta.2"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   if host == "ce" then ce_note = msg; return end
@@ -2641,7 +2641,11 @@ if Log.on then
   local MARK_KEYS, MARK_FRAMES = 0x380, 60         -- L + R + Down
   -- From the console (0 = pressed), not from the game, which does not look at them all the time. mGBA refuses every other call
   -- in the same frame after this read ("Function called from invalid context"), so it must be the last one of the frame.
-  local function buttons() return ~(host == "mgba" and emu:read16(0x04000130) or r16(0x04000130)) & 0x3FF end
+  -- On DS BizHawk gives 0 there (all pressed): use the game's own word.
+  local function buttons()
+    if A.SCENES_AT == 2 then return r16(A.PAD) & 0x3FF end
+    return ~(host == "mgba" and emu:read16(0x04000130) or r16(0x04000130)) & 0x3FF
+  end
   local seen, held, marks, wrong, lost = {}, 0, 0, 0, false
   local function name(i) return S.pair[i].name .. (S.traits[i].id ~= "" and " (" .. S.traits[i].id .. ")" or "") end
   local function place()

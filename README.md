@@ -18,7 +18,7 @@ is useful now: every thrust [changes your other weapon](docs/traits.md#card-key-
 
 New in 1.1: every drawn weapon gets a random **trait** and takes its color.
 
-New in 1.2: the DS and Steam collections. Also fixed: in 1.1 the damage of some shots with a trait could pile up from shot
+New in 2.0: the DS and Steam collections. Also fixed: in 1.1 the damage of some shots with a trait could pile up from shot
 to shot (a Heavy Ice Buster soon did far more than 2x).
 
 Z4DD 1.0 is the first numbered release. It rewrites the original Z4DD script (Ver. 20250607,
@@ -33,8 +33,8 @@ Supported games (the script finds out by itself which one is running):
 | Game | Runs in |
 |---|---|
 | GBA *Rockman Zero 4* (J, `B4ZJ`), *Mega Man Zero 4* (US, `B4ZE`) | mGBA or BizHawk |
-| DS *Rockman Zero Collection* (J, `B6ZJ`), *Mega Man Zero Collection* (US, `B6ZE`), new in 1.2 | BizHawk (mGBA can't run DS games) |
-| Steam *Mega Man Zero/ZX Legacy Collection*, new in 1.2 | Cheat Engine: see [Steam version](#steam-version) |
+| DS *Rockman Zero Collection* (J, `B6ZJ`), *Mega Man Zero Collection* (US, `B6ZE`), new in 2.0 | BizHawk (mGBA can't run DS games) |
+| Steam *Mega Man Zero/ZX Legacy Collection*, new in 2.0 | Cheat Engine: see [Steam version](#steam-version) |
 
 In the collections, only Zero 4 is changed; during the other games and in the menus the script waits.
 With any other game, including the European GBA and DS releases, it writes nothing. The weapon names in the overlay

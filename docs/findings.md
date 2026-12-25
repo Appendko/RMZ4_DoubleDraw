@@ -981,4 +981,13 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked:** base scenes 3-15 started by hand: all ended, the longest 5662 -> 966 frames, another 4192 -> 344; with the real script 7, 9, 13, 14: same progress flags as without Start.
   Openings of 16 stages (J) and 5 (US): same place, checkpoint and flags. mGBA dev build, `boss_low`: from the first boss's defeat to free play in the base, with results and save menu, 48 s;
   without Start, pressing A, the first scene was not over after 100 s.
-- **Not checked:** the real scenes after 4 missions and after the second Area Zero (only scenes 9, 13, 14... started by hand), the ending, mGBA 0.10.5. DS and Steam: not built.
+- **Not checked:** the real scenes after 4 missions and after the second Area Zero (only scenes 9, 13, 14... started by hand), the ending, mGBA 0.10.5. Steam: not built.
+
+## Fast scenes on DS (2026-12-25, J and US, BizHawk)
+- **Same runner, other places:** RUNNER `0x021452F8`, message box `0x0214649C`, held buttons `0x020335B4` (US: -0x1D00, the buttons are at the same place). Scenes and texts are in RAM, so a list starts with address byte 02.
+- **Openings:** 8 stages each on J and US with the game's own skip blocked: same end with and without Start (stage 1: 3707 -> 1425 frames, others 477-1151 -> about 260).
+- **Base scenes started by hand:** 3-8, 10-12 on J and US, 9, 14 and 15 on US: same last command, mode and flags (14: 5993 -> 1002 frames, 9: 4523 -> 376, 15: 1103 -> 98). Scene 13: ended with Start, not compared.
+- **Scene 9 has the game's own skip,** allowed a few frames after it starts. Start arriving just then skips it, as without the script.
+- **First boss to the base, Start held (US):** free in the base 2388 frames after the boss, results screen included. Without Start, tapping A, the scene after the results was not over 8300 frames later.
+- **First boss to the base (J):** the same way with and without Start: results, base scenes 14 and 3, then stage 0E. Arrived there about 3170 frames after the boss with Start held, 15660 without.
+- **Log mark on DS:** BizHawk's `0x04000130` reads 0 on DS (= all pressed): one false MARK after a second and never a real one, in beta 1 too. Now `0x020335B4` is read there (L + R + Down = 0x380).

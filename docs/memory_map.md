@@ -128,7 +128,7 @@ Found 2026-12-25 for the shuffle (findings.md), checked in the game on all three
 
 Tiles and colors of each weapon: table `PICTURES` in lua/z4dd.lua. In the last sheet the DS and Steam picture numbers are one higher.
 
-## Scenes (GBA; details in findings.md)
+## Scenes (GBA; DS: runner `0x021452F8`, message box `0x0214649C`, buttons `0x020335B4`; details in findings.md)
 
 | Address | Meaning |
 |---|---|
