@@ -1001,4 +1001,4 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Damage against the version before:** the same for 5 blades and 11 rods at 90 px, GBA and DS, except Electric Nail (0604): its spark no longer flies as a wave of its own, one hit of 3 per thrust (before: sometimes two).
   The first hit area ended 4 px above the floor and missed low enemies on DS; it now reaches Zero's feet.
 - **Bosses of stage 10 (GBA), 100 px away:** the same or more; the crescent is higher than the old copies and hits a boss they flew under.
-- **Random play:** GBA 6 places x 2500 frames, DS 6 x 1500, Wave with and without a floating shield: lists right, no script error. mGBA dev build: the same numbers of objects. Not checked: mGBA 0.10.5. Steam: not built.
+- **Random play:** GBA 6 places x 2500 frames, DS 6 x 1500, Wave with and without a floating shield: lists right, no script error. mGBA dev build and 0.10.5: fine too (blades, rods). Steam: not built.
