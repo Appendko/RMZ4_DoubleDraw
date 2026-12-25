@@ -900,4 +900,6 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   real pulls. Lamp and Electric Rod (Spin) pull too. Vines: Beam Shot, Spread Shot (Homing), Ice Shield, Iron Pipe, Hive Bomb and Card Key clear all six stalks, the plain Lamp none.
   Setting off: nothing happens. Object lists right at every check, no script error, the longest step 16 ms.
 - **Small:** a hit made while the setting is off counts when it is turned on later (the mark 0x08 stays set too).
-- **Not tested:** mGBA; a person playing.
+- **mGBA (dev build, GBA J):** all four switches pulled with weapons; with the setting off nothing (tried on two). Vines: Beam Shot, Iron Pipe and Hive Bomb clear all six stalks, the plain Lamp
+  none, setting off none.
+- **Not tested:** mGBA 0.10.5; a person playing.
