@@ -24,7 +24,7 @@ OVERLAY_FILES = ["overlay.html", "cards.html", "deck.html", "z4_common.js", "wea
 
 def version():
     head = open(os.path.join(ROOT, "lua", "z4dd.lua"), encoding="utf-8").read(2000)
-    return re.search(r"Z4DD (\d+\.\d+(?:\.\d+)?)", head).group(1)
+    return re.search(r"Z4DD (\d+\.\d+(?:\.\d+)?(?:-\w+\.\d+)?)", head).group(1)
 
 
 def main():

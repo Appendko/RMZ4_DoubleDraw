@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 2.0)                         #
+-- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.1)                  #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
 -- #  and on Steam: Zero/ZX Legacy Collection (Cheat Engine 7.7,    #
@@ -325,7 +325,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0 test 6"   -- shown in the log
+local BUILD = "2.0-beta.1"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   if host == "ce" then ce_note = msg; return end
