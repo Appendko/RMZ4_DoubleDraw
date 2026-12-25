@@ -30,8 +30,8 @@ local SETTINGS = {
   ANY_ATTACK     = true,  -- 轉送基地的開關和地下樹林的藤蔓: 任何武器都打得動, 不必空手 / the switches in the
                           -- Teleporter Base and the vines in the Subterranean Forest react to every weapon,
                           -- not only to the empty Z-Knuckle
-  FAST_SCENES    = true,  -- 按住 Start 快轉劇情和對話(只有GBA版) / hold Start to run through scenes and their
-                          -- dialogue (GBA only)
+  FAST_SCENES    = true,  -- 按住 Start 快轉劇情和對話(GBA, DS) / hold Start to run through scenes and their
+                          -- dialogue (GBA and DS)
 
   -- Extras. The items below are written into the game's memory, so they end up in your save
   -- the next time the game saves. 以下功能會寫進存檔。
@@ -167,6 +167,7 @@ local GBA = {
                          -- +148 u16 buttons the scene presses for Zero (8000 = none)
   MESSAGE  = 0x0202F388, -- message box: +0C 1 or 2 = open, +0D step (1 opens, 3 types, 4-5 waits for a button, 6 closes),
                          -- +10 u16 frames of opening / closing x4, +1C pointer to this page, +20 to the next one or 0
+  SCENES_AT = 8,         -- scenes and texts are in ROM: first byte of their addresses
   TILEKIND = 0x02000C68, -- pointer to the kinds of the stage's blocks (u16 each)
   CAMERA_Y = 0x02000C7C, -- s32 middle of the screen, 256 = 1 pixel
   TILES    = 0x02001290, -- u16 stage width in blocks of 16 pixels, u16, then the number of every block, row by row
@@ -228,6 +229,7 @@ local function ds_map(d)
     ZERO4 = { { 0x0215211C - d, 1, 1 }, { 0x02149FF8 - d, 3, 30 }, { 0x0214EE78 - d, 2, 29 } },
     -- For the visible traits. The program code and its tables are at the same place in J and US.
     WLIST = 0x021480D0 - d, ELIST = 0x02148154 - d, EWPOOL = 0x0214AEE0 - d, SLIST = 0x021481AC - d, SPOOL = 0x0214FCAC - d,
+    PAD = 0x020335B4, RUNNER = 0x021452F8 - d, MESSAGE = 0x0214649C - d, SCENES_AT = 2,   -- hold Start: scenes run faster
     ZOBJ = zero, KEYS = 0x021452EC - d, TILEKIND = 0x02117E14 - d, TILES = 0x02118444 - d, CAMERA_Y = 0x02117E28 - d,
     FLIST = 0x02148180 - d, FPOOL = 0x0214C2C0 - d, FPOOL_SIZE = 0x94,
     DUST = d == 0 and 0x020A9C95 or 0x020A98CD,      -- this one is not at the same place in US
@@ -2818,11 +2820,11 @@ function V.fast_scene()
   local moves = x ~= V.scene_x or y ~= V.scene_y or r16(A.RUNNER + 0x148) & 0x3FF ~= 0
   V.scene_x, V.scene_y = x, y
   if wait > 1 and wait < 0x10000 and not moves then M.w32(A.RUNNER + 0xD4, math.max(1, wait - 7)) end
-  if command >> 24 ~= 8 or r16(command) ~= 0x0217 then return end   -- it waits for a message
+  if command >> 24 ~= A.SCENES_AT or r16(command) ~= 0x0217 then return end   -- it waits for a message
   local kind = M.r8(box + 0x0C)
   if kind ~= 1 and kind ~= 2 then return end
   local text = M.r32(box + 0x1C)
-  if text >> 24 ~= 8 then return end
+  if text >> 24 ~= A.SCENES_AT then return end
   if V.asked_at ~= text then                       -- look for a question once per page
     V.asked_at, V.asks = text, true
     for i = 0, 4000 do
