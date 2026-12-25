@@ -1029,5 +1029,13 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 
 ## Spin turned the wrong way for a Zero who looks to the left (2026-12-26)
 - **Asked by the user; found:** the copy went round the right way (clockwise to the right, counter-clockwise to the left), but to the left its picture turned the other way: the draw function negates the angle (+24) of a mirrored object, and the script had mirrored it too.
-- **Fix:** the same angle for both sides. **Checked by pictures, left and right:** Flame Sword, Mega Hammer, Bee Rod on GBA J and DS J, the sword also on DS US. Steam: its draw function (`140506E40`) negates the angle in the same way; not yet seen in the game.
+- **Fix:** the same angle for both sides. **Checked by pictures, left and right:** Flame Sword, Mega Hammer, Bee Rod on GBA J and DS J, the sword also on DS US. Steam: its draw function (`140506E40`) negates the angle in the same way; seen in the game with the same three weapons, both sides right.
 - **Orbit** (sword, hammer, GBA) was right on both sides.
+
+## Late scenes, the ending and a long play on Steam (2026-12-26)
+- **Scene lists:** table per stage at `0x141C667D0 + 8 * stage`; the base (17) has 16 scenes, stage 18 is the ending (225 commands). Started by hand: pointer to runner +08 and +10, bit 0 of +02.
+- **All 16 base scenes with Start held:** all ended. Against pressing the button at each message, same last command, place and game mode: 9 17 / 116 s, 11 7 / 86 s, 13 15 / 164 s, 14 23 / 156 s, 15 4.5 / 27 s.
+  The test pressed late at some messages, so the times without Start are a bit long. Ciel's question at the end of 7 (save?) waits for the player, also with Start held.
+- **Ending, Start held:** about 3 minutes (5 without a key); the credits keep about their own speed. It ends in the base, at the question whether to save.
+- **Not checked:** the same scenes reached by really playing 4 missions and the second Area Zero.
+- **Random play, 25 minutes, log on:** 24 places, 11 bosses, 169 draws; no bad list, no error, no crash; slowest step 141 ms, once.
