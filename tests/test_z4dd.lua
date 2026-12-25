@@ -812,6 +812,53 @@ do
   carpet_begin(); press(); fl = floor_of(); S.traits[2] = T.barrier; S.rolls = S.rolls + 1; game(2); check(r32(fl + 0x14) == FREE, "Carpet: a new draw ends it")
   solid_reset(); w8(A.TYPEC, 0)
 
+  -- Card Key: the shuffle
+  local function thrust()                          -- the game's thrust: 4 frames out, then its timer runs to 5; Zero's arm follows
+    local c, n = spawn(BOX), 0
+    w8(c + 9, 0x30); w32(c + 0x3C, 0x088AED78); w8(c + 0x0C, 1); w8(c + 0x0D, 0); w8(c + 0x12, 0); w8(A.READY, 3); w16(Z + 0x70, 0x0502); w16(Z + 0x72, 2)
+    return function()                              -- one frame; false when it is over
+      n = n + 1
+      local t = r8(c + 0x12) + 1; w8(c + 0x12, t); w16(Z + 0x72, math.max(1, r16(Z + 0x72) - 1))
+      if r8(c + 0x0D) == 0 and t == 5 then w8(c + 0x0D, 1); w8(c + 0x12, 0); t = 0 end
+      if r8(c + 0x0D) == 1 and t == 5 then drop(c); w8(A.READY, 1); game(1); return false, n end
+      game(1); return true, n
+    end, c
+  end
+  local function things() local t, e = {}, r32(FH + 0x14); while e ~= FH + 0x14 and #t < 70 do t[#t + 1] = e; e = r32(e) end; return t end
+  local function card_begin(trait, other, t2) begin("0608", trait or Z4DD.normal); effects(64); w32(0x8948140, 0x13572468); w32(0x8948740, 0x0BCD1234); S.pair[2] = weapon(other or "0311"); S.traits[2] = t2 or Z4DD.normal; S.shuffles = 0; game(1) end
+  Z4DD.shuffle_pick = function() return weapon("0505") end
+  card_begin(); local frame, c = thrust(); w8(c + 10, 0x15)
+  for _ = 1, 8 do frame() end
+  check(S.shuffles == 0 and S.pair[2].id == "0311" and r8(c + 10) & 1 == 1 and #things() == 0, "Card Key: first the card")
+  frame(); local e = things()
+  check(S.shuffles == 1 and S.pair[2].id == "0505" and S.pair[1].id == "0608" and S.slot == 1, "Card Key: a new weapon in the other slot, the card stays")
+  check(#e == 2 and r32(e[1] + 0x3C) == 0x08C1C3E0 and r16(e[1] + 0x4E) == 5 and r8(e[1] + 10) & 1 == 1 and r8(c + 10) & 1 == 0, "Card Key: the card explodes")
+  check(r32(e[2] + 0x3C) == 0x088ADEE4 and r16(e[2] + 0x4E) == 0x46 and r8(e[2] + 10) & 1 == 0, "Card Key: the weapon is not to be seen yet")
+  local at = (r32(e[2] + 0x48) & 0x3FF) + 0; local color = r32(e[2] + 0x48) >> 12 & 15
+  check(at >= 0x90 and at + 16 <= 0xB8 and r32(0x06010000 + at * 32) == 0x13572468 and r32(0x03002D00 + (color - 2) * 32) == 0x0BCD1234, "Card Key: the weapon's picture and colors")
+  for _ = 1, 4 do frame() end
+  check(r8(e[2] + 10) & 1 == 1 and s32(e[2] + 0x54) > s32(Z + 0x54), "Card Key: after 5 frames the weapon is in his hand")
+  local on, n = true, 0; while on and n < 40 do on, n = frame() end
+  check(n == 18, "Card Key: the arm stays out 8 frames longer (" .. n .. ")")
+  check(r32(e[1] + 0x14) == FREE, "Card Key: the explosion is over"); game(3)
+  check(r32(e[2] + 0x14) == NOP and s32(e[2] + 0x54) < s32(Z + 0x54) + 30 * 256, "Card Key: the weapon comes back with the arm"); game(1)
+  check(r32(e[2] + 0x14) == FREE and S.shuffles == 1, "Card Key: then it is gone, one weapon for each thrust")
+  card_begin(T.gemini); frame = thrust(); for _ = 1, 10 do frame() end; e = things()
+  check(r32(0x06010000 + 0x30 * 32) == 0x13572468, "Card Key with Gemini: another place for the picture")
+  card_begin(nil, "0400", T.barrier); local rolls = S.rolls; frame = thrust(); for _ = 1, 10 do frame() end
+  check(S.pair[2].id == "0505" and not S.traits[2].barrier and S.rolls == rolls, "Card Key: replaces a floating shield, not a new draw"); game(3)
+  card_begin(); frame = thrust(); for _ = 1, 12 do frame() end; e = things(); w8(A.ZMODE + 1, 9); game(1); w8(A.ZMODE + 1, 0)
+  check(#e == 2 and r32(e[1] + 0x14) == FREE and r32(e[2] + 0x14) == FREE, "Card Key: dialogue ends the pictures")
+  card_begin(); effects(20); frame = thrust(); for _ = 1, 12 do frame() end; check(S.shuffles == 1 and #things() == 0, "Card Key: no pictures when the game needs its effects")
+  card_begin(); S.pair[1] = weapon("0607"); frame = thrust(); for _ = 1, 9 do frame() end; check(S.shuffles == 0, "other rods do not shuffle")
+  Z4DD.shuffle_pick = nil; local kinds2, same = {}, 0
+  for _ = 1, 40 do card_begin(); frame = thrust(); for _ = 1, 9 do frame() end; kinds2[S.pair[2].id] = true; if S.pair[2].type == 6 or S.pair[2].id == "0311" or S.traits[2].barrier then same = same + 1 end end
+  local many = 0; for _ in pairs(kinds2) do many = many + 1 end; check(many > 15 and same == 0, "Card Key: never a rod, never the same again (" .. many .. " weapons)")
+  Z4DD.settings.CARD_SHUFFLE = false; card_begin(); frame = thrust(); on, n = true, 0; while on and n < 40 do on, n = frame() end
+  check(S.shuffles == 0 and n == 10 and S.pair[2].id == "0311", "CARD_SHUFFLE = false: the normal Card Key"); Z4DD.settings.CARD_SHUFFLE = true
+  Z4DD.settings.TRAITS = false; card_begin(); frame = thrust(); for _ = 1, 9 do frame() end; check(S.shuffles == 1, "Card Key: also without traits"); Z4DD.settings.TRAITS = true
+  begin("0311", Z4DD.normal); game(5)
+
   local s, h
   local function held(up)                          -- the game's shield, up while B is held
     if up then a = spawn(BOX); w8(a + 9, 2); w8(a + 10, 0x1F); return a end
@@ -1257,6 +1304,15 @@ do
         and r8(d + 0x30) > 0x40 and r8(d + 0x1C) == 1 and r32(d + 0x84) == 0x10889F and r8(d + 0x3B) == 8 and r8(d + 0x3D) == 1, "Steam: Carpet: dust as the game makes it")
       w8(Z + 0x154, 0); game(4); check(#all(SL) == 0 and #all(WL) == 1 and not bad, "Steam: Carpet: shadows gone")
     end
+    -- Card Key: the pictures lie as on the DS, 5C8C4A0 further
+    draw("0608", N, "0700", N); Z4DD.shuffle_pick = function() return weapon("0312") end; S.shuffles = 0
+    w32(0x224E368 + 0x5C8C4A0, 0x24681357); w32(0x224E6A8 + 0x5C8C4A0, 0x12340BCD)
+    w8(Z + 0x174, 3); w16(Z + 0xC2, 2); o = make(WL); w8(o + 0x10, 1); w8(o + 0x11, 0x30); w8(o + 0x12, 0x1F); w8(o + 0x18, 1); w8(o + 0x19, 1); w64(o + 0x20, 0x140463000); w64(o + 0x70, 0x0225FC8C + 0x5C8C4A0)
+    local n0 = #effects(); game(14); local ef = effects(); local hd = ef[#ef]
+    check(S.shuffles == 1 and S.pair[2].id == "0312" and #ef == n0 + 2, "Steam: Card Key: a new weapon, two pictures")
+    check(hd and r64(hd + 0x70) == 0x0225D2D4 + 0x5C8C4A0 and r16(hd + 0x8A) == 0x4F and r8(hd + 0x12) & 1 == 1 and r64(hd + 0x78) == hd + 0xA0, "Steam: Card Key: the weapon in his hand")
+    check(r32(VR + ((r32(hd + 0x84) & 0x3FF) + 7) * 128) == 0x24681357 and r32(SLOTS + 32 * (r32(hd + 0x84) >> 12 & 15)) == 0x12340BCD, "Steam: Card Key: its picture and colors")
+    w64(o + 0x20, FREE); w8(Z + 0x174, 1); game(8); check(r64(hd + 0x20) == FREE and not bad, "Steam: Card Key: gone with the arm"); Z4DD.shuffle_pick = nil
     -- which traits
     local ok = { wave = 1, gemini = 1, spin = 1, giant = 1, rgb = 1, homing = 1, triple = 1, orbit = 1, reflect = 1, recoil = 1, barrier = 1, carpet = 1, heavy = 1, rapid = 1, wild = 1, thunder = 1, fire = 1, ice = 1, [""] = 1 }
     local wrong = nil
