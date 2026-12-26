@@ -555,7 +555,7 @@ local TRAITS = {
   barrier  = { id = "barrier",  color = { 0.40, 0.75, 1.00 }, barrier = true },
   reflect  = { id = "reflect",  color = { 0.85, 0.93, 1.00 }, barrier = true, tint = true, reflect = true },
   recoil   = { id = "recoil",   color = { 1.00, 0.45, 0.20 }, touch = 8 },  -- damage; a parry, see recoil_step
-  carpet   = { id = "carpet",   color = { 0.90, 0.40, 1.00 }, barrier = true, tint = true, carpet = true },
+  carpet   = { id = "carpet",   color = { 0.90, 0.40, 1.00 }, barrier = true, tint = true, carpet = true, ram = 6 },  -- ram: damage of a flying one
   giant3   = { id = "giant",    color = { 1.00, 0.80, 0.20 }, barrier = true, size = 2 },
   rapid3   = { id = "rapid",    color = { 1.00, 1.00, 1.00 }, damage = 0.75, rapid = true, boss_inv = 30 },  -- rods
 }
@@ -636,7 +636,8 @@ local function scale(n, mult) return math.max(1, math.floor(n * mult + 0.5)) end
 
 -- "5x4" = 4 hits of 5, "4/7" = two parts: scale the damage, keep the number of hits
 local function shown_power(w, trait)
-  if trait.light or trait.touch then return tostring(trait.light or trait.touch) end
+  local own = trait.light or trait.touch or trait.ram
+  if own then return tostring(own) end
   if not trait.damage then return w.power end
   return (w.power:gsub("(x?)(%d+)", function(x, n)
     n = tonumber(n)
@@ -2022,6 +2023,7 @@ local function new_hitter(shield, damage, width, height)
   M.w8(o + O.FLAGS, 4)
   return o
 end
+V.new_hitter = new_hitter
 local function put(o, x, y) M.w32(o + O.X, round(x)); M.w32(o + O.Y, round(y)) end
 
 -- Recoil: a parry. In the first PARRY frames after the shield is raised it hits what it touches, once, and pushes it
@@ -2248,8 +2250,31 @@ local function speed_effects(c, shield, dy, hidden)
   if fast and c.age % DUST_EVERY == 0 then dust(c.x - c.dir * 14 * 256, c.y + 6 * 256, c.dir) end
 end
 
+-- It hurts what it flies into, as long as it is fast (when its shadows are seen). An unseen object, as Recoil's, a
+-- little longer than the carpet at its front. One hit, then none until it has passed that enemy. Bosses: as a copy's hit,
+-- it does not protect them from Zero's weapon.
+local RAM_W, RAM_H, RAM_AHEAD, RAM_REST = 48, 20, 6, 30    -- pixels; most frames without a hit
+local function ram_step(c, shield, damage)
+  if c.hitter and not copies[c.hitter] then c.hitter = nil end
+  c.rest = math.max(0, (c.rest or 0) - 1)
+  if c.hitter then
+    local body = M.rp(c.hitter + O.OPPONENT)
+    if body ~= 0 then c.rest = RAM_REST end
+  end
+  if not damage or c.speed <= 512 or c.rest > 0 then
+    if c.hitter then release(c.hitter); c.hitter = nil end
+    return
+  end
+  if not c.hitter then
+    c.hitter = V.new_hitter(shield, damage, RAM_W * 256, RAM_H * 256)
+    if not c.hitter then return end
+    V.weak[c.hitter] = true
+  end
+  M.w32(c.hitter + O.X, c.x + c.dir * RAM_AHEAD * 256); M.w32(c.hitter + O.Y, c.y)
+end
+
 function V.carpet_forget() carpet, used, switch = nil, false, nil end
-function V.carpet_pause() if carpet then carpet.look, carpet.shadows, carpet.trail = nil, nil, nil end end
+function V.carpet_pause() if carpet then carpet.look, carpet.shadows, carpet.trail, carpet.hitter = nil, nil, nil, nil end end
 function V.carpet_end(shield)
   local c = carpet
   carpet = nil
@@ -2257,6 +2282,7 @@ function V.carpet_end(shield)
   local list = solids()
   for _, a in ipairs(list or {}) do if a == c.o then remove_floor(a, c.old) end end
   for _, o in pairs(c.shadows or {}) do if copies[o] then release(o) end end
+  if c.hitter and copies[c.hitter] then release(c.hitter) end
   if shield then
     for i, v in pairs(c.look or {}) do M.wp(shield + i, v) end
     M.w8(shield + O.FLAGS2, c.flags2)
@@ -2343,6 +2369,7 @@ function V.carpet_step(shield)
   M.w8(shield + O.FLAGS, gone and 0x5E or 0x5F)       -- the same way round for left and right; blinks
   M.w32(shield + O.TILE, M.r32(shield + O.TILE) | 0x100000); M.w8(shield + O.MIRROR, M.r8(shield + O.MIRROR) | 1)
   speed_effects(c, shield, lies[2] * 256, gone)
+  ram_step(c, shield, S.traits[2].ram)
 end
 end)()
 

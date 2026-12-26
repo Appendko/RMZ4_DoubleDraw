@@ -904,11 +904,21 @@ do
   local function start_ride(free) carpet_begin(); effects(free); if free == 63 then w32(FH + 0x10, FP + 2) end; press(); fl = floor_of(); w32(Z + 0x54, s32(fl + 0x54)); w32(Z + 0x58, s32(fl + 0x58)) end
   local function dusts() local n, a = 0, r32(FH + 0x14); while a ~= FH + 0x14 and n < 70 do n = n + 1; a = r32(a) end; return n end
   start_ride(64); ride(10); check(#ours() == 1 and dusts() == 0, "Carpet: no shadows or dust while slow")
-  ride(40); check(#ours() == 4, "Carpet: three shadows"); local shown = 0
+  ride(40); check(#ours() == 5, "Carpet: three shadows and what hits"); local shown = 0
   for _, a in ipairs(ours()) do if r8(a + 0x22) == 12 then shown = shown + 1; check(r8(a + 10) & 4 == 0 and s32(a + 0x54) < s32(fl + 0x54), "Carpet: a shadow is behind and touches nothing") end end
   check(shown == 3, "Carpet: shadows are red")
   local d = r32(FH + 0x14); check(dusts() >= 5 and r32(d + 0x14) == 0x080D1DD1 and r8(d + 0x1C) >= 100 and r32(d + 4) == FH + 0x14 and r16(FH + 10) == 64 - dusts(), "Carpet: dust, the effect list is right")
   press(); game(1); check(#ours() == 1 and not floor_of(), "Carpet: shadows end with it")
+  -- it hurts what it flies into
+  local function hitter() for _, a in ipairs(ours()) do if r32(a + 0x74) == a + 0xC0 then return a end end end
+  start_ride(64); ride(10); check(not hitter(), "Carpet: hits nothing while slow"); ride(30); local h = hitter()
+  check(h and r8(r32(h + 0x74) + 3) == T.carpet.ram and r8(h + 10) == 4 and s32(h + 0x54) == s32(fl + 0x54) + 6 * 256 and s32(h + 0x58) == s32(fl + 0x58), "Carpet: an unseen object that hits, a little ahead")
+  w32(h + 0x80, 0x03004B80 + 0x74); ride(1); check(not hitter() and r32(h + 0x14) == FREE, "Carpet: one hit")
+  ride(28); check(not hitter(), "Carpet: then none for 30 frames"); ride(2); h = hitter(); check(h, "Carpet: and again")
+  w8(A.BOSS_INV, 0); game(1); w8(h + 0x8C, 4); w8(A.BOSS_INV, 60); ride(1); check(r8(A.BOSS_INV) == 0, "Carpet: its hit does not protect a boss from Zero's weapon"); w8(h + 0x8C, 0)
+  ride(1); press(); game(1); check(not hitter() and #ours() == 1, "Carpet: what hits ends with it")
+  start_ride(64); T.carpet.ram, h = nil, T.carpet.ram; ride(40); check(#ours() == 4 and not hitter(), "Carpet: no damage without ram"); T.carpet.ram = h
+  check(Z4DD.shown_power(weapon("0401"), T.carpet) == tostring(h), "Carpet: the overlay shows its damage")
   start_ride(20); ride(50); check(dusts() == 0, "Carpet: no dust when the game needs its effects")
   start_ride(63); ride(50); check(dusts() == 0, "Carpet: no dust when the list looks wrong")
 
@@ -1521,7 +1531,7 @@ do
     check(fl ~= nil, "Steam: Carpet again")
     if fl then
       for _ = 1, 60 do w32(Z + 0xA0, r32(fl + 0xA0)); w32(Z + 0xA4, r32(fl + 0xA4)); game(1) end
-      check(#all(WL) == 4, "Steam: Carpet: three shadows (" .. #all(WL) .. ")")
+      check(#all(WL) == 5, "Steam: Carpet: three shadows and what hits (" .. #all(WL) .. ")")
       local e = effects(); local d = e[2]
       check(d and r64(d + 0x20) == 0x1401287D0 and r64(d + 0x70) == 0x7EFCAC0 and r64(d + 0xB8) == 0x7EFD024 and r64(d + 0x78) == d + 0xA0
         and r8(d + 0x30) > 0x40 and r8(d + 0x1C) == 1 and r32(d + 0x84) == 0x10889F and r8(d + 0x3B) == 8 and r8(d + 0x3D) == 1, "Steam: Carpet: dust as the game makes it")

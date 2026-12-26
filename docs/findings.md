@@ -1114,3 +1114,28 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Hold Start:** with other keys moved, stage 1's opening took 11.4 s, as before. Start itself on F opens and closes Zero 4's pause screen.
 - One drawing takes about 0.5 s in Cheat Engine, only when the keys change.
 - **Not tested:** play in Zero 2 and ZX; hold Start in a scene with Start itself moved; the form's look on other screen scales.
+
+## 2026-12-26: Carpet hurts what it flies into (GBA J and US, BizHawk and mGBA dev, hidden)
+- **How:** as Recoil, an unseen object with its own hit data: 48 x 20 px, 6 px ahead of the carpet, damage `ram` of the trait (6). Only faster than
+  2 px a frame (when its red shadows are seen). After a hit none for 30 frames: that is one hit for an enemy it passes, one per 31 frames if it stays in it.
+- **Weapons:** shots, bombs and blades of Zero hit the same enemy as often as without it (3 kinds of enemies, 1000 HP). Bosses take half (3 of 6) and
+  are not protected by it: four bosses, Zero's shots hit in the same frames as before.
+- **Enemies' HP** (most seen, 16 kinds): 4 (01, 02), 5 (0E), 6 (22, 5D), 7 (23), 8 (0F, 1E, 1F, 3A, 67, 68), 10 (18, 1D), 24 (44), 64 (39). One hit of 4 ends 2 kinds, 6: 5, 8: 12.
+- **32 rides in 16 places, J:** 11 hits; Zero himself was hurt 6 times without it, 5 with 6 or 8. It does not make a ride safe.
+- **Stage objects:** vines and the switches react to it as to any other attack (one vine, one switch tried). 1 other solid object of 32 took damage (13 in stage 0A).
+- **Lists right, nothing left over, no script errors:** pause, death, 6 re-draws, Carpet to Carpet, R again and again, savestate, stage change, ten traits of the other
+  weapon, 10800 frames of random play; US 20 rides; mGBA dev 60 fps, 0.2-0.4 ms a frame.
+- **Not tested:** Steam (offline tests only), whole boss fights. DS and mGBA 0.10.5: next section.
+
+## 2026-12-27: Carpet's 6 damage on the DS (J and US, BizHawk, hidden), and mGBA 0.10.5
+- User: 6 it is; vines and switches stay as they are. The script needed no change for the DS.
+- **Rides:** J 32 in 16 places, 6 hits; US 14 in 7, 5 hits; the same enemies lose the same HP as on GBA (0F 8 to 2, 0C 6 to 0, 18 10 to 4, 00 14 to 8).
+- **An enemy held at one place:** one hit when passed, one every 31 frames when it stays in it. Zero's shots and blade (blade: J only) hit as often as without it.
+- **Nothing while it waits or is stopped:** a boss held on a waiting carpet for 88 frames: 0. At a wall the hits end when it stops.
+- **Bosses:** 3 of 6. J 7 bosses, US 3. In one J fight the carpet hit in frame 45 and Zero's shot in frame 66, as without it. In the other fights only one of the two
+  reached the boss.
+- **Vines and a switch:** 2 of 6 vines cut in one flight, the right switch in stage 0E pulled (J and US).
+- **Pause, death and respawn, 4 re-draws, Carpet to Carpet, R again and again, R in flight, savestate, stage change, five traits of the other weapon** (J and US), random play
+  J 8000 and US 3500 frames: lists right in every frame, what hits is gone with the carpet, no script errors, at least 6 weapon slots free.
+- **Time:** 0.5-0.6 ms a frame, most 4-6 ms; 59 ms once with six emulators running (0.47 and 3 ms without damage).
+- **mGBA 0.10.5** (GBA J): 280 carpet frames with five shields, 60 fps, weapon list right, nothing left over, no error. No enemy was hit there.
