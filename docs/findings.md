@@ -1040,14 +1040,16 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Not checked:** the same scenes reached by really playing 4 missions and the second Area Zero.
 - **Random play, 25 minutes, log on:** 24 places, 11 bosses, 169 draws; no bad list, no error, no crash; slowest step 141 ms, once.
 
-## Idea, not built: a real skip with our own checkpoints (2026-12-26)
+## Idea, dropped: a real skip with our own checkpoints (2026-12-26)
+- **Dropped after beta 4.** Hold Start now takes about 1-5 s for base talks and under 1 s for most openings; a skip would have to load the stage again. The longest scene left, stage 1's opening (11 s), can already be skipped with the game's own Start.
+- **Marking each scene's start and end by hand** does not help: the command lists already show both. What a scene changes in between is the problem (point 3).
 - **Question:** the game's skip loads the stage again at a checkpoint, and most scenes have none behind them (see "Skipping scenes"). Could the script provide it?
 - **Yes, scene by scene.** The checkpoint is a number in memory (GBA `0x0202E912`; `0x0202E913` replaces it unless FF). Each scene would need:
   1. a checkpoint the stage already has, right behind the scene; else the script also has to place Zero after the load;
   2. the mark that says the scene is over, else it starts again after the load (the endless loop of 9 of 10 stages when the skip was forced on);
   3. everything the scene itself changes (progress, next mission, doors). A missed one could get into the player's save and show up much later.
 - **Cost:** finding and testing these for every scene, on GBA, DS and Steam. Hold Start is one rule for all scenes, and the game does its own steps.
-- **Plan:** hold Start stays the general way. If scenes still feel too slow: first try to make hold Start faster, then a real skip for single scenes. Candidates: base scenes 9, 13, 14 (15-23 s on Steam with Start held). Waiting for the user to name scenes after playing.
+- **Look at it again only** if a player names a scene that still feels slow with Start held; then that scene alone.
 
 ## Hold Start in mGBA 0.10.5 (2026-12-26, GBA J, the published 2.0-beta.3)
 - **Openings, Start held:** stages 1, 2, 4, 8, 10: 1352, 192, 549, 192, 192 frames. Pressing A instead: stages 2, 4, 8 in 699, 774, 439 frames; same last command, checkpoint and place.
