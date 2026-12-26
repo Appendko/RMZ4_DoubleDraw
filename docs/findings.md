@@ -1093,7 +1093,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   Real Cheat Engine against a stand-in: form, on, off, changed Keyboard Type. The running game: see the next section.
 
 ## 2026-12-26: Steam: keyboard mapping in the running game, and the key pictures
-- **Keys, in the game (keyboard type 2, DirectInput):** with 17 of the 19 keys moved (not Esc and Enter), the collection menu, Zero 4's title and the first stage of a new game follow
+- **Keys, in the game (the arrows layout, DirectInput):** with 17 of the 19 keys moved (not Esc and Enter), the collection menu, Zero 4's title and the first stage of a new game follow
   the new keys, and the old keys do nothing. Seen in Zero 4: left, right, jump and dash move Zero; A, X, Y and RB arrive as button bits 1, 400, 800 and 100. No attack was seen.
 - **Together with the randomizer:** both boxes on, the keys still arrive right and a draw is shown. Changing the keyboard type byte is followed within
   about a second (changed in memory, not through the option screen). Unticking box 2 puts the original code back and the old keys work again.
@@ -1102,4 +1102,15 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   copied over Space showed at once, and copying Space back gave the original sheet again.
 - **Built after that:** the script draws the player's keys into that sheet and keeps the original to put it back. Tested with real Cheat Engine against a
   stand-in whose two texture calls are imitated: only the right cells change; Game default, the picture option off and box 2 off restore the sheet exactly.
-- **Not tested:** the script's own drawing in the running game; an attack, LT and RT in play; Zero 1-3, ZX and ZX Advent; keyboard type 1 in play; the touch cursor; hold Start with moved keys.
+
+## 2026-12-26: Steam: keyboard mapping, second turn: pictures and the other games
+- **Names:** the option screen calls the arrows layout "Type 1" (byte 1) and the WASD layout "Type 2" (byte 0). Notes above use the internal order, 0 = Type 1.
+- **Pictures drawn by the script in the game:** right in the collection menus, the menu during a game, and the pause screens of Zero 1, 3, 4 and ZX Advent.
+- **Found and fixed:** after a change of the keyboard type, or box 2 off, some pictures stayed old. The new ones were in the texture, but the game had copied it
+  to the graphics card while it was half drawn. AddDirtyRect after UnlockRect makes it copy again. Then 12 of 12 changes (box off and on, 6 times) were right.
+- **Played with moved keys, new games only:** Zero 1, 3, 4 and ZX Advent (J and English): walk, jump, dash, pause; attack seen in Zero 1 and 4. Zero 2 and ZX
+  only at the title, because an assist save was there. The touch cursor moved in all four directions (ZX title demo).
+- **Both layouts** changed on the real option screen; WASD layout played in ZX Advent. LT and RT arrive, but do nothing in Zero 4.
+- **Hold Start:** with other keys moved, stage 1's opening took 11.4 s, as before. Start itself on F opens and closes Zero 4's pause screen.
+- One drawing takes about 0.5 s in Cheat Engine, only when the keys change.
+- **Not tested:** play in Zero 2 and ZX; hold Start in a scene with Start itself moved; the form's look on other screen scales.

@@ -15,7 +15,7 @@ local G = {
   HOOK = 0x141428ED4,
   OLD = { 0x41, 0x8B, 0x46, 0x14, 0x8D, 0x0C, 0x00 },       -- mov eax,[r14+14] / lea ecx,[rax+rax]
   NEXT = { 0x0B, 0xC8, 0x8B, 0xD1 },
-  OPTIONS = 0x1429C06D8, TYPE = 0x43C,                      -- option "Keyboard Type": 0 = Type 1, 1 = Type 2
+  OPTIONS = 0x1429C06D8, TYPE = 0x43C,                      -- option "Keyboard Type": 1 = "Type 1" (arrows), 0 = "Type 2" (WASD)
   -- rows of the form: Up Down Left Right, A B X Y, LB RB LT RT | Esc Tab Enter, touch cursor Up Down Left Right
   KEYS = {
     [0] = { 0x57, 0x53, 0x41, 0x44, 0x20, 0x38, 0x4A, 0x49, 0x55, 0x4F, 0x37, 0x39, 0x1B, 0x09, 0x0D, 0x26, 0x28, 0x25, 0x27 },
@@ -301,6 +301,7 @@ local function draw(block, now)
     end
   end
   call(20, 0)                                               -- UnlockRect
+  call(21, 0)                                               -- AddDirtyRect: the game may have copied the sheet half drawn
   return ok and tex
 end
 local function pictures()
