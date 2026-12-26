@@ -297,7 +297,7 @@ local STEAM = {
   KEYS = STEAM_ZERO + 0x250,   -- the newest entry of a list of the last frames; same bits as on the GBA
   PAD = 0x14256DDC0,           -- the buttons as read, in scenes and in the pause menu too
   RUNNER = 0x1423FE6D0, MESSAGE = 0x1426377F0, SCENES_AT = 0x141,   -- hold Start: scenes run faster
-  SCENE_O = { SIZE = 16, COMMAND = 0x10, WAIT = 0x13C, BUTTONS = 0x1CC, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x20, NEXT = 0x28 },
+  SCENE_O = { SIZE = 16, COMMAND = 0x10, CLOCK = 0x138, WAIT = 0x13C, FADE = 0x1C8, BUTTONS = 0x1CC, BANNER = 0x1D8, KIND = 0x0C, STEP = 0x0D, COUNT = 0x10, PAGE = 0x20, NEXT = 0x28 },
   TILES = 0x1425E8E20, TILEKIND = 0x1425E87E0, CAMERA_Y = 0x1425E8804,
 }
 local STEAM_O = {
@@ -3077,19 +3077,19 @@ function V.fast_scene()
     if wait < 3 then M.w32(A.RUNNER + F.WAIT, 3) end
   elseif wait > 1 and wait < 0x10000 and V.scene_still > 3 then M.w32(A.RUNNER + F.WAIT, 1) end
   -- a fade: its last step comes next (low half: which one, high half: 0-40)
-  local fade = F.FADE and M.r32(A.RUNNER + F.FADE) or 0      -- Steam: not known yet
+  local fade = M.r32(A.RUNNER + F.FADE)
   if fade & 0xFFFF ~= 0 and fade >> 16 < 0x40 then M.w32(A.RUNNER + F.FADE, fade & 0xFFFF | 0x400000) end
   if command >> 24 ~= A.SCENES_AT then return end
   local now = r16(command)
-  if F.CLOCK then
-    local clock = M.r32(A.RUNNER + F.CLOCK)
-    for _, c in ipairs(V.SCENE_CLOCK[now] or {}) do
-      if clock >= c[1] and clock < c[2] then M.w32(A.RUNNER + F.CLOCK, c[2]); break end
-    end
+  local clock = M.r32(A.RUNNER + F.CLOCK)
+  for _, c in ipairs(V.SCENE_CLOCK[now] or {}) do
+    if clock >= c[1] and clock < c[2] then M.w32(A.RUNNER + F.CLOCK, c[2]); break end
   end
-  local banner = F.BANNER and M.rp(A.RUNNER + F.BANNER) or 0
-  local object = banner >> 24 ~= 2 and banner >> 24 ~= 3 and 0 or M.r8(banner + 9)
-  if A.SCENES_AT == 2 then banner = banner + 4 end              -- DS: the object's next fields are 4 bytes later
+  local banner = M.rp(A.RUNNER + F.BANNER)
+  local area = banner >> 24
+  local object = (area == 2 or area == 3 or area == 0x142) and M.r8(banner + O.ID) or 0
+  -- the object's next fields are 4 bytes later on DS, 12 on Steam
+  if A.SCENES_AT == 2 then banner = banner + 4 elseif A.WSLOTS then banner = banner + 12 end
   if (object == 14 or object == 3) and M.r8(banner + 0x0C) == 1 then
     local count = M.r8(banner + 0x12)
     if object == 14 then
@@ -3104,15 +3104,18 @@ function V.fast_scene()
   local text = M.rp(box + F.PAGE)
   if text >> 24 ~= A.SCENES_AT then return end
   if V.asked_at ~= text then                       -- look for a question once per page
-    V.asked_at, V.asks = text, true
+    V.asked_at, V.asks, V.text_end = text, true, 0
     for i = 0, 4000 do
       local c = M.r8(text + i)
-      if c == 0xF6 then break elseif c == 0xFF then V.asks = false break end
+      if c == 0xF6 then break elseif c == 0xFF then V.asks, V.text_end = false, text + i break end
     end
   end
   if V.asks then return end
   local step, n = M.r8(box + F.STEP), r16(box + F.COUNT)
-  if M.rp(box + F.NEXT) ~= 0 then M.w32(box + F.NEXT, 0); if A.WSLOTS then M.w32(box + F.NEXT + 4, 0) end end
+  -- The next page is skipped if it belongs to this message. Ciel's question whether to save is another message,
+  -- which the game already puts there while this one still closes: it must stay.
+  local more = M.rp(box + F.NEXT)
+  if more > text and more <= V.text_end then M.w32(box + F.NEXT, 0); if A.WSLOTS then M.w32(box + F.NEXT + 4, 0) end end
   if step == 1 and n < 0x38 then M.w8(box + F.COUNT, 0x38)
   elseif step == 3 or step == 4 then M.w8(box + F.STEP, 5)
   elseif step == 6 and n > 4 then M.w8(box + F.COUNT, 4) end
@@ -3163,7 +3166,8 @@ local function safe_frame()
 end
 
 -- Cheat Engine has no frame event: look at the game's clock all the time, and run a frame when it
--- moved. A clock that stands still for 0.1 s is a frame too (pause, title...).
+-- moved. It stands still in scenes, where the scene's own clock moves each frame.
+-- Clocks that stand still for 0.1 s are a frame too (pause, title...).
 -- The game does a frame's work in the first 0.1 ms after its clock moves, then waits for the next
 -- one: 1 ms later nothing is written under its hands.
 -- Windows rounds sleep(1) up to 16 ms, a whole frame, unless a program asks for its 1 ms timer.
@@ -3178,12 +3182,17 @@ local function start_ce()
   local on = nil                    -- a new table for each time the box is ticked
   local function loop(thread)
     thread.Priority = "tpHigher"
-    local due, me = 0, on
+    local due, me, last_scene = 0, on, nil
+    local function scene_clock()    -- nil: no scene runs
+      local flags = GAMES[ce_code] and readBytes(STEAM.RUNNER + 2, 1)
+      return flags and flags & 1 == 1 and readInteger(STEAM.RUNNER + STEAM.SCENE_O.CLOCK) or nil
+    end
     while on and on == me and not thread.Terminated do
       local igt = GAMES[ce_code] and readInteger(STEAM.IGT)
-      local now = getTickCount()
-      if igt and igt ~= last_igt or now >= due then
+      local now, scene = getTickCount(), scene_clock()
+      if igt and igt ~= last_igt or scene and scene ~= last_scene or now >= due then
         sleep(1)
+        last_scene = scene_clock()
         safe_frame()
         due = now + 100
       end

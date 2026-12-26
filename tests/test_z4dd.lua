@@ -1302,11 +1302,12 @@ do
   do                                               -- hold Start in a scene
     local RUN, BOX, CMD, TEXT, PAD = 0x1423FE6D0, 0x1426377F0, 0x141BF8BE0, 0x141D4AEC7, 0x14256DDC0
     local function scene(step, n) w8(RUN + 2, 1); w64(RUN + 0x10, CMD); w32(CMD, 0x0217); w32(RUN + 0x13C, 60); w32(RUN + 0x1CC, 0x8000)
-      w32(BOX + 0x0C, 1 | step << 8); w32(BOX + 0x10, n); w64(BOX + 0x20, TEXT); w64(BOX + 0x28, TEXT + 27) end
+      w32(BOX + 0x0C, 1 | step << 8); w32(BOX + 0x10, n); w64(BOX + 0x20, TEXT); w64(BOX + 0x28, TEXT + 3) end
     for i, c in ipairs({ 1, 2, 0xFE, 3, 0xFF }) do w8(TEXT + i - 1, c) end
     w32(PAD, 0); scene(3, 0); st(2); check(r32(RUN + 0x13C) == 60 and r8(BOX + 0x0D) == 3, "Steam scene: Start not held, nothing changed")
     w32(PAD, 8); st(4); scene(3, 0); st(1); check(r32(RUN + 0x13C) == 1 and r8(BOX + 0x0D) == 5, "Steam scene: Start held, a shorter wait, the message closes")
     check(r32(BOX + 0x28) == 0 and r32(BOX + 0x2C) == 0, "Steam scene: no more pages, the whole pointer cleared")
+    scene(3, 0); w64(BOX + 0x28, TEXT - 0x1000); st(1); check(r32(BOX + 0x28) == (TEXT - 0x1000) & 0xFFFFFFFF, "Steam scene: another message waiting as the next page stays")
     w32(RUN + 0x13C, 60); w32(RUN + 0x1CC, 0x8010); st(5); check(r32(RUN + 0x13C) == 60, "Steam scene: full waits while the scene presses buttons for Zero")
     scene(4, 0); w8(TEXT + 1, 0xF6); w64(BOX + 0x20, TEXT + 1); st(1); check(r8(BOX + 0x0D) == 4, "Steam scene: a question waits for the player")
     w8(TEXT + 1, 2); w32(PAD, 0); w8(RUN + 2, 0); w32(BOX + 0x0C, 0); st(1)
@@ -1609,12 +1610,13 @@ do
   local function scene(step_no, n, text)
     TEXT = TEXT + 0x100
     w8(RUN + 2, 1); w32(RUN + 0x0C, CMD); w32(RUN + 0xD4, 0); w32(CMD, 0x0217)
-    w32(BOX + 0x0C, 1 | step_no << 8); w32(BOX + 0x10, n); w32(BOX + 0x1C, TEXT); w32(BOX + 0x20, TEXT + 9)
+    w32(BOX + 0x0C, 1 | step_no << 8); w32(BOX + 0x10, n); w32(BOX + 0x1C, TEXT); w32(BOX + 0x20, TEXT + 3)
     for i, c in ipairs(text or { 1, 2, 0xFE, 3, 0xFF }) do w8(TEXT + i - 1, c) end
   end
   w32(PAD, 8); scene(3, 0); step(4); scene(3, 0); w32(RUN + 0xD4, 60); step(1)
   check(r32(RUN + 0xD4) == 1, "Start held: a wait ends")
   check(r8(BOX + 0x0D) == 5 and r32(BOX + 0x20) == 0, "Start held: the message closes, no more pages")
+  w32(BOX + 0x20, TEXT - 0x1000); step(1); check(r32(BOX + 0x20) == TEXT - 0x1000, "Start held: another message waiting as the next page stays (the save question)")
   step(2); check(r32(RUN + 0xD4) == 1, "Start held: a wait never becomes 0")
   w32(RUN + 0xD4, 60); w32(RUN + 0x148, 0x10); step(1); check(r32(RUN + 0xD4) == 60, "Start held: full waits while the scene presses buttons for Zero")
   w32(RUN + 0x148, 0x8000); w32(0x02036654, r32(0x02036654) + 256); step(1); check(r32(RUN + 0xD4) == 60, "Start held: full waits while Zero moves")
@@ -1652,7 +1654,7 @@ do
   scene(1, 4); step(1); check(r8(BOX + 0x10) == 0x38 and r8(BOX + 0x0D) == 1, "Start held: the box opens at once")
   scene(6, 0x3C); step(1); check(r8(BOX + 0x10) == 4 and r8(BOX + 0x0D) == 6, "Start held: the box closes at once")
   scene(4, 0, { 1, 0xFE, 0xF6, 1, 0xFF }); step(1)
-  check(r8(BOX + 0x0D) == 4 and r32(BOX + 0x20) == TEXT + 9, "Start held: a question waits for the player")
+  check(r8(BOX + 0x0D) == 4 and r32(BOX + 0x20) == TEXT + 3, "Start held: a question waits for the player")
   scene(3, 0); w32(CMD, 0x0101); step(1); check(r8(BOX + 0x0D) == 3, "Start held: other commands leave the message alone")
   scene(3, 0); w32(RUN + 0xD4, 60); w8(RUN + 2, 0); step(1)
   check(r32(RUN + 0xD4) == 60 and r8(BOX + 0x0D) == 3, "Start held without a scene: nothing changed")

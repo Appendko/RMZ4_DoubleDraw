@@ -1055,7 +1055,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Scene 7** ends with Ciel's question (save?): it waits for the player, as it should.
 - No script error; 59-60 fps. The game's own skip was blocked for the test. Not checked: the ending, the US ROM, the scenes reached by playing.
 
-## Faster hold Start (2026-12-26, GBA and DS; Steam only the waits, not run there yet)
+## Faster hold Start (2026-12-26, GBA and DS; Steam: next section)
 - **Waits** end at once when Zero has stood still for more than 3 frames; ducking (scene button Down alone) counts as standing. Before: 7 frames per frame.
 - **Fades:** runner +144, low half = which one (2, 6, 10 out, 1, 5, 9 in), high half = 0-40. Set to 40 the game draws the final picture itself.
 - **Stage title and "mission start":** command 16.00 waits for the object at runner +154. Object 3 (title): one count at +12 to exactly A0. Object 14: step at +0E, kind at +10, count at +12.
@@ -1069,3 +1069,15 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked, old against new:** GBA J base scenes 3-15, ending, 10 openings: same place, checkpoint, mode, objects, progress data and end picture (one random number differs). All 252 scenes of stages 1-16 started by hand: none hangs that ended before.
   DS J and US: base scenes and 9 openings, same end. J scene 14 does not end in this test, with beta 3 neither. mGBA 0.10.5: openings 1, 2, 5, base 3, 11, 13, 14. mGBA dev: first boss to the base.
 - **Not checked:** scenes reached by playing 4 missions and the second Area Zero; the ending on DS; Steam.
+
+## Faster hold Start on Steam, and the lost save question (2026-12-26)
+- **Runner on Steam:** clock +138 (wait +13C right after it), fade +1C8 (which one u16, progress u16 0-40), banner pointer +1D8. The banner object's fields from +0C on are 12 bytes later, its id at +11.
+  Clock and fade read live; the banner handler (16.00, `140313DC0`) and the picture command (25, `140314670`) in the program's code. Clock values B0, C0, 1AE and banner counts as on GBA.
+- **Why Steam was slower:** the script follows the in-game time, which stands still in scenes, so it ran only every 0.1 s there. Now it also follows the scene's clock: every frame.
+- **Seconds, Start held (before -> now):** base scene 9 7.5 -> 2.5, 13 9.2 -> 4.6, 14 8.9 -> 2.4; most openings 0.4 (8-19 played normally), stage 1's 11, stage 4's 6.5; ending about 180 -> 8.
+- **A bug in all versions since hold Start, beta 3 too (GBA J, DS J and US, Steam):** after base scene 7 Ciel asks whether to save. The game puts that question into the box as the "next page" while her last line closes;
+  the script erased it with the other pages. The box then showed her old line with an arrow, and A opened the save menu.
+  Now only pages of the same message are erased. Checked on all four: the question is complete and waits for the player.
+- **Checked:** Steam base scenes 3-6, 8-15 (3-6, 10 against normal play: same place, mode and picture), openings of stages 1-8 and 10 (2, 3, 5, 6 against normal play), the ending into the base, a few minutes of random play.
+  GBA J: all scenes of the list above again, same ends.
+- **Not checked:** scenes reached by playing 4 missions and the second Area Zero; normal play of 8, 9, 13, 14 on Steam to the end (too slow for the test).
