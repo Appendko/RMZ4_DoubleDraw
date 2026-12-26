@@ -34,6 +34,12 @@ function getProcessIDFromProcessName(n) assert(n == "MZZXLC.exe"); return pid en
 function getOpenedProcessID() return opened end
 function openProcess(p) opened = p end
 function getMainForm() end
+local clock, scans = 0, 0
+function getTickCount() return clock end
+function AOBScan(hex) scans = scans + 1; assert(hex:sub(1, 12) == "46 6F 6E 74 " and hex:sub(-3) == " 00"); return nil end
+-- a canvas without letters
+function createBitmap() return { Canvas = { Brush = {}, Font = {}, fillRect = function() end, textOut = function() end,
+  getTextWidth = function(s) return 8 * #s end, getTextHeight = function() return 12 end, getPixel = function() return 0 end } } end
 function getSettings() return { Value = store } end
 local rec = {}
 function getAddressList() return { getMemoryRecordByID = function(i) assert(i == 2); return rec end } end
@@ -56,14 +62,41 @@ for t = 0, 1 do
   check("other keys stay (F4)", m[0x74] == 0x73)
 end
 
-setup(); K.keys = own
+-- pictures: every cell, new when one of its keys moved
+local now = {}
+for i = 0, 255 do now[i] = i end
+local cells, seen = 0, {}
+for y, row in ipairs(G.CELLS) do
+  check("8 cells in a row", #row <= 8 and y * 16 <= G.SHEET.ROWS)
+  for _, c in ipairs(row) do
+    cells = cells + 1
+    check("own picture stays", K.cell(c, now) == nil)
+    for _, k in ipairs(type(c) == "table" and c or { c }) do
+      seen[k] = true
+      now[k] = 0x74
+      local p = K.cell(c, now)
+      check("new picture", p and #p == 4096)
+      now[k] = nil
+      check("empty key", #K.cell(c, now) == 4096)
+      now[k] = k
+    end
+  end
+end
+for t = 0, 1 do for _, k in ipairs(G.KEYS[t]) do check("the sheet has every key of the game", seen[k]) end end
+check("corner is empty", K.picture { { 10, 10, 53, 53 } }:sub(1, 16) == string.pack("<BBI6I2I2I4", 0, 0, 0, 0x7FEF, 0x780F, 0x55555555))
+for vk in pairs(K.names) do now[0x53] = vk; check("picture of " .. vk, vk == 0x53 or #K.cell(0x53, now) == 4096) end
+
+setup(); K.keys = own; K.pictures = true
 K.step(); check("no game: waits", K.state == "wait")
 pid = 77; K.step()
-check("done", K.state == "done" and opened == 77)
+check("keys work before the pictures are found", K.state == "later" and opened == 77 and scans == 1)
 check("jump", mem[G.HOOK] == 0xE9 and mem[G.HOOK + 5] == 0x90 and mem[G.HOOK + 7] == 0x0B)
 local block = K.block
 check("map of type 2", mem[block + 0x100 + 0x4B] == 0x20 and mem[block + 0x100 + 0x57] == 0x26)
 K.step(); check("no second block", blocks == 1)
+check("no second search at once", scans == 1)
+for i = 1, 30 do clock = clock + 5000; K.step() end
+check("the search gives up", scans == 12)
 mem[0x20000000 + 0x43C] = 0; K.step()
 check("map follows type 1", mem[block + 0x100 + 0x57] == 0x57 and mem[block + 0x100 + 0x4A] == 0x38)
 mem[0x20000000 + 0x43C] = 1; K.step()
@@ -77,7 +110,7 @@ end
 K.block, K.type, K.pid = nil, nil, nil; K.step()
 check("Cheat Engine opened again: same block", K.block == block and blocks == 1)
 setup(); pid = 78; K.step()
-check("game started again", K.state == "done" and blocks == 2 and mem[K.block + 0x100 + 0x4B] == 0x20)
+check("game started again", K.state == "later" and blocks == 2 and mem[K.block + 0x100 + 0x4B] == 0x20)
 K.off()
 check("off: original code", mem[G.HOOK] == 0x41 and mem[G.HOOK + 6] == 0)
 setup(); mem[0x140000178] = 1; K.step()
