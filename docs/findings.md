@@ -1139,3 +1139,12 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   J 8000 and US 3500 frames: lists right in every frame, what hits is gone with the carpet, no script errors, at least 6 weapon slots free.
 - **Time:** 0.5-0.6 ms a frame, most 4-6 ms; 59 ms once with six emulators running (0.47 and 3 ms without damage).
 - **mGBA 0.10.5** (GBA J): 280 carpet frames with five shields, 60 fps, weapon list right, nothing left over, no error. No enemy was hit there.
+
+## 2026-12-27: Carpet's 6 damage on Steam
+- The script needed no change. An enemy (18, held at 200 HP): 6 when passed, 6 every 0.5 s when it stays in it, 0 while the carpet waits (228 reads).
+  With Zero shooting, his shot and the carpet hit 0.07 s apart.
+- **Boss (stage 4, one boss):** 3 of 6 with no shot fired, two hits in a ride. In one of two rides with shots, Zero's shot hit 0.02 s after the carpet.
+- **Vines (stage 6):** one flight cuts one of six stalks, none with the damage off. The switches were not tried on Steam.
+- **Pause, death and respawn, re-draw to Reflect and to another Carpet, R in flight, box off, stage change:** nothing left over, lists right.
+  Random play with Carpet only, 14 s in each of three stages (few flights in it): lists right. Longest step 16 ms.
+- **Not tested:** Save-Assist load during a flight, whole boss fights, other bosses.
