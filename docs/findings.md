@@ -1074,7 +1074,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Runner on Steam:** clock +138 (wait +13C right after it), fade +1C8 (which one u16, progress u16 0-40), banner pointer +1D8. The banner object's fields from +0C on are 12 bytes later, its id at +11.
   Clock and fade read live; the banner handler (16.00, `140313DC0`) and the picture command (25, `140314670`) in the program's code. Clock values B0, C0, 1AE and banner counts as on GBA.
 - **Why Steam was slower:** the script follows the in-game time, which stands still in scenes, so it ran only every 0.1 s there. Now it also follows the scene's clock: every frame.
-- **Seconds, Start held (before -> now):** base scene 9 7.5 -> 2.5, 13 9.2 -> 4.6, 14 8.9 -> 2.4; most openings 0.4 (8-19 played normally), stage 1's 11, stage 4's 6.5; ending about 180 -> 8.
+- **Seconds, Start held (beta 3 -> now):** base scene 9 17 -> 2.5, 13 15 -> 4.6, 14 23 -> 2.4; most openings 0.4 (8-19 played normally), stage 1's 11, stage 4's 6.5; ending about 180 -> 8.
 - **A bug in all versions since hold Start, beta 3 too (GBA J, DS J and US, Steam):** after base scene 7 Ciel asks whether to save. The game puts that question into the box as the "next page" while her last line closes;
   the script erased it with the other pages. The box then showed her old line with an arrow, and A opened the save menu.
   Now only pages of the same message are erased. Checked on all four: the question is complete and waits for the player.
