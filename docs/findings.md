@@ -1094,4 +1094,17 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Stage objects:** vines and the switches react to it as to any other attack (one vine, one switch tried). 1 other solid object of 32 took damage (13 in stage 0A).
 - **Lists right, nothing left over, no script errors:** pause, death, 6 re-draws, Carpet to Carpet, R again and again, savestate, stage change, ten traits of the other
   weapon, 10800 frames of random play; US 20 rides; mGBA dev 60 fps, 0.2-0.4 ms a frame.
-- **Not tested:** DS and Steam (offline tests only), mGBA 0.10.5, whole boss fights.
+- **Not tested:** Steam (offline tests only), whole boss fights. DS and mGBA 0.10.5: next section.
+
+## 2026-12-27: Carpet's 6 damage on the DS (J and US, BizHawk, hidden), and mGBA 0.10.5
+- User: 6 it is; vines and switches stay as they are. The script needed no change for the DS.
+- **Rides:** J 32 in 16 places, 6 hits; US 14 in 7, 5 hits; the same enemies lose the same HP as on GBA (0F 8 to 2, 0C 6 to 0, 18 10 to 4, 00 14 to 8).
+- **An enemy held at one place:** one hit when passed, one every 31 frames when it stays in it. Zero's shots and blade (blade: J only) hit as often as without it.
+- **Nothing while it waits or is stopped:** a boss held on a waiting carpet for 88 frames: 0. At a wall the hits end when it stops.
+- **Bosses:** 3 of 6. J 7 bosses, US 3. In one J fight the carpet hit in frame 45 and Zero's shot in frame 66, as without it. In the other fights only one of the two
+  reached the boss.
+- **Vines and a switch:** 2 of 6 vines cut in one flight, the right switch in stage 0E pulled (J and US).
+- **Pause, death and respawn, 4 re-draws, Carpet to Carpet, R again and again, R in flight, savestate, stage change, five traits of the other weapon** (J and US), random play
+  J 8000 and US 3500 frames: lists right in every frame, what hits is gone with the carpet, no script errors, at least 6 weapon slots free.
+- **Time:** 0.5-0.6 ms a frame, most 4-6 ms; 59 ms once with six emulators running (0.47 and 3 ms without damage).
+- **mGBA 0.10.5** (GBA J): 280 carpet frames with five shields, 60 fps, weapon list right, nothing left over, no error. No enemy was hit there.
