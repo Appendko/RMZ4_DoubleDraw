@@ -1,5 +1,11 @@
 # Credits
 
+## Logo
+
+**Logo** (`docs/media/logo.webp`): the Rockman Zero 4 logo is © CAPCOM. The "DOUBLE DRAW" name bar was drawn
+for this project, in the style of the game's logo. This is an unofficial fan work and is not covered by this
+project's license.
+
 ## Weapon pictures (`img/weapons/`)
 
 Captured by this project from *Rockman Zero 4* (Capcom, 2005) in BizHawk:
@@ -10,7 +16,7 @@ Captured by this project from *Rockman Zero 4* (Capcom, 2005) in BizHawk:
 Scripts: `tools/capture_weapons.py`, `tools/make_pictures.py`. The game's sprites are
 © Capcom. This is a non-commercial fan tool.
 
-No wiki images are included. Both wikis' weapon pictures were used only to check that every
+No wiki weapon pictures are included. Both wikis' weapon pictures were used only to check that every
 weapon ID shows the right weapon and to help choose each still frame (2026-12-21, docs/findings.md).
 
 ## Element icons (`img/elements/`)

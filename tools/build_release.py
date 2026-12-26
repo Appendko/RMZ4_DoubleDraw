@@ -41,7 +41,7 @@ def main():
     text = "".join(open(os.path.join(ROOT, p), encoding="utf-8").read() for p in pages)
     os.makedirs(os.path.join(top, "docs", "media"))
     shutil.copy(os.path.join(ROOT, pages[0]), os.path.join(top, "docs"))
-    for f in sorted(set(re.findall(r"\(\.?(?:docs/)?media/([\w.]+)\)", text))):
+    for f in sorted(set(re.findall(r"[(\"]\.?(?:docs/)?media/([\w.]+)[)\"]", text))):
         shutil.copy(os.path.join(ROOT, "docs", "media", f), os.path.join(top, "docs", "media"))
     for f in OVERLAY_FILES:
         shutil.copy(os.path.join(ROOT, "overlay", f), os.path.join(top, "overlay"))

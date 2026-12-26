@@ -1,3 +1,5 @@
+<img src="docs/media/logo.webp" alt="Rockman Zero 4 Double Draw" width="800">
+
 # Rockman Zero 4 Double Draw (Z4DD)
 
 A Z-Knuckle weapon randomizer: every 30 seconds of play, Zero gets **two new Z-Knuckle weapons** in
@@ -204,6 +206,9 @@ Docs:
 
 Code and docs: [zlib License](LICENSE). Original Z4DD idea and script: Append Huang.
 
+- **Logo** (`docs/media/logo.webp`): the Rockman Zero 4 logo is © CAPCOM. The "DOUBLE DRAW" name bar was drawn
+  for this project, in the style of the game's logo. This is an unofficial fan work and is not covered by this
+  project's license.
 - Weapon pictures: captured from the game by this project (sprites © CAPCOM).
 - Element icons: the element chips of *Rockman Zero 3*, captured by this project (© CAPCOM).
 - Weapon names, power, element and source enemies: the
