@@ -110,6 +110,19 @@ Good to know:
 - The script knows one build of the game (the current one, December 2026). After an update of the game it says
   *this version of the game is not known* and writes nothing: please report it.
 
+### Choose your own keys
+
+The second box in the table, **Keyboard mapping**, changes the keyboard keys of the whole collection: Zero 1-4, ZX, ZX Advent
+and the menus. It works with or without the randomizer.
+
+1. Start the game, then tick **Keyboard mapping**. A window opens (English, Japanese or Traditional Chinese).
+2. Click a key under **Your Key** and press the key you want. **Advanced** shows Esc, Tab, Enter and the touch cursor of ZX and ZX Advent.
+3. Click **Apply**. The key pictures in the game change too; untick **Show my keys in the game** to keep the original ones.
+
+You can close the window; your keys stay. To go back to normal, untick the box. The next time, tick it again: your keys are
+remembered in Cheat Engine's settings, and your save and the game's files are not changed. What a button does (jump, attack ...)
+is still set in each game's own options. Gamepads are not affected.
+
 ## Overlay (OBS)
 
 Add a **Browser Source** → *Local file*, for each page you want:
