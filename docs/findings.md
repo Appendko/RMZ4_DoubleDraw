@@ -1083,3 +1083,11 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked:** Steam base scenes 3-6, 8-15 (3-6, 10 against normal play: same place, mode and picture), openings of stages 1-8 and 10 (2, 3, 5, 6 against normal play), the ending into the base, a few minutes of random play.
   GBA J: all scenes of the list above again, same ends.
 - **Not checked:** scenes reached by playing 4 missions and the second Area Zero; normal play of 8, 9, 13, 14 on Steam to the end (too slow for the test).
+
+## 2026-12-26: Steam: keyboard mapping for the whole collection (read offline, tested without the game)
+- **One reader for everything:** 141428D50 puts all keys (DirectInput or GetAsyncKeyState) into 256 bits; both ways meet at 141428ED4. Held bits: [142AAE288]+138.
+- **The game's two layouts** (option "Keyboard Type", byte [1429C06D8]+43C): pairs of u32 at 1423DDA00. Menus (14128D710), the touch cursor (14128DCE0)
+  and the choice of key or gamepad pictures (14128E160) have their keys fixed in the code, so changing the table is not enough.
+- **Built:** `lua/steam_keys.lua`, box 2 of the Cheat Engine table: a jump at 141428ED4 exchanges the keys before the game looks at them.
+- **Tested:** the game's own routine from a memory picture, run with the change: every key, both ways, 5000 random groups, no difference from the map.
+  Real Cheat Engine against a stand-in: form, on, off, changed Keyboard Type. **Not tested:** the running game. The key pictures do not change yet.
