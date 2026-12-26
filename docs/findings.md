@@ -1083,3 +1083,15 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked:** Steam base scenes 3-6, 8-15 (3-6, 10 against normal play: same place, mode and picture), openings of stages 1-8 and 10 (2, 3, 5, 6 against normal play), the ending into the base, a few minutes of random play.
   GBA J: all scenes of the list above again, same ends.
 - **Not checked:** scenes reached by playing 4 missions and the second Area Zero; normal play of 8, 9, 13, 14 on Steam to the end (too slow for the test).
+
+## 2026-12-26: Carpet hurts what it flies into (GBA J and US, BizHawk and mGBA dev, hidden)
+- **How:** as Recoil, an unseen object with its own hit data: 48 x 20 px, 6 px ahead of the carpet, damage `ram` of the trait (6). Only faster than
+  2 px a frame (when its red shadows are seen). After a hit none for 30 frames: that is one hit for an enemy it passes, one per 31 frames if it stays in it.
+- **Weapons:** shots, bombs and blades of Zero hit the same enemy as often as without it (3 kinds of enemies, 1000 HP). Bosses take half (3 of 6) and
+  are not protected by it: four bosses, Zero's shots hit in the same frames as before.
+- **Enemies' HP** (most seen, 16 kinds): 4 (01, 02), 5 (0E), 6 (22, 5D), 7 (23), 8 (0F, 1E, 1F, 3A, 67, 68), 10 (18, 1D), 24 (44), 64 (39). One hit of 4 ends 2 kinds, 6: 5, 8: 12.
+- **32 rides in 16 places, J:** 11 hits; Zero himself was hurt 6 times without it, 5 with 6 or 8. It does not make a ride safe.
+- **Stage objects:** vines and the switches react to it as to any other attack (one vine, one switch tried). 1 other solid object of 32 took damage (13 in stage 0A).
+- **Lists right, nothing left over, no script errors:** pause, death, 6 re-draws, Carpet to Carpet, R again and again, savestate, stage change, ten traits of the other
+  weapon, 10800 frames of random play; US 20 rides; mGBA dev 60 fps, 0.2-0.4 ms a frame.
+- **Not tested:** DS and Steam (offline tests only), mGBA 0.10.5, whole boss fights.
