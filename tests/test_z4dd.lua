@@ -487,6 +487,15 @@ w8(WOBJ + 0xAA, 0); set_hp(EOBJ, 0); step(1)
 check(hp(EOBJ) == 0, "a defeated enemy stays defeated")
 w32(EOBJ + 0x80, 0x02036674); set_hp(EOBJ, 100); step(1); set_hp(EOBJ, 90); step(1)
 check(hp(EOBJ) == 90, "HP lost to something else is left alone")
+-- an enemy that touches Zero in the frame of the hit names Zero, not the attack
+local function touched(from, to, met, status)
+  w8(WOBJ + 0xAA, 0); w32(WOBJ + 0x80, 0); w32(WOBJ + 0x8C, 0); set_hp(EOBJ, from); step(1)
+  w8(WOBJ + 0xAA, 0); w32(WOBJ + 0x80, met); w32(WOBJ + 0x8C, status); set_hp(EOBJ, to); step(1)
+end
+touched(100, 84, EOBJ + 0x74, 0); check(hp(EOBJ) == 68, "hit while it touches Zero: the attack that met it counts")
+touched(100, 84, BOSSOBJ + 0x74, 4); check(hp(EOBJ) == 68, "...or the attack that hit something in this frame")
+touched(100, 84, BOSSOBJ + 0x74, 0); check(hp(EOBJ) == 84, "...but not one that hit nothing")
+w32(WOBJ + 0x80, 0); w32(WOBJ + 0x8C, 0)
 
 use("0700", T.rapid2); w8(A.BOSS_INV, 90); step(1)
 check(r8(A.BOSS_INV) == 30, "rapid: boss invincibility 30")

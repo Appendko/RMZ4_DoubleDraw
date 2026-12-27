@@ -831,18 +831,35 @@ local function read_shots()
   end
 end
 
-local function correct_hit(key, a)
+local correct_hit
+do
+-- An enemy names only the last thing it touched. When that is Zero himself: which attack hit it?
+local function hit_by(enemy)
+  local other
+  for i = 0, A.WPOOL_N - 1 do
+    local w, s = A.WPOOL + i * A.WPOOL_SIZE, shots[i]
+    if copies[w] or s and s.live then
+      if M.rp(w + O.OPPONENT) == enemy + O.BODY then return s end    -- a copy: nil, its damage is right already
+      if s and M.r8(w + O.STATUS) & 4 == 4 then other = s end        -- hit something now (it names only one enemy too)
+    end
+  end
+  return other
+end
+
+function correct_hit(key, a)
   local hp, uid = r16(a + O.HP), M.r8(a + O.UID)
   local old = enemy_hp[key]
   if old and old.uid == uid and hp > 0 and hp < old.hp then
     local off = M.rp(a + O.OPPONENT) - O.BODY - A.WPOOL
     local s = off >= 0 and off % A.WPOOL_SIZE == 0 and shots[off // A.WPOOL_SIZE]
+    if M.rp(a + O.OPPONENT) == A.ZOBJ + O.BODY then s = hit_by(a) end
     if s and s.trait.damage and not s.ours then
       hp = math.max(1, old.hp - scale(old.hp - hp, s.trait.damage))
       M.w8(a + O.HP, hp & 0xFF); M.w8(a + O.HP + 1, hp >> 8)
     end
   end
   enemy_hp[key] = { uid = uid, hp = hp }
+end
 end
 
 local function traits_step()

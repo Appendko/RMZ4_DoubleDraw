@@ -1148,3 +1148,13 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Pause, death and respawn, re-draw to Reflect and to another Carpet, R in flight, box off, stage change:** nothing left over, lists right.
   Random play with Carpet only, 14 s in each of three stages (few flights in it): lists right. Longest step 16 ms.
 - **Not tested:** Save-Assist load during a flight, whole boss fights, other bosses.
+
+## 2026-12-27: Heavy, Giant and Rapid missing on some hits (GBA J, mGBA dev, hidden)
+
+- **Seen:** a few hits kept the damage without the trait: Flame Sword with Giant 10 instead of 20, with Rapid 10 instead of 5, a bomb with Heavy 14 instead of 28.
+- **Cause:** for blades and explosions the script corrects the HP after the hit, and asks the enemy (+0x80) which attack it was. That is only the last thing the
+  enemy touched. In all 13 cases it was Zero himself, touched in the same frame, so nothing was corrected.
+- **Fix:** if the enemy names Zero, take the attack that names this enemy (+0x80), or one that hit something in this frame (+0x8C, bit 2).
+- **Checked:** enemies held 30, 48 and 62 px from Zero, six weapon/trait pairs, one kind of enemy: 13 wrong hits before, 0 of 204 after. Compared with the game's own
+  formula (0x08005B30). Zero could not be hurt in the test; how often this happens in normal play is not known.
+- **Not tested in the game:** DS and Steam (same code), bosses that touch Zero.
