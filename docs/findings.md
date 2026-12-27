@@ -1160,4 +1160,8 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   13 wrong hits before (three distances), 0 of 155 after (30 and 48 px).
 - **DS J:** four kinds of enemies held 16 and 36 px away, two weapons, with and without traits. At 16 px the old script lost the trait on nearly every hit; now the damage is the
   same as at 36 px. That shows the bug depends on touching Zero.
-- Zero could not be hurt in the tests; how often this happens in normal play is not known. **Not tested in the game:** Steam (same code), US versions, bosses that touch Zero.
+- Zero could not be hurt in the tests; how often this happens in normal play is not known. **Not tested in the game:** US versions.
+- **Steam (Japanese), new game:** enemies held 14 px away, Flame Sword (10 without a trait). Before: Heavy and Rapid 10 in every hit that touched Zero, Giant 10 in most.
+  After: Heavy 20 (4 hits), Rapid 8 (3), Gyro Boomerang with Heavy 20 (2). Giant 20 in 179 of 179 hits on enemy 23 (90 of them with extra logging in the script).
+  In an earlier 45 s run of the same script 2 of 39 Giant hits stayed at 10, both late in the swing. Not seen again and **not explained**; the test's own HP writes may be the cause.
+- **Boss touching Zero (Steam, stage 4, id 7; Flame Sword 7 without a trait):** Heavy and Giant 7 before (6 hits), 14 after (6 hits).
