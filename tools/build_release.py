@@ -8,7 +8,7 @@ Layout (z4dd.lua next to overlay/, so the script's default STREAM_FILE works):
         docs/           traits.md and the pictures and clips that it and the README show
         overlay/  overlay.html, cards.html, deck.html, z4_common.js, weapons.js, CREDITS.md, img/
 
-The version is read from the script header ("Z4DD 1.0", "Z4DD 2.0-beta.5 test 1": a test build). Run the offline tests first:
+The version is read from the script header ("Z4DD 1.0", "Z4DD 2.0-beta.5 test 2": a test build). Run the offline tests first:
     lua tests/test_z4dd.lua && python tools/build_release.py
 """
 import os
