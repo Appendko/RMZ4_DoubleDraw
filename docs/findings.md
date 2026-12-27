@@ -1178,9 +1178,10 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   that stays off the screen longest and moves when it is needed. Broken numbers: Gemini + Flame Sword 251 of 360 frames before, 0 of 374 now; Wave + rod 171 of 316 before,
   0 of 401 now. Left: a small hole in the second Zero for one frame at a move (13 and 7 frames in these runs).
 - **DS:** tiles 3FC-3FF are not used by anything else; J and US 0 broken. Single bytes do not reach the picture memory: 32-bit writes.
-- **Menus:** numbers go away when the game mode leaves free play (seen with the pause menu) or the message box is open (offline test only).
+- **Menus:** numbers go away when the game mode leaves free play (seen with the pause menu) or the message box is open. The second check is needed: when a
+  boss talks, the mode stays free play. Four boss talks on DS J: a number in front of the box for 23-33 frames without it, 0 with it.
 - **Time a frame, off / on (4 numbers):** BizHawk GBA 0.3-0.6 / 0.7-1.2 ms, with Gemini 0.8-1.0 / 1.2-1.3; DS 0.4 / 0.6, with Gemini 2.4 / 2.6-2.7. mGBA 0.10.5: 59 fps.
 - **Steam:** Zero 4's damage routine is 140375320 (the other copies belong to other games of the collection). Same formula, rules and sprite format.
   Japanese, new game: Flame Sword 10, Heavy 20, Rapid 8, Gemini 5, rod with Wave 5 on enemies 02 and 23; boss 07 (stage 4) 7, 14, 5, 3: always the HP lost. In front of the
   light beams in the foreground of stage 2. Pause menu, box off, stage change: nothing left over, lists right. 9 minutes of random play: 85 numbers, no error, one missed frame in 29,000.
-- **Not tested:** normal play, a text box that opens on a number.
+- **Not tested:** normal play; a text box on GBA and Steam while the mode stays free play.
