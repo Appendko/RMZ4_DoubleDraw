@@ -1322,7 +1322,8 @@ local function test_numbers(name, c, tick)
   end
   hit(50, 30); n = newest(); w32(c.GMODE, 0x205); tick(1)
   check(next(N.shown) == nil and rp(n.o + c.UPDATE) == c.FREE_FN and r8(n.o + c.FLAGS) & 1 == 0, name .. " numbers: a menu opens: given back to the game")
-  w32(c.GMODE, 0x400); new_list(); tick(1); hit(50, 30); tick(40); check(next(N.shown) == nil, name .. " numbers: gone after half a second")
+  w32(c.GMODE, 0x400); new_list(); tick(1); hit(50, 30); w8(c.MESSAGE + 0x0C, 1); tick(1); check(next(N.shown) == nil, name .. " numbers: a text box opens: gone")
+  w8(c.MESSAGE + 0x0C, 0); new_list(); tick(1); hit(50, 30); tick(40); check(next(N.shown) == nil, name .. " numbers: gone after half a second")
   new_list(); w16(FREE, 20); before = N.skipped; hit(50, 30); check(N.skipped == before + 1 and rp(HEAD) == HEAD, name .. " numbers: not when the game's list is nearly full")
   new_list(); wp(FIRST, P + 2); hit(50, 30); check(rp(HEAD) == HEAD, name .. " numbers: a strange list is left alone")
   new_list(); hit(50, 30); check(next(N.shown) ~= nil, name .. " numbers: shown again")
@@ -1330,7 +1331,7 @@ local function test_numbers(name, c, tick)
 end
 
 local GBA_N = { UNIT = 4, LIST = 0x0202FEE8, POOL = 0x03005950, SIZE = 0x84, HEAD = 0x14, UID = 0x1C, COLORS = 0x05000200, WEAK = 0x0882B044,
-  ENEMY = 0x03004B80 + 3 * 0xC4, ATTACK = 0x020379B0 + 5 * 0xEC, ARMOR = 0x08700000, ZERO = 0x02036600, RULES = 0x0202E8B4, CAMERA_Y = 0x02000C7C, GMODE = 0x0202F610,
+  ENEMY = 0x03004B80 + 3 * 0xC4, ATTACK = 0x020379B0 + 5 * 0xEC, ARMOR = 0x08700000, ZERO = 0x02036600, RULES = 0x0202E8B4, CAMERA_Y = 0x02000C7C, GMODE = 0x0202F610, MESSAGE = 0x0202F388,
   FLAGS = 0x0A, BODY = 0x74, OPPONENT = 0x80, STATUS = 0x8C, HP = 0xA4, DAMAGE = 0xAB, X = 0x54, UPDATE = 0x14, DRAW = 0x38, SPRITES = 0x3C, DRAW_AT = 0x40, SHAPE = 0x44,
   NOP = 0x080055C1, FREE_FN = 0x080055A5, DRAW_FN = 0x0800033D, PICTURES = 0x06010000, TILE = 32 }
 for _, h in ipairs({ { "mGBA", load_mgba }, { "BizHawk", load_bizhawk } }) do
@@ -1354,7 +1355,7 @@ end
 for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
   local D = load_ds(code, d, { STREAM_FILE = "", PERIOD = 9999 }); D.step(3)
   test_numbers(code, { UNIT = 4, LIST = 0x02148180 - d, POOL = 0x0214C2C0 - d, SIZE = 0x94, HEAD = 0x14, UID = 0x20, COLORS = 0x05000200, WEAK = d == 0 and 0x020F9E54 or 0x020F6454,
-    ENEMY = D.E + 3 * 0xD4, ATTACK = D.W + 5 * 0xFC, ARMOR = 0x02190000, ZERO = D.Z, RULES = 0x02145260 - d, CAMERA_Y = 0x02117E28 - d, GMODE = D.GMODE,
+    ENEMY = D.E + 3 * 0xD4, ATTACK = D.W + 5 * 0xFC, ARMOR = 0x02190000, ZERO = D.Z, RULES = 0x02145260 - d, CAMERA_Y = 0x02117E28 - d, GMODE = D.GMODE, MESSAGE = 0x0214649C - d,
     FLAGS = 0x0A, BODY = 0x84, OPPONENT = 0x90, STATUS = 0x9C, HP = 0xB4, DAMAGE = 0xBB, X = 0x60, UPDATE = 0x18, DRAW = 0x44, SPRITES = 0x48, DRAW_AT = 0x4C, SHAPE = 0x50,
     NOP = 0x0200E8DB, FREE_FN = 0x0200E8B9, DRAW_FN = 0x0200AD9D, PICTURES = 0x06400000, TILE = 128 }, D.step)
   for _, n in pairs(Z4DD.numbers.shown) do check(n.tile >= 0x3FC and n.tile <= 0x3FF, code .. " numbers: their own tiles") end
@@ -1702,7 +1703,7 @@ do
   w8(STAGE, 0x11); st(3); check(r8(Z + 0x130) == 0x20, "Steam: base refill")
   w64(0x142A00A40, 0x150000000); w64(0x150000050, 0x160000000)
   test_numbers("Steam", { UNIT = 8, LIST = 0x14251F040, POOL = 0x142568140, SIZE = 0xE8, HEAD = 0x20, UID = 0x30, COLORS = SLOTS, WEAK = 0x141C9BCA0,
-    ENEMY = 0x142564A50 + 3 * 0x158, ATTACK = W + 7 * 0x198, ARMOR = 0x141800000, ZERO = Z, RULES = 0x1423FEDDC, CAMERA_Y = 0x1425E8804, GMODE = GM,
+    ENEMY = 0x142564A50 + 3 * 0x158, ATTACK = W + 7 * 0x198, ARMOR = 0x141800000, ZERO = Z, RULES = 0x1423FEDDC, CAMERA_Y = 0x1425E8804, GMODE = GM, MESSAGE = 0x1426377F0,
     FLAGS = 0x12, BODY = 0xC8, OPPONENT = 0xE0, STATUS = 0xF4, HP = 0x118, DAMAGE = 0x11F, X = 0xA0, UPDATE = 0x20, DRAW = 0x68, SPRITES = 0x70, DRAW_AT = 0x78, SHAPE = 0x80,
     NOP = 0x140507A3B, FREE_FN = 0x140507A10, DRAW_FN = 0x140505AB0, PICTURES = 0x160400000, TILE = 128 }, st)
   rec.OnDeactivate(rec, false); check(next(Z4DD.numbers.shown) == nil, "Steam numbers: gone when the box is unticked"); rec.OnActivate(rec, false); st(3)

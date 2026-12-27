@@ -1166,7 +1166,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   In an earlier 45 s run of the same script 2 of 39 Giant hits stayed at 10, both late in the swing. Not seen again and **not explained**; the test's own HP writes may be the cause.
 - **Boss touching Zero (Steam, stage 4, id 7; Flame Sword 7 without a trait):** Heavy and Giant 7 before (6 hits), 14 after (6 hits).
 
-## 2026-12-27: Damage numbers (GBA in mGBA and BizHawk, DS in BizHawk, hidden; Steam offline only)
+## 2026-12-27: Damage numbers (GBA in mGBA and BizHawk, DS in BizHawk, hidden; Steam)
 
 - **How:** an object in the game's own list of effects that does nothing, drawn by the game's normal draw function, sprite priority 0. Its picture (16 x 8 pixels)
   is drawn by the script; how it is put together stands in the last 8 bytes of its own slot. Colors: the lightest and darkest of sprite color row 0.
@@ -1178,7 +1178,9 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   that stays off the screen longest and moves when it is needed. Broken numbers: Gemini + Flame Sword 251 of 360 frames before, 0 of 374 now; Wave + rod 171 of 316 before,
   0 of 401 now. Left: a small hole in the second Zero for one frame at a move (13 and 7 frames in these runs).
 - **DS:** tiles 3FC-3FF are not used by anything else; J and US 0 broken. Single bytes do not reach the picture memory: 32-bit writes.
-- **Menus:** numbers go away when the game mode leaves free play (seen with the pause menu; a text box was not tried).
+- **Menus:** numbers go away when the game mode leaves free play (seen with the pause menu) or the message box is open (offline test only).
 - **Time a frame, off / on (4 numbers):** BizHawk GBA 0.3-0.6 / 0.7-1.2 ms, with Gemini 0.8-1.0 / 1.2-1.3; DS 0.4 / 0.6, with Gemini 2.4 / 2.6-2.7. mGBA 0.10.5: 59 fps.
-- **Steam:** Zero 4's damage routine is 140375320 (the other copies belong to other games of the collection). Tested with a fake memory only, **not in the game**.
-- **Not tested:** normal play, foreground scenery, a text box that opens on a number.
+- **Steam:** Zero 4's damage routine is 140375320 (the other copies belong to other games of the collection). Same formula, rules and sprite format.
+  Japanese, new game: Flame Sword 10, Heavy 20, Rapid 8, Gemini 5, rod with Wave 5 on enemies 02 and 23; boss 07 (stage 4) 7, 14, 5, 3: always the HP lost. In front of the
+  light beams in the foreground of stage 2. Pause menu, box off, stage change: nothing left over, lists right. 9 minutes of random play: 85 numbers, no error, one missed frame in 29,000.
+- **Not tested:** normal play, a text box that opens on a number.

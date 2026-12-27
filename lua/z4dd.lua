@@ -2981,7 +2981,8 @@ function V.numbers_step()
   local t = M.r32(A.IGT)
   local passed = clock and t - clock or -1
   clock = t
-  if M.r32(A.GMODE) ~= GMODE_PLAY then return V.numbers_end() end     -- a menu or a text box: they would be in front of it
+  local box = M.r8(A.MESSAGE + 0x0C)
+  if M.r32(A.GMODE) ~= GMODE_PLAY or box == 1 or box == 2 then return V.numbers_end() end   -- a menu or a text box: they would be in front of it
   if passed < 0 or passed > MAX_STEP + 1 then last = {}; sweep() end  -- a savestate, or the start (it stands still when a boss dies)
   if host == "ce" and passed == 0 then return end
   if not A.OWN_TILES then look_at_screen() end
