@@ -835,15 +835,15 @@ local correct_hit
 do
 -- An enemy names only the last thing it touched. When that is Zero himself: which attack hit it?
 local function hit_by(enemy)
-  local other
+  local other, by_copy
   for i = 0, A.WPOOL_N - 1 do
     local w, s = A.WPOOL + i * A.WPOOL_SIZE, shots[i]
-    if copies[w] or s and s.live then
-      if M.rp(w + O.OPPONENT) == enemy + O.BODY then return s end    -- a copy: nil, its damage is right already
-      if s and M.r8(w + O.STATUS) & 4 == 4 then other = s end        -- hit something now (it names only one enemy too)
+    if (copies[w] or s and s.live) and M.r8(w + O.STATUS) & 4 == 4 then   -- it hit something in this frame
+      if M.rp(w + O.OPPONENT) == enemy + O.BODY then return s end         -- a copy: nil, its damage is right already
+      if s then other = s else by_copy = true end                         -- (it names only one enemy, too)
     end
   end
-  return other
+  return not by_copy and other or nil
 end
 
 function correct_hit(key, a)
