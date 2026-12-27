@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.5 test 2)           #
+-- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.5 test 3)           #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
 -- #  and on Steam: Zero/ZX Legacy Collection (Cheat Engine 7.7,    #
@@ -25,6 +25,7 @@ local SETTINGS = {
   TRAITS         = true,  -- 武器特性 on/off: 每次抽武器時各附加一個隨機特性 / each drawn weapon also gets
                           -- a random trait, or none (list: README)
   TRAIT_COLOR    = true,  -- 有特性的武器會變色 / a weapon with a trait gets the trait's color in the game
+  DAMAGE_NUMBERS = true,  -- 顯示傷害數字: 打中敵人時跳出這一擊的傷害 / the damage of each of Zero's hits jumps out of the enemy
 
   CARD_SHUFFLE   = true,  -- 磁卡鑰匙: 每刺一次就換掉另一把武器 / every thrust of the Card Key changes the other weapon
   ANY_ATTACK     = true,  -- 轉送基地的開關和地下樹林的藤蔓: 任何武器都打得動, 不必空手 / the switches in the
@@ -157,6 +158,7 @@ local GBA = {
   FLIST    = 0x0202FEE8, -- the same for effects (dust, explosions...), 64 slots
   FPOOL    = 0x03005950,
   FPOOL_SIZE = 0x84,
+  WEAK     = 0x0882B044, -- u32 how much each kind of armor takes from each element, in quarters; 9 = no damage
   DUST     = 0x080D1DD1, -- update function of the dust of a dash, and the other values of such an object
   DUST_LOOK = { [0x08] = 0x000B0505, [0x0C] = 1, [0x10] = 0x00010001, [0x20] = 0x0E000000, [0x24] = 0x100, [0x38] = 0x0800033D,
     [0x3C] = 0x08C1C3E0, [0x44] = 0x1000, [0x48] = 0xE8C6, [0x4C] = 0x00120000, [0x6C] = 0x08C3C3E0, [0x70] = 0x00040011 },
@@ -189,7 +191,7 @@ local GBA = {
   SHIELD_OWNER = { [0] = 0x0813492C, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08138B0C },
   SHIELD_COLORS = { [0] = 0x08940F94, 0x0893DD20, 0x08947780, 0x08959BFC, 0x08941474 },  -- 16 x u16 each
 }
-local GBA_US = setmetatable({ NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
+local GBA_US = setmetatable({ WEAK = 0x08827B00, NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
   DUST = 0x080D19DD,  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
   { __index = GBA })
 -- The game's lists of objects. FREE: free slots, FIRST_FREE, HEAD: start and end of the list (its first object), LAST.
@@ -233,6 +235,7 @@ local function ds_map(d)
     WLIST = 0x021480D0 - d, ELIST = 0x02148154 - d, EWPOOL = 0x0214AEE0 - d, SLIST = 0x021481AC - d, SPOOL = 0x0214FCAC - d,
     PAD = 0x020335B4, RUNNER = 0x021452F8 - d, MESSAGE = 0x0214649C - d, SCENES_AT = 2,   -- hold Start: scenes run faster
     ZOBJ = zero, KEYS = 0x021452EC - d, TILEKIND = 0x02117E14 - d, TILES = 0x02118444 - d, CAMERA_Y = 0x02117E28 - d,
+    WEAK = d == 0 and 0x020F9E54 or 0x020F6454, OWN_TILES = 0x3FC,   -- four tiles nothing else uses
     FLIST = 0x02148180 - d, FPOOL = 0x0214C2C0 - d, FPOOL_SIZE = 0x94,
     DUST = d == 0 and 0x020A9C95 or 0x020A98CD,      -- this one is not at the same place in US
     DUST_LOOK = { [0x08] = 0x000B0505, [0x10] = 1, [0x14] = 0x00010001, [0x28] = 0x08000000, [0x2C] = 0x100, [0x44] = 0x0200AD9D,
@@ -282,6 +285,7 @@ local STEAM = {
   -- its sheets are moved too: found from the swing's own sheet, HEAD is how the right one starts
   BEAM = { SPRITES = 0x02233624, FRAME = 9, PICTURE = 0x022329F8, SIZE = 832, DRAW = 0x140505AB0, HEAD = { 0x00010038, 0x0102003C } }, FLYING_ZERO = true,
   SHADOW_ROW = 6,
+  WEAK = 0x141C9BCA0, OWN_TILES = 0x3FC, DRAW_NORMAL = 0x140505AB0,
   FLIST = 0x14251F040, FPOOL = 0x142568140, FPOOL_SIZE = 0xE8, DUST = 0x1401287D0,
   -- the pointers to its pictures (+70, +B8) are taken from an effect that is always there: DUST_LIKE, its update function
   DUST_LIKE = 0x140125780, DUST_LOOK = { [0x10] = 0x000B0505, [0x18] = 0x0001000100000001, [0x38] = 0x0000010008000000,
@@ -343,7 +347,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0-beta.5 test 2"   -- shown in the log
+local BUILD = "2.0-beta.5 test 3"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   Log.add("%s", msg)
@@ -2713,6 +2717,281 @@ function V.step()
   end
 end
 
+------------------------------------ Damage numbers
+-- Each hit shows its damage: a sprite with the game's own means (an effect that does nothing) and our digits.
+-- The hit that kills shows its full damage, not only the HP that was left.
+;(function()
+local UP, FALL, TIME = 3.5, 0.25, 34                 -- first speed upwards and gravity (pixels per frame), frames it stays
+local HEAD, TOP = 28, 74                             -- pixels: start above the enemy's feet; not higher than this above the screen's middle
+local SIDE = { 0, -9, 0, 9 }                         -- several hits in a row: pixels to the side, by turns
+local DRIFT_MIN, DRIFT_MAX = 0.1, 0.6                -- to the side: a random speed, kept for the whole way
+local KEEP = 24                                      -- places the game's list of effects keeps
+local DIGITS = { [0] = ".##.#..##..##..##..#.##.", "..#..##...#...#...#..###", "###....#..#..#..#...####",   -- 4 x 6 pixels
+  "###....#.##....#...####.", "#..##..#####...#...#...#", "#####...###....#...####.", ".##.#...###.#..##..#.##.",
+  "####...#..#...#..#...#..", ".##.#..#.##.#..##..#.##.", ".##.#..##..#.###...#.##." }
+-- GBA: there is no room of its own for them. Pairs of tiles only the traits use (a second Zero and his weapon), the least
+-- used ones first. Not every pose shows all of them: a number takes the pair that stays off the screen for the longest
+-- time, and moves on when the pair is needed.
+local PAIRS = { 0xB2, 0xB4, 0xB0, 0xB6 }
+for t = 0x4E, 0x30, -2 do PAIRS[#PAIRS + 1] = t end
+for t = 0xAE, 0x90, -2 do PAIRS[#PAIRS + 1] = t end
+local TILES_OF = { [0] = { 1, 4, 16, 64 }, { 2, 4, 8, 32 }, { 2, 4, 8, 32 }, { 0, 0, 0, 0 } }   -- by shape and size
+local LATER = 24                                     -- Gemini shows what Zero and his blade showed this many frames ago
+local shown, turn, used, soon, now = {}, 0, {}, {}, 0
+local last, armors, clock = {}, {}, nil
+local N = { shown = shown, count = 0, skipped = 0, moved = 0 }  -- for the tests
+V.numbers = N
+
+-- The number as a 16 x 8 picture with a dark edge: two tiles, 16 words. Colors: the lightest and the darkest of Zero's own
+local function picture(number)
+  local white, black, most, least = 1, 1, -1, 999
+  local row = A.WSLOTS or 0x05000200
+  for i = 1, 15 do
+    local c = r16(row + i * 2)
+    local light = (c & 31) + (c >> 5 & 31) + (c >> 10 & 31)
+    if light > most then white, most = i, light end
+    if light < least then black, least = i, light end
+  end
+  local text = tostring(math.min(number, 999))
+  local left, dots = (16 - #text * 5 - 1) // 2 + 1, {}
+  for n = 1, #text do
+    for i = 0, 23 do
+      if DIGITS[tonumber(text:sub(n, n))]:sub(i + 1, i + 1) == "#" then dots[(1 + i // 4) * 16 + left + (n - 1) * 5 + i % 4] = true end
+    end
+  end
+  local function edge(x, y)
+    for dy = -1, 1 do
+      for dx = -1, 1 do if x + dx >= 0 and x + dx < 16 and dots[(y + dy) * 16 + x + dx] then return true end end
+    end
+  end
+  local words = {}
+  for t = 0, 1 do
+    for y = 0, 7 do
+      local v = 0
+      for x = t * 8, t * 8 + 7 do v = v | (dots[y * 16 + x] and white or edge(x, y) and black or 0) << x % 8 * 4 end
+      words[#words + 1] = v
+    end
+  end
+  return words
+end
+
+-- GBA: which pairs does the screen show now, and which will Gemini need?
+local function look_at_screen()
+  now = now + 1
+  local mine = {}
+  for _, n in pairs(shown) do mine[n.tile] = true; if n.old then mine[n.old.tile] = true end end
+  local oam = M.get(0x07000000, 1024)
+  local at = type(oam) == "string" and string.byte or function(t, i) return t[i] end
+  for i = 1, 1017, 8 do
+    local a, tile = at(oam, i + 1), at(oam, i + 4) | (at(oam, i + 5) & 3) << 8
+    if a & 3 ~= 2 and tile < 0xC0 then
+      local size = at(oam, i + 3) >> 6
+      if not (mine[tile] and a >> 6 == 1 and size == 0 and at(oam, i + 5) >> 4 == 0) then
+        for t = tile & ~1, tile + TILES_OF[a >> 6][size + 1] - 1, 2 do
+          used[t] = now
+          local to = t < 0x30 and t + 0x90 or t >= 0x60 and t < 0x90 and t - 0x30
+          if to then
+            local list = soon[to] or {}; soon[to] = list
+            if list[#list] ~= now + LATER then list[#list + 1] = now + LATER end
+          end
+        end
+      end
+    end
+  end
+end
+local function free_pair()
+  local taken, best, most = {}, nil, nil
+  for _, n in pairs(shown) do taken[n.tile] = true; if n.old then taken[n.old.tile] = true end end
+  for _, t in ipairs(PAIRS) do
+    local list = soon[t] or {}
+    while list[1] and list[1] <= now do table.remove(list, 1) end
+    local free = (used[t] or -9) >= now - 1 and 0 or list[1] and list[1] - now or 99
+    if not taken[t] and (not most or free > most) then best, most = t, free end
+  end
+  return best, most
+end
+
+-- Our digits into the pair; what was there before goes back afterwards, unless something else was put there since
+local function put_digits(p, words)
+  local at, before, same = tile_at(p.tile), {}, p.under ~= nil
+  if not A.OWN_TILES then
+    for i = 1, 16 do before[i] = M.r32(at + i * 4 - 4); same = same and before[i] == words[i] end
+  end
+  if same then return end
+  p.under = before
+  for i = 1, 16 do M.w32(at + i * 4 - 4, words[i]) end
+end
+local function put_back(p, words)
+  if A.OWN_TILES or not p.under then return end
+  local at = tile_at(p.tile)
+  for i = 1, 16 do if M.r32(at + i * 4 - 4) ~= words[i] then return end end
+  for i = 1, 16 do M.w32(at + i * 4 - 4, p.under[i]) end
+end
+
+local function sheet(o) return o + A.FPOOL_SIZE - 8 end   -- how the sprite is put together: at the end of its own slot
+local function alive(o) return M.rp(o + O.UPDATE) == A.NOP and M.rp(o + O.SPRITES) == sheet(o) end
+local function new_number(x, y, tile)
+  local L, size = O.LIST, A.FPOOL_SIZE
+  local off = M.rp(A.FLIST + L.FIRST_FREE) - A.FPOOL
+  if off < 0 or off % size ~= 0 or off >= size * 64 or M.rp(M.rp(A.FLIST + L.LAST)) ~= A.FLIST + L.HEAD then return nil end
+  local o, _, id = free_slot(A.FLIST, size, KEEP)
+  if not o then return nil end
+  local values = {}
+  local function set(at, v)                          -- 4 bytes; a pointer has 8 on Steam
+    local half = at % L.UNIT
+    values[at - half] = (values[at - half] or 0) | (v & 0xFFFFFFFF) << half * 8
+  end
+  set(O.KIND, 0x000B0505); set(O.SHAPE, 0x1000); set(O.TILE, tile); set(O.X, x); set(O.Y, y)
+  values[O.UPDATE], values[O.DRAW], values[O.SPRITES], values[O.DRAW_AT] = A.NOP, A.DRAW_NORMAL or A.DUST_LOOK[O.DRAW], sheet(o), o + O.X
+  set(size - 8, 1 << 16 | 4); set(size - 4, 0xFCF84000)   -- one part, 4 bytes from here: 16 x 8 pixels around the middle
+  link(A.FLIST, size, o, id, values)
+  return o
+end
+local function drop(i)
+  local n = shown[i]
+  shown[i] = nil
+  if alive(n.o) then
+    M.w8(n.o + O.FLAGS, 0x0A); M.wp(n.o + O.UPDATE, A.FREE); M.w32(sheet(n.o), 0); M.w32(sheet(n.o) + 4, 0)
+    put_back(n, n.words)
+    if n.old then put_back(n.old, n.words) end
+  end
+end
+
+function N.show(number, x, y)
+  turn = turn % 4 + 1
+  if shown[turn] then drop(turn) end
+  local tile = A.OWN_TILES and A.OWN_TILES + turn - 1 or free_pair()
+  x, y = x + SIDE[turn] * 256, y - HEAD * 256
+  local o = new_number(x, y, tile)
+  if not o then N.skipped = N.skipped + 1; return end
+  N.count = N.count + 1
+  local side = SIDE[turn] ~= 0 and SIDE[turn] or math.random() - 0.5     -- the ones at the side drift away from the middle
+  local drift = (DRIFT_MIN + math.random() * (DRIFT_MAX - DRIFT_MIN)) * (side < 0 and -256 or 256)
+  shown[turn] = { o = o, x = x, y = y, drift = drift, up = UP * 256, age = 0, number = number, tile = tile, words = picture(number) }
+  put_digits(shown[turn], shown[turn].words)
+end
+
+local function move(frames)
+  for i = 1, 4 do
+    local n = shown[i]
+    if n and not alive(n.o) then shown[i] = nil      -- another stage, or a savestate
+    elseif n then
+      n.age = n.age + frames
+      if n.age > TIME then drop(i)
+      else
+        for _ = 1, frames do n.x, n.y, n.up = n.x + n.drift, n.y - n.up, n.up - FALL * 256 end
+        M.w32(n.o + O.X, math.floor(n.x))
+        M.w32(n.o + O.Y, math.floor(math.max(n.y, r32s(A.CAMERA_Y) - TOP * 256)))
+        if not A.OWN_TILES then
+          if n.old then put_back(n.old, n.words); n.old = nil end          -- its last frame is over
+          if used[n.tile] == now then
+            local tile, free = free_pair()
+            if free > 0 then                         -- the screen still shows the old pair once more
+              n.old = { tile = n.tile, under = n.under }
+              n.tile, n.under = tile, nil
+              M.w32(n.o + O.TILE, M.r32(n.o + O.TILE) & ~0x3FF | tile)
+              put_digits(n.old, n.words); N.moved = N.moved + 1
+            end
+          end
+          put_digits(n, n.words)
+        end
+      end
+    end
+  end
+end
+local function sweep()                               -- numbers saved in a savestate, or left by a script that was stopped
+  local mine = {}
+  for _, n in pairs(shown) do mine[n.o] = true end
+  for i = 0, 63 do
+    local o = A.FPOOL + i * A.FPOOL_SIZE
+    if not mine[o] and alive(o) then M.w8(o + O.FLAGS, 0x0A); M.wp(o + O.UPDATE, A.FREE) end
+  end
+end
+
+-- What can be hurt, out of an object's hit boxes: 24 bytes each; byte 0 = 1 can be hurt, 2 = 1 shares Zero's rules,
+-- 8 armor, 9 flags (02 can't be hurt), 11 how many follow. Many enemies change it in the frame of the hit.
+local function armor_of(a)
+  local p = M.rp(a + O.BODY)
+  for _ = 1, 8 do
+    local at = p >> 24
+    if at ~= 2 and at ~= 3 and at ~= 8 and at ~= 0x141 and at ~= 0x142 then return nil end
+    local kind = M.r8(p + 8)
+    if M.r8(p) == 1 and kind >= 1 and kind <= 8 and M.r8(p + 9) & 2 == 0 then return p end
+    if M.r8(p + 11) == 0 then return nil end
+    p = p + 24
+  end
+end
+-- The game's own formula. nil: can't tell
+local function damage_of_hit(a)
+  local by, armor = M.rp(a + O.OPPONENT) - O.BODY, armors[a]
+  if by == A.ZOBJ then                               -- it touches Zero as well: which attack was it?
+    by = nil
+    for i = 0, A.WPOOL_N - 1 do
+      local w = A.WPOOL + i * A.WPOOL_SIZE
+      if M.r8(w + O.FLAGS) & 1 == 1 and M.r8(w + O.STATUS) & 4 == 4 then
+        by = w
+        if M.rp(w + O.OPPONENT) == a + O.BODY then break end
+      end
+    end
+  end
+  local off = by and by - A.WPOOL or -1
+  if not armor or off < 0 or off % A.WPOOL_SIZE ~= 0 or off >= A.WPOOL_N * A.WPOOL_SIZE then return nil end
+  local power, element = M.r8(by + O.DAMAGE), M.r8(by + O.ELEMENT)
+  if element > 3 then return nil end
+  local quarters = M.r32(A.WEAK + M.r8(armor + 8) * 16 + element * 4)
+  if quarters >= 9 then return nil end
+  local n, flags = power * quarters // 4, M.r8(armor + 9) | M.r8(a + O.DAMAGE + 4)
+  if M.r8(armor + 2) == 1 then
+    if M.r8(A.DONE[1] + 4) & 0x10 ~= 0 and power == 0xFE then n = 8 end
+    if M.r8(A.DONE[1]) & 4 ~= 0 then n = n // 2 end
+  end
+  if flags & 0x80 ~= 0 then n = n * 2 end
+  if flags & 0x20 ~= 0 then n = n // 2 end
+  return math.max(1, n)
+end
+
+-- Zero or an attack of his: stage objects hurt some bosses in every frame
+local function by_zero(a)
+  local off = M.rp(a + O.OPPONENT) - O.BODY - A.WPOOL
+  return off == A.ZOBJ - A.WPOOL or off >= 0 and off % A.WPOOL_SIZE == 0 and off < A.WPOOL_N * A.WPOOL_SIZE
+end
+local function look_at(a, missed)
+  local hp, kind, old = r16(a + O.HP), r16(a + O.KIND), last[a]
+  if old and old.kind == kind then
+    if hp < old.hp and (missed or M.r8(a + O.STATUS) & 1 == 1) and by_zero(a) then     -- the traits have corrected the HP already
+      local lost, full = old.hp - hp, hp == 0 and damage_of_hit(a) or 0
+      if N.log then N.log(a, lost, damage_of_hit(a), hp) end
+      N.show(math.max(lost, full), r32s(a + O.X), r32s(a + O.Y))
+    end
+  else armors[a] = nil end
+  if M.r8(a + O.FLAGS) & 5 ~= 0 then armors[a] = armor_of(a) or armors[a] end      -- (some bosses never have bit 0)
+  last[a] = { hp = hp, kind = kind }
+end
+
+function V.numbers_forget()                          -- another game: its memory is not ours to change
+  for i in pairs(shown) do shown[i] = nil end
+  last, armors, used, soon, clock = {}, {}, {}, {}, nil
+end
+function V.numbers_end()
+  for i = 1, 4 do if shown[i] then drop(i) end end
+  last = {}
+end
+function V.numbers_step()
+  if not A.FLIST then return end
+  local t = M.r32(A.IGT)
+  local passed = clock and t - clock or -1
+  clock = t
+  if M.r32(A.GMODE) ~= GMODE_PLAY then return V.numbers_end() end     -- a menu or a text box: they would be in front of it
+  if passed < 0 or passed > MAX_STEP + 1 then last = {}; sweep() end  -- a savestate, or the start (it stands still when a boss dies)
+  if host == "ce" and passed == 0 then return end
+  if not A.OWN_TILES then look_at_screen() end
+  move(host == "ce" and math.max(1, math.min(passed, MAX_STEP)) or 1)
+  local missed = host == "ce" and passed > 1
+  look_at(A.BOSS, missed)
+  for i = 0, A.EPOOL_N - 1 do look_at(A.EPOOL + i * A.EPOOL_SIZE, missed) end
+end
+end)()
+
 -- Rapid rods: end the thrust early
 local CUT, thrust = 13, 0
 local CUT_AT = {}
@@ -3061,6 +3340,7 @@ local function find_game()
     forget_objects()
     V.forget()
     V.card_forget()
+    V.numbers_forget()
     local g = GAMES[code]
     if g then
       local before = A.WLIST
@@ -3176,12 +3456,14 @@ local function frame()
   V.rows_step()
   if SETTINGS.RANDOMIZE then randomizer_step(scene) end
   extras_step(scene)
+  if SETTINGS.DAMAGE_NUMBERS then V.numbers_step() end
   V.fast_scene()
   outputs_step(false)
   Log.step(scene)
 end
 
 local function stop()
+  pcall(V.numbers_end)
   pcall(V.finish)
   Log.add("script stopped")
   Log.flush(true)
@@ -3203,6 +3485,7 @@ end
 
 local function safe_frame()
   local ok, err = pcall(frame)
+  if not ok then S.error = S.error or tostring(err) end
   if not ok and not warned.frame then warned.frame = true; log("error: " .. tostring(err)) end
   Log.flush(not ok and not warned.flushed)
   if not ok then warned.flushed = true end
@@ -3300,5 +3583,5 @@ end
 
 -- For the console and the offline tests.
 Z4DD = { state = S, settings = SETTINGS, pool = POOL, frame = frame, flush = Log.flush, stop = stop,
-         roll = roll, roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
+         numbers = V.numbers, roll = roll, roll_pair = roll_pair, traits = TRAITS, normal = NORMAL,
          trait_choices = trait_choices, trait_odds = trait_odds, draw_traits = draw_traits, shown_power = shown_power, stream_text = stream_text, dir = DIR }

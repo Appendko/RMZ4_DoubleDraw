@@ -49,6 +49,8 @@ come from the wikis, so on the US game they can differ from the in-game English 
   pair never repeats a weapon of the pair before.
 - **Each weapon gets a random trait**, for example Homing, Triple, Giant or Fire. The weapon takes the
   color of its trait in the game. Which weapon can get what: [Traits](docs/traits.md). `TRAITS = false` turns them off.
+- **Every hit shows its damage:** the number jumps out of the enemy, so you can see what a trait does. The hit that defeats
+  an enemy shows its full damage. `DAMAGE_NUMBERS = false` turns the numbers off.
 - **R switches** between the two (the game's attack type C is set for you).
 - **The countdown counts play time only.** It stops at the title screen, in the pause menu,
   while dying, during the teleport/stage loading, and (setting `PAUSE_IN_TALK`) in dialogue
@@ -167,6 +169,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `PAUSE_IN_TALK` | `true` | The countdown waits in dialogue and menus |
 | `TRAITS` | `true` | Weapon traits: each drawn weapon also gets a random trait ([list](docs/traits.md)); `false` = plain weapons, as in 1.0 |
 | `TRAIT_COLOR` | `true` | A weapon with a trait takes the color of the trait in the game |
+| `DAMAGE_NUMBERS` | `true` | The damage of each of your hits jumps out of the enemy |
 | `CARD_SHUFFLE` | `true` | Every thrust of the Card Key changes your other weapon ([more](docs/traits.md#card-key-shuffle)); `false` = as in the game |
 | `ANY_ATTACK` | `true` | The switches of the Teleporter Base and the vines of the Subterranean Forest react to any weapon; `false` = as in the game (empty Z-Knuckle) |
 | `FAST_SCENES` | `true` | Hold Start to run through scenes and their dialogue. Questions still wait for you |

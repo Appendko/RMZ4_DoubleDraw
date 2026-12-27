@@ -6,6 +6,8 @@ changed power and element. Traits last until the next draw (or until the Card Ke
 A weapon and its shots take the color of the trait (`TRAIT_COLOR = false` turns this off). Barrier shields and Giant
 shields keep their own colors.
 
+The damage of every hit jumps out of the enemy, with the trait counted in (`DAMAGE_NUMBERS = false` turns this off).
+
 - [2.0](#20)
 - [1.1 and 1.2](#11-and-12)
 

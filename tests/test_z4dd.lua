@@ -86,6 +86,8 @@ local function load_bizhawk(overrides)
   memory = {
     read_u8 = function(a, d) assert(d == "System Bus"); return r8(a) end,
     read_u32_le = function(a, d) assert(d == "System Bus"); return r32(a) end,
+    read_bytes_as_array = function(a, n, d) assert(d == "System Bus"); local t = {}; for i = 1, n do t[i] = r8(a + i - 1) end; return t end,
+    write_u32_le = function(a, v, d) assert(d == "System Bus"); writes[a] = (writes[a] or 0) + 1; w32(a, v) end,
     write_u8 = function(a, v, d) assert(d == "System Bus"); writes[a] = (writes[a] or 0) + 1; w8(a, v) end,
   }
   event = { onframeend = function(fn) frame_cb = fn end, onexit = function(fn) stop_cb = fn end }
@@ -1255,6 +1257,110 @@ for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
 end
 clear_hosts()
 
+---------------------------------------------------------------- damage numbers
+-- One test for all versions. c: addresses and offsets, tick(n, frames): the script looks n times, frames of the game apart
+local function test_numbers(name, c, tick)
+  local wide = c.UNIT == 8
+  local function rp(a) return wide and r32(a) | r32(a + 4) << 32 or r32(a) end
+  local function wp(a, v) w32(a, v & 0xFFFFFFFF); if wide then w32(a + 4, v >> 32) end end
+  local function r16(a) return r8(a) | r8(a + 1) << 8 end
+  local function w16(a, v) w8(a, v & 0xFF); w8(a + 1, v >> 8 & 0xFF) end
+  local F, P, N, S = c.LIST, c.POOL, Z4DD.numbers, Z4DD.state
+  local HEAD, LAST, FIRST, FREE = F + c.HEAD, F + c.HEAD + c.UNIT, F + c.HEAD - c.UNIT, F + (wide and 0xE or 0xA)
+  local function new_list()
+    wp(HEAD, HEAD); wp(LAST, HEAD); wp(FIRST, P); w16(FREE, 64)
+    for i = 0, 63 do
+      for k = 0, c.SIZE - 1 do w8(P + i * c.SIZE + k, 0x55) end
+      wp(P + i * c.SIZE, i < 63 and P + (i + 1) * c.SIZE or 0); w8(P + i * c.SIZE + c.UID, i + 7)
+    end
+  end
+  local function linked()                            -- objects in the list, -1: broken
+    local a, p, n = rp(HEAD), HEAD, 0
+    while a ~= HEAD and n < 70 do if rp(a + c.UNIT) ~= p then return -1 end; p, a, n = a, rp(a), n + 1 end
+    return rp(LAST) == p and n + r16(FREE) == 64 and n or -1
+  end
+  S.traits = { Z4DD.normal, Z4DD.normal }; S.remaining = 9999; new_list()
+  for i = 1, 15 do w16(c.COLORS + i * 2, i * 0x421 * 2) end
+  for k = 0, 8 do for e, v in ipairs({ 4, 8, 2, 9 }) do w32(c.WEAK + k * 16 + e * 4 - 4, v) end end
+  local E, W, ARMOR = c.ENEMY, c.ATTACK, c.ARMOR
+  w8(ARMOR, 1); w8(ARMOR + 1, 1); w8(ARMOR + 2, 0); w8(ARMOR + 8, 3); w8(ARMOR + 9, 0); w8(ARMOR + 11, 0)
+  w8(E + c.FLAGS, 5); wp(E + c.BODY, ARMOR); w8(E + c.DAMAGE + 4, 0); w32(E + c.X, 5000); w32(E + c.X + 4, 0x9000); w32(c.CAMERA_Y, 0x9000)
+  w8(W + c.FLAGS, 5); wp(W + c.BODY, 0); w8(W + c.DAMAGE, 10); w8(W + c.DAMAGE + 1, 1)
+  local hits = {}
+  N.log = function(_, lost, full, left) hits[#hits + 1] = lost .. "/" .. tostring(full) .. "/" .. left end
+  local function newest() local best; for _, n in pairs(N.shown) do if not best or n.age < best.age then best = n end end return best end
+  local function hit(from, to, frames)
+    w32(E + c.STATUS, 0); w16(E + c.HP, from); tick(1); w32(E + c.STATUS, 1); wp(E + c.OPPONENT, W + c.BODY); w16(E + c.HP, to)
+    tick(1, frames); w32(E + c.STATUS, 0); return hits[#hits]
+  end
+  tick(2); check(#hits == 0 and linked() == 0, name .. " numbers: no hit, no number")
+  check(hit(50, 30) == "20/20/30" and linked() == 1, name .. " numbers: a hit of 20 (" .. tostring(hits[1]) .. ")")
+  local n = newest(); local o = n and n.o or P
+  check(n and n.number == 20 and rp(o + c.UPDATE) == c.NOP and rp(o + c.SPRITES) == o + c.SIZE - 8 and rp(o + c.DRAW_AT) == o + c.X
+    and rp(o + c.DRAW) == c.DRAW_FN and r8(o + c.UID) == 7 and r32(o + c.SHAPE) == 0x1000 and r32(o + c.SHAPE + 4) == n.tile
+    and r32(o + c.SIZE - 8) == 0x10004 and r32(o + c.SIZE - 4) == 0xFCF84000, name .. " numbers: the object")
+  local colors, pic = {}, c.PICTURES + (n and n.tile or 0) * c.TILE
+  for i = 0, 63 do colors[r8(pic + i) & 15] = true; colors[r8(pic + i) >> 4] = true end
+  check(colors[0] and colors[1] and colors[15] and not colors[2] and not colors[14], name .. " numbers: light digits, dark edge")
+  local y = r32(o + c.X + 4); tick(4); check(r32(o + c.X + 4) < y, name .. " numbers: moves up")
+  check(hit(12, 0) == "12/20/0" and newest().number == 20, name .. " numbers: the last hit shows its full damage")
+  w8(ARMOR + 2, 1); w8(c.RULES, 4); check(hit(50, 40) == "10/10/40", name .. " numbers: the rule for half damage"); w8(ARMOR + 2, 0); w8(c.RULES, 0)
+  w8(E + c.DAMAGE + 4, 0x80); check(hit(90, 50) == "40/40/50", name .. " numbers: double damage"); w8(E + c.DAMAGE + 4, 0)
+  w32(E + c.STATUS, 0); w16(E + c.HP, 50); tick(1); wp(E + c.OPPONENT, c.ZERO + c.BODY); w32(W + c.STATUS, 4); wp(W + c.OPPONENT, E + c.BODY)
+  w32(E + c.STATUS, 1); w16(E + c.HP, 30); tick(1); check(hits[#hits] == "20/20/30", name .. " numbers: a hit while it touches Zero")
+  w32(W + c.STATUS, 0); w32(E + c.STATUS, 0)
+  local before = #hits; w16(E + c.HP, 20); tick(1); check(#hits == before, name .. " numbers: HP lost without a hit shows nothing")
+  w8(E + c.FLAGS - 1, 0x77); w16(E + c.HP, 5); w32(E + c.STATUS, 1); tick(1); check(#hits == before, name .. " numbers: a new enemy in the same place is no hit")
+  w32(E + c.STATUS, 0); w16(E + c.HP, 50); tick(1); wp(E + c.OPPONENT, P + c.BODY); w32(E + c.STATUS, 1); w16(E + c.HP, 45); tick(1)
+  check(#hits == before, name .. " numbers: damage by a stage object shows nothing")
+  w8(E + c.FLAGS, 0xDE); w8(E + c.FLAGS - 1, 0x78); check(hit(12, 0) == "12/20/0", name .. " numbers: a boss without flag bit 0"); w8(E + c.FLAGS, 5)
+  w32(E + c.STATUS, 0); check(linked() > 0, name .. " numbers: list right")
+  if wide then
+    tick(1); hit(50, 30); n = newest(); local age = n.age; tick(1, 3); check(n.age == age + 3, name .. " numbers: missed frames count")
+    tick(1, 0); check(n.age == age + 3, name .. " numbers: the same frame counts once")
+    w16(E + c.HP, 30); tick(1); w16(E + c.HP, 10); tick(1, 3); check(hits[#hits]:find("^20/"), name .. " numbers: a hit in a missed frame is shown")
+  end
+  hit(50, 30); n = newest(); w32(c.GMODE, 0x205); tick(1)
+  check(next(N.shown) == nil and rp(n.o + c.UPDATE) == c.FREE_FN and r8(n.o + c.FLAGS) & 1 == 0, name .. " numbers: a menu opens: given back to the game")
+  w32(c.GMODE, 0x400); new_list(); tick(1); hit(50, 30); tick(40); check(next(N.shown) == nil, name .. " numbers: gone after half a second")
+  new_list(); w16(FREE, 20); before = N.skipped; hit(50, 30); check(N.skipped == before + 1 and rp(HEAD) == HEAD, name .. " numbers: not when the game's list is nearly full")
+  new_list(); wp(FIRST, P + 2); hit(50, 30); check(rp(HEAD) == HEAD, name .. " numbers: a strange list is left alone")
+  new_list(); hit(50, 30); check(next(N.shown) ~= nil, name .. " numbers: shown again")
+  N.log = nil; w8(E + c.FLAGS, 0); w8(W + c.FLAGS, 0)
+end
+
+local GBA_N = { UNIT = 4, LIST = 0x0202FEE8, POOL = 0x03005950, SIZE = 0x84, HEAD = 0x14, UID = 0x1C, COLORS = 0x05000200, WEAK = 0x0882B044,
+  ENEMY = 0x03004B80 + 3 * 0xC4, ATTACK = 0x020379B0 + 5 * 0xEC, ARMOR = 0x08700000, ZERO = 0x02036600, RULES = 0x0202E8B4, CAMERA_Y = 0x02000C7C, GMODE = 0x0202F610,
+  FLAGS = 0x0A, BODY = 0x74, OPPONENT = 0x80, STATUS = 0x8C, HP = 0xA4, DAMAGE = 0xAB, X = 0x54, UPDATE = 0x14, DRAW = 0x38, SPRITES = 0x3C, DRAW_AT = 0x40, SHAPE = 0x44,
+  NOP = 0x080055C1, FREE_FN = 0x080055A5, DRAW_FN = 0x0800033D, PICTURES = 0x06010000, TILE = 32 }
+for _, h in ipairs({ { "mGBA", load_mgba }, { "BizHawk", load_bizhawk } }) do
+  game_reset(); h[2]({ STREAM_FILE = "", PERIOD = 9999 }); step(3)
+  for i = 0, 127 do w32(0x07000000 + i * 8, 0x200) end
+  test_numbers(h[1], GBA_N, function(n) step(n) end)
+  -- on the GBA a number shares its tiles: it leaves when the screen shows something else there, and puts the old picture back
+  local N, n = Z4DD.numbers, nil
+  for _, x in pairs(N.shown) do n = x end
+  local old, at = n.tile, 0x06010000 + n.tile * 32
+  w32(0x07000000, 0x80000000); w32(0x07000004, old & ~7); step(1)      -- a sprite of 32 x 32 pixels
+  check(n.tile ~= old and n.tile & ~15 ~= old & ~15 and r32(n.o + 0x48) == n.tile and r32(at) == n.words[1], h[1] .. " numbers: moves to other tiles, the old ones stay for one frame")
+  step(1); check(r32(at) == 0 and r32(0x06010000 + n.tile * 32 + 8) == n.words[3], h[1] .. " numbers: the old picture is back")
+  local o = n.o; stop_cb(); check(next(N.shown) == nil and r32(o + 0x14) == 0x080055A5, h[1] .. " numbers: gone when the script stops")
+end
+do
+  game_reset(); load_mgba({ STREAM_FILE = "", PERIOD = 9999, DAMAGE_NUMBERS = false }); step(3)
+  local E = GBA_N.ENEMY; w8(E + 0x0A, 5); w8(E + 0xA4, 50); step(1); w8(E + 0x8C, 1); w8(E + 0xA4, 30); step(1)
+  check(Z4DD.numbers.count == 0, "DAMAGE_NUMBERS = false: no numbers")
+end
+for code, d in pairs({ B6ZJ = 0, B6ZE = 0x1D00 }) do
+  local D = load_ds(code, d, { STREAM_FILE = "", PERIOD = 9999 }); D.step(3)
+  test_numbers(code, { UNIT = 4, LIST = 0x02148180 - d, POOL = 0x0214C2C0 - d, SIZE = 0x94, HEAD = 0x14, UID = 0x20, COLORS = 0x05000200, WEAK = d == 0 and 0x020F9E54 or 0x020F6454,
+    ENEMY = D.E + 3 * 0xD4, ATTACK = D.W + 5 * 0xFC, ARMOR = 0x02190000, ZERO = D.Z, RULES = 0x02145260 - d, CAMERA_Y = 0x02117E28 - d, GMODE = D.GMODE,
+    FLAGS = 0x0A, BODY = 0x84, OPPONENT = 0x90, STATUS = 0x9C, HP = 0xB4, DAMAGE = 0xBB, X = 0x60, UPDATE = 0x18, DRAW = 0x44, SPRITES = 0x48, DRAW_AT = 0x4C, SHAPE = 0x50,
+    NOP = 0x0200E8DB, FREE_FN = 0x0200E8B9, DRAW_FN = 0x0200AD9D, PICTURES = 0x06400000, TILE = 128 }, D.step)
+  for _, n in pairs(Z4DD.numbers.shown) do check(n.tile >= 0x3FC and n.tile <= 0x3FF, code .. " numbers: their own tiles") end
+end
+clear_hosts()
+
 ---------------------------------------------------------------- Steam version (Cheat Engine)
 do
   local Z, W, BOSS, IGT, GM = 0x142541100, 0x142541460, 0x1425440C0, 0x14252166C, 0x14251DEF0
@@ -1594,6 +1700,12 @@ do
   check(same(copies[1]) and r8(copies[2]) == 0x99, "Steam: switched off: own colors back, other data untouched")
   rec.OnActivate(rec, false)
   w8(STAGE, 0x11); st(3); check(r8(Z + 0x130) == 0x20, "Steam: base refill")
+  w64(0x142A00A40, 0x150000000); w64(0x150000050, 0x160000000)
+  test_numbers("Steam", { UNIT = 8, LIST = 0x14251F040, POOL = 0x142568140, SIZE = 0xE8, HEAD = 0x20, UID = 0x30, COLORS = SLOTS, WEAK = 0x141C9BCA0,
+    ENEMY = 0x142564A50 + 3 * 0x158, ATTACK = W + 7 * 0x198, ARMOR = 0x141800000, ZERO = Z, RULES = 0x1423FEDDC, CAMERA_Y = 0x1425E8804, GMODE = GM,
+    FLAGS = 0x12, BODY = 0xC8, OPPONENT = 0xE0, STATUS = 0xF4, HP = 0x118, DAMAGE = 0x11F, X = 0xA0, UPDATE = 0x20, DRAW = 0x68, SPRITES = 0x70, DRAW_AT = 0x78, SHAPE = 0x80,
+    NOP = 0x140507A3B, FREE_FN = 0x140507A10, DRAW_FN = 0x140505AB0, PICTURES = 0x160400000, TILE = 128 }, st)
+  rec.OnDeactivate(rec, false); check(next(Z4DD.numbers.shown) == nil, "Steam numbers: gone when the box is unticked"); rec.OnActivate(rec, false); st(3)
   -- another game of the collection, or no game
   w8(W + 0x10, 0); writes = {}; st(50); check(next(writes) == nil and S.scene == "waiting", "Steam: Zero 1-3: nothing written")
   pid = 0; now = now + 2000; st(2); check(next(writes) == nil, "Steam: game closed: nothing written")

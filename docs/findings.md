@@ -1165,3 +1165,20 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   After: Heavy 20 (4 hits), Rapid 8 (3), Gyro Boomerang with Heavy 20 (2). Giant 20 in 179 of 179 hits on enemy 23 (90 of them with extra logging in the script).
   In an earlier 45 s run of the same script 2 of 39 Giant hits stayed at 10, both late in the swing. Not seen again and **not explained**; the test's own HP writes may be the cause.
 - **Boss touching Zero (Steam, stage 4, id 7; Flame Sword 7 without a trait):** Heavy and Giant 7 before (6 hits), 14 after (6 hits).
+
+## 2026-12-27: Damage numbers (GBA in mGBA and BizHawk, DS in BizHawk, hidden; Steam offline only)
+
+- **How:** an object in the game's own list of effects that does nothing, drawn by the game's normal draw function, sprite priority 0. Its picture (16 x 8 pixels)
+  is drawn by the script; how it is put together stands in the last 8 bytes of its own slot. Colors: the lightest and darkest of sprite color row 0.
+- **What is shown:** HP lost in the frame of the hit, after the traits' correction; for the last hit the game's formula: power x table[armor kind][element] / 4,
+  9 = none; flags of armor +9 and enemy (GBA +AF): 80 double, 20 half; at least 1. Table: GBA J 0882B044, US 08827B00, DS J 020F9E54, US 020F6454, Steam 141C9BCA0.
+- **Only Zero's attacks:** a boss (id 05) placed in stage 3 lost 5 HP in every frame to a stage object: one number per frame. Such damage is not shown.
+- **Bosses:** id 09 (stage 6) never has flag bit 0; asking for it hid its armor. Bit 0 or bit 2 is right.
+- **GBA, picture memory:** in 82 stage places almost no sprite tile is free, and the second Zero of Gemini and Wave uses the traits' own tiles. A number takes the pair
+  that stays off the screen longest and moves when it is needed. Broken numbers: Gemini + Flame Sword 251 of 360 frames before, 0 of 374 now; Wave + rod 171 of 316 before,
+  0 of 401 now. Left: a small hole in the second Zero for one frame at a move (13 and 7 frames in these runs).
+- **DS:** tiles 3FC-3FF are not used by anything else; J and US 0 broken. Single bytes do not reach the picture memory: 32-bit writes.
+- **Menus:** numbers go away when the game mode leaves free play (seen with the pause menu; a text box was not tried).
+- **Time a frame, off / on (4 numbers):** BizHawk GBA 0.3-0.6 / 0.7-1.2 ms, with Gemini 0.8-1.0 / 1.2-1.3; DS 0.4 / 0.6, with Gemini 2.4 / 2.6-2.7. mGBA 0.10.5: 59 fps.
+- **Steam:** Zero 4's damage routine is 140375320 (the other copies belong to other games of the collection). Tested with a fake memory only, **not in the game**.
+- **Not tested:** normal play, foreground scenery, a text box that opens on a number.
