@@ -1230,3 +1230,5 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   (table 0884289C); 14 ウェポンマスター.
   Drawn at map row 14 from column 17 (prefix) and row 15 from column 19 (name; row 14 without a prefix), 8 tiles each, F300 + table 08881CFC / 08881D16.
   Any pair written before it is drawn is shown. Own text works like the Z: "DOUBLE DRAW" (11 letters) fits in row 14; O U L R W are own tiles, the rest is loaded.
+  Also tried: ランダムカイジン from loaded tiles (10 columns of row 14), and 隨機怪人 as four 16x16 characters over rows 14-15 (16 own tiles 130-13F, the Z in 12A):
+  both readable. The test took the shapes from Windows fonts: for a release use a free font or own drawing.
