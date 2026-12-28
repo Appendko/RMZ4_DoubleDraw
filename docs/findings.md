@@ -1215,3 +1215,6 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Over 100 (tried on the same page):** average 999 and 9999 are shown right; the sum is s16, so sum = average x missions must stay under 32768 (999: up to 32
   missions). The total is s8: 127 at most, 200 shows as -56. A total of 999 works only as a picture: the digits in the map at 06001000, row 11, columns 22-24
   (tile 6107 + digit) written after the count-up. The level stays S.
+- **Ranges, read from the drawn digits (14 pages):** total -128 to 127, then it wraps (128 shows -128, 255 shows -1). Average -32768 to 32767 with one mission,
+  all five digits and the minus fit. Sum 32767: 2047 with 16 missions, 128 with 255. The next mission's points are added without a check: 32767 + 83 = -32686,
+  rank F. So keep sum + 100 below 32768: average x missions up to 32667.
