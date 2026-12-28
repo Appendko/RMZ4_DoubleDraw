@@ -1222,3 +1222,11 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   (menu: the digits 9, 8 ...). Leave the rank at 6 and draw instead. Page: own 8x8 picture in the empty tile 130 (0x06006600), map row 13 from column 17
   (0x060016A2) = 6130, two columns for ZZ; stays while the page is open. Menu: the letter is one tile wide, pictures CA (rows 5-7) and EA (rows 0-4) at 0x06004000
   hold the S; they are loaded again at each opening, so write each time. ZZ in one tile is hard to read there.
+- **Code name (the text below the level; all shown and mixed on the page):** two parts, 02035914 prefix and 02035912 name (after stage 10: 02035917 and 02035916).
+  Prefix, first one that fits (0801EBF4): 4 time 20, 3 time 18 up, 5 time 0, 6 enemies 15 and q up to 5, 7 damage 19 up, 8 damage 5 or less, 9 no retry, 10 elf
+  penalty, 1 mission 20, 2 mission 0, 11 weather, 12 none of them; 0 at rank S. Texts 1-12: カンゼンシュギの ウラギリの ハヤテの イダテンの ドンソクの レイケツの ムキズの
+  キズダラケの フジミの タリキホンガンの ユウカンな レイセイな. Name: 0 センシ; rank S 1-4 ユウシャ エイユウ キュウセイシュ ゴッド; else by the counter with over 70 % of the uses
+  (+1C, +1E, +20): 5-7 ガンマン シューター スナイパー, 8-10 ケンシ ケンキャク ケンセイ, 11-13 アイアン/ブラスト/マスターフィスト; higher ones by repeating the style
+  (table 0884289C); 14 ウェポンマスター.
+  Drawn at map row 14 from column 17 (prefix) and row 15 from column 19 (name; row 14 without a prefix), 8 tiles each, F300 + table 08881CFC / 08881D16.
+  Any pair written before it is drawn is shown. Own text works like the Z: "DOUBLE DRAW" (11 letters) fits in row 14; O U L R W are own tiles, the rest is loaded.
