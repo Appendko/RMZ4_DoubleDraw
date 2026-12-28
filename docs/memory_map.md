@@ -194,7 +194,7 @@ So these values were found by trial; their meaning is unknown.
 | `0x020366C7` | u8 | Difficulty: 0 normal, 1 hard, 2 ultimate, 3 easy | Game code (0803A6DC, 0811F3AC) |
 | `0x020366F0` | u8 | **Cyber-elf level** 0-7 (highest level reached) | Pause menu + game code |
 | `0x020366F1`-`F3` | u8 x3 | Level set for nurse / animal / hacker | Pause menu |
-| `0x020366F4` | u8 | Capacity: limit for the three together, +1 per mission up to 8 | Pause menu + game code (0802A63E) |
+| `0x020366F4` | u8 | Capacity, +1 per mission up to 8. Not a limit: more in total only costs points on the result page (user) | Pause menu + game code (0802A63E) |
 | `0x020366F5` | u8 | Which name the elf got, 0-5; `0xFF` = no elf yet | New game + handover |
 | `0x020366BC` | u8 | **Sub-tank 1** ("兩個S水晶E罐": one of the two bought with S-crystals?) `0xFF` = not owned, `0x20` = full | Refilled to 0x20 in the base |
 | `0x020366BD` | u8 | **Sub-tank 2** (the other S-crystal tank?) | Same |

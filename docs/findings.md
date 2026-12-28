@@ -1195,3 +1195,5 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   joins. The game's own handover with Alouette's dialogue, started by hand on a person in the base: levels 0-5 in the menu with the script, only 0 without it.
   Hard mode (byte held at 1): stays 0. Three states with an elf (level 3, 7) and one set to level 0: unchanged. mGBA dev build: a state from stage 1 gets level 5.
 - **Not checked:** the way from stage 1 to Alouette played by hand, saving and loading in between, and the real hard mode. DS and Steam: not made yet.
+- **The capacity is not a limit** (user; tried in the pause menu, J): with capacity 0 all three abilities go to 5, total 15. Going over it costs points on the
+  result page (user). The game keeps the highest total used in a stage at 0202E8F0 (08117F18), and the result page shows it (0802A3EA). The points were not checked.
