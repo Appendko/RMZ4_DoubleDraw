@@ -363,6 +363,19 @@ check(elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 3 }) == 3, "elf: another level")
 check(elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 99 }) == 7, "elf: never above 7")
 check(elf_level(0, 0xFF, 0, { RANDOMIZE = false }) == 5, "elf: also with the weapons off")
 
+---------------------------------------------------------------- a new game starts with S-Crystals
+local function crystals(have, kind, stage, overrides)
+  game_reset(); w8(0x020358CA, have); w8(ELF + 5, kind); w8(A.STAGE, stage)
+  overrides = overrides or {}; overrides.STREAM_FILE = ""
+  load_mgba(overrides); step(5); return r8(0x020358CA)
+end
+check(crystals(0x30, 0xFF, 1) == 0x32, "S-Crystals: two in a new game, the part next to them stays")
+check(crystals(0x05, 0xFF, 1) == 5, "S-Crystals: never fewer than before")
+check(crystals(0x01, 0xFF, 0x11) == 1, "S-Crystals: none in the base, where they are spent")
+check(crystals(0x00, 3, 1) == 0, "S-Crystals: none in a save that has the elf")
+check(crystals(0x00, 0xFF, 1, { START_S_CRYSTALS = 0 }) == 0, "S-Crystals: setting 0 = none")
+check(crystals(0x40, 0xFF, 1, { START_S_CRYSTALS = 99 }) == 0x4F, "S-Crystals: never above 15")
+
 ---------------------------------------------------------------- the result page: 100, 100, Z
 do
   local PAGE, SCORE, REC, MAP = 0x020303DC, 0x0202E8E0, 0x02035910, 0x06001000

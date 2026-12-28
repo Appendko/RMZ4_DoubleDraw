@@ -179,6 +179,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `FREE_RECIPE` | `true` | All recipes (saved) |
 | `FREE_PART` | `true` | All parts (saved) |
 | `START_ELF_LEVEL` | `5` | New game: the Cyber-elf already has this level when Alouette gives it to you, no crystals needed (saved). Only GBA for now. Not in hard mode, which has no elf levels; a save that already has the elf stays as it is. `0` = off |
+| `START_S_CRYSTALS` | `2` | New game: you have this many S-Crystals from the first stage on (saved). Hirondelle in the base trades each one for a sub-tank, two at most. Only GBA for now. A save that already has the Cyber-elf gets none. `0` = off |
 | `RESULT_Z` | `true` | Result page: total and average 100, level Z, code name カイジン ランダマイザー (US: KAIJIN RANDOMIZER). The seven items stay as you earned them. The average and rank S are saved, and some bosses fight differently from rank A up; the Z and the code name are only drawn. Only GBA for now. `false` = as in the game |
 | `COOLDOWN_BOOST` | `false` | Shorter weapon cooldown |
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |

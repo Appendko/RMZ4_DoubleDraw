@@ -198,6 +198,7 @@ So these values were found by trial; their meaning is unknown.
 | Address | Size | Meaning (script comment / inferred) | Use in script |
 |---|---|---|---|
 | `0x02035900` | u8 ×7 | **Recipes / parts**: low nibble = recipes (`0x0F` = all), high nibble = parts (`0xF0` = all) | `Free_Recipe` ORs `0x0F` and `Free_Part` ORs `0xF0` into all 7, every frame |
+| `0x020358CA` | u8 | **S-Crystals** in the low 4 bits (J); US: `0x020358DC` | Trade code + parts list |
 | `0x020366BA` | u16 | E-crystals | Pause menu (542, 9999) |
 | `0x020366C7` | u8 | Difficulty: 0 normal, 1 hard, 2 ultimate, 3 easy | Game code (0803A6DC, 0811F3AC) |
 | `0x020366F0` | u8 | **Cyber-elf level** 0-7 (highest level reached) | Pause menu + game code |

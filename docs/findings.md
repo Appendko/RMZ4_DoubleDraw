@@ -1248,3 +1248,13 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Trap:** a savestate made while the script runs already has the 1 in it; then the door is open with the setting off, too.
 - **The sub-tank is no gift anymore** where the door is open (GBA): checked in BizHawk J and US and in mGBA (J): it stands in the room, Zero picks it up (020366BF: FF, then 00).
 - **Not tested:** a play by hand. DS and Steam do not have the open door; they still give the sub-tank.
+
+## Two S-Crystals in a new game, GBA (2026-12-28)
+
+- **Wish:** the player starts with 2 S-Crystals; Hirondelle (base, room 002) trades each for a sub-tank.
+- **Where:** low 4 bits of 020358CA (J), 020358DC (US). The US version keeps its parts in another order: with J's address a US player got two Bombadeers. Found through the trade code: 080F3042 (J), 080F2A32 (US).
+- **How:** written while there is no elf yet (020366F5 = FF) and outside the base, never lowered, so the trade in the base is not refilled.
+- **Checked** in BizHawk, J and US: from a new game the parts list shows S-Crystal x2; two talks with Hirondelle: 2, 1, 0 crystals and sub-tanks 1 and 2 full (0x20); a third talk gives nothing.
+  The base was reached by a memory write, and in the US run the 2 crystals there were put in by the test.
+- mGBA dev build (J): a state without the elf gets 2, a state with the elf stays at 0.
+- **Not tested:** a play by hand, saving and loading. DS and Steam do not have it.

@@ -46,6 +46,8 @@ local SETTINGS = {
   FREE_PART      = true,  -- 全晶片 / all parts
   START_ELF_LEVEL = 5,    -- 新遊戲: 拿到電子精靈時已是這個等級, 不必餵結晶(GBA), 0 = 不改 / new game: the Cyber-elf
                           -- already has this level when you get it, no crystals needed (GBA; 0-7, 0 = leave alone)
+  START_S_CRYSTALS = 2,   -- 新遊戲: 一開始就有幾個S水晶, 可在基地向 Hirondelle 換E罐(GBA), 0 = 不送 / new game: S-Crystals
+                          -- from the start; Hirondelle in the base trades each for a sub-tank (GBA; 0-15, 0 = none)
   RESULT_Z       = true,  -- 結算畫面: 總分和平均都是100, 等級Z(遊戲裡是S), 稱號"カイジン ランダマイザー"(GBA) / result page:
                           -- total and average 100, level Z (an S for the game) and a code name of its own (GBA)
   COOLDOWN_BOOST = false, -- 武器冷卻縮短 / shorter weapon cooldown
@@ -168,6 +170,7 @@ local GBA = {
   EWPOOL   = 0x03003920,
   SLIST    = 0x0202FF10, -- the same for solid objects (moving floors...), 22 slots
   SPOOL    = 0x02038FD0,
+  S_CRYSTALS = 0x020358CA, -- low 4 bits: S-Crystals (saved); the US version has its parts in another order
   CARD_DOOR = 0x0202DADB, -- ice stage: 1 = the Card Key's door is unlocked (other stages use this byte for other things)
   FLIST    = 0x0202FEE8, -- the same for effects (dust, explosions...), 64 slots
   FPOOL    = 0x03005950,
@@ -205,7 +208,7 @@ local GBA = {
   SHIELD_OWNER = { [0] = 0x0813492C, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08138B0C },
   SHIELD_COLORS = { [0] = 0x08940F94, 0x0893DD20, 0x08947780, 0x08959BFC, 0x08941474 },  -- 16 x u16 each
 }
-local GBA_US = setmetatable({ WEAK = 0x08827B00, NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
+local GBA_US = setmetatable({ S_CRYSTALS = 0x020358DC, WEAK = 0x08827B00, NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
   DUST = 0x080D19DD,  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
   { __index = GBA })
 GBA_US.RESULT = setmetatable({ NAME = { { "K", 0x101, "I", "J", "I", "N" }, { "R", 0x101, "N", 0x104, "O", "M", "I", "Z", 0x105, "R" } } },
@@ -3176,6 +3179,11 @@ local function extras_step(scene)
   -- Before the elf joins; the game does not change the level then (in easy mode it sets 5 itself). A save with an elf stays.
   if A.ELF and SETTINGS.START_ELF_LEVEL > 0 and M.r8(A.ELF + 5) == 0xFF and M.r8(A.ELF) == 0 and M.r8(A.DIFFICULTY) ~= 1 then
     M.w8(A.ELF, math.min(SETTINGS.START_ELF_LEVEL, 7))
+  end
+  -- S-Crystals in the first stage: before the elf joins and not in the base, where they are spent
+  if A.S_CRYSTALS and M.r8(A.ELF + 5) == 0xFF and M.r8(A.STAGE) ~= BASE_STAGE then
+    local v, want = M.r8(A.S_CRYSTALS), math.min(SETTINGS.START_S_CRYSTALS, 15)
+    if v & 15 < want then M.w8(A.S_CRYSTALS, v & 0xF0 | want) end
   end
   local limit = SETTINGS.BOSS_INVINCIBILITY
   local short = S.traits and S.traits[S.slot].boss_inv
