@@ -61,7 +61,7 @@ come from the wikis, so on the US game they can differ from the in-game English 
   weapon, not only to the empty Z-Knuckle (`ANY_ATTACK`). Only the light of the Lamp does not cut vines.
 - **Extras** (each can be turned off; see [Settings](#settings)):
   - refill your sub-tanks after a death, after a mission and in the base;
-  - give the sub-tank of the Cold Sleep Facility (Ice Wolf stage);
+  - the sub-tank of the Cold Sleep Facility (Ice Wolf stage) without the Card Key: on GBA its door is open, just go in; on DS and Steam you get it as a gift;
   - unlock all recipes and all parts;
   - optional shorter weapon cooldown;
   - shorter boss invincibility after a hit (60 frames instead of the game's 90).
@@ -175,7 +175,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `OPEN_CARD_DOOR` | `true` | The locked door in the Cold Sleep Facility (Ice Wolf stage) is open from the start, no Card Key needed. Only GBA for now. `false` = as in the game |
 | `FAST_SCENES` | `true` | Hold Start to run through scenes and their dialogue. Questions still wait for you |
 | `SUBTANK_REFILL` | `true` | Refill owned sub-tanks after a death, after a mission and in the base (saved) |
-| `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
+| `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved). Not on GBA while `OPEN_CARD_DOOR` is on: pick it up behind the open door |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
 | `FREE_PART` | `true` | All parts (saved) |
 | `START_ELF_LEVEL` | `5` | New game: the Cyber-elf already has this level when Alouette gives it to you, no crystals needed (saved). Only GBA for now. Not in hard mode, which has no elf levels; a save that already has the elf stays as it is. `0` = off |

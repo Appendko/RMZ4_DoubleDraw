@@ -256,7 +256,8 @@ step(1)
 check(holding(pp[S.slot]) and same_pair(S.pair, pp), "after a savestate load: same pair, re-applied")
 
 -- extras
-check(r8(A.TANKS + 3) ~= 0xFF, "Ice Wolf sub-tank given")
+check(r8(A.TANKS + 3) == 0xFF, "Ice Wolf sub-tank not given: its door is open")
+Z4DD.settings.OPEN_CARD_DOOR = false; step(1); check(r8(A.TANKS + 3) ~= 0xFF, "Ice Wolf sub-tank given when its door stays locked"); Z4DD.settings.OPEN_CARD_DOOR = true
 check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20, "no refill outside the base")
 w8(A.TANKS + 2, 0x05); w8(A.TANKS + 3, 0x00); w8(A.STAGE, 0x11); step(1)
 check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x20,

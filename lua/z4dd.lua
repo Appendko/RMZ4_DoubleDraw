@@ -1,5 +1,5 @@
 -- ##################################################################
--- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.5 test 3)           #
+-- #  Rockman Zero 4 Double Draw (Z4DD 2.0-beta.5 test 4)           #
 -- #  Z-Knuckle weapon randomizer: Rockman Zero 4 (J) / MMZ4 (US)   #
 -- #  and on DS: Rockman / Mega Man Zero Collection (BizHawk only)  #
 -- #  and on Steam: Zero/ZX Legacy Collection (Cheat Engine 7.7,    #
@@ -40,7 +40,8 @@ local SETTINGS = {
   -- the next time the game saves. 以下功能會寫進存檔。
   SUBTANK_REFILL = true,  -- 死亡後、任務結束後(進入新關卡)和在基地時自動補滿E罐 / refill owned sub-tanks after a
                           -- death, after a mission (in the next stage) and in the base
-  FREE_ICEWOLF_SUBTANK = true, -- 送冰狼關(凍眠設施)E罐 / give the Cold Sleep Facility sub-tank
+  FREE_ICEWOLF_SUBTANK = true, -- 送冰狼關(凍眠設施)E罐; 磁卡門已打開時(GBA)不送, 自己去拿 / give the Cold Sleep
+                          -- Facility sub-tank; not where OPEN_CARD_DOOR opens its door (GBA): get it there yourself
   FREE_RECIPE    = true,  -- 全配方 / all recipes
   FREE_PART      = true,  -- 全晶片 / all parts
   START_ELF_LEVEL = 5,    -- 新遊戲: 拿到電子精靈時已是這個等級, 不必餵結晶(GBA), 0 = 不改 / new game: the Cyber-elf
@@ -362,7 +363,7 @@ local host = nil        -- "bizhawk", "mgba" or "ce" (Cheat Engine, for the Stea
 local MAX_STEP = 1      -- frames that may pass between two looks at the game
 local ce_note = ""      -- Cheat Engine: last message, shown in the table
 local on_ds = function() return false end
-local BUILD = "2.0-beta.5 test 3"   -- shown in the log
+local BUILD = "2.0-beta.5 test 4"   -- shown in the log
 local Log = { add = function() end, count = function() end, flush = function() end, step = function() end }  -- see "log file"
 local function log(msg)
   Log.add("%s", msg)
@@ -3161,7 +3162,7 @@ local function extras_step(scene)
     end
   end
   if scene ~= "play" then return end
-  if SETTINGS.FREE_ICEWOLF_SUBTANK then
+  if SETTINGS.FREE_ICEWOLF_SUBTANK and not (A.CARD_DOOR and SETTINGS.OPEN_CARD_DOOR) then
     local a = A.TANKS + ICEWOLF_TANK - 1
     if M.r8(a) == NOT_OWNED then M.w8(a, 0x00) end
   end

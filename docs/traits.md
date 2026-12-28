@@ -75,8 +75,8 @@ Chances in percent:
 
 ### Card Key: Shuffle
 
-Not a trait: in 2.0 the Card Key always does this. (It only opens the way to a sub-tank that you already have from the
-start, so it was of little use. With `FREE_ICEWOLF_SUBTANK = false` it still opens it.)
+Not a trait: in 2.0 the Card Key always does this. (It only opens the way to one
+sub-tank, and you don't need it for that: on GBA the door is open, on DS and Steam you have the sub-tank from the start.)
 
 ![The Card Key is thrust, explodes, and the new weapon is in Zero's hand; the overlay changes the other card](media/cardkey_en.webp)
 

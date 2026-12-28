@@ -1246,4 +1246,5 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Checked** in BizHawk, J and US: setting on: door in state 0, Up leads into the sub-tank room (4808, 776); off: state 3, Up does nothing. No script error. Zero was put at the door by a memory write.
 - **Whole way** (BizHawk, J): from the beaten mid-boss to the door with button presses only, the same presses with the setting on and off, 0202DADB = 0 at the start. On: Up leads in, the exit leads back to the door, Up leads in again. Off: the door sparks and stays shut. HP was refilled all the time.
 - **Trap:** a savestate made while the script runs already has the 1 in it; then the door is open with the setting off, too.
-- **Not tested:** mGBA, a play by hand. DS and Steam do not have it.
+- **The sub-tank is no gift anymore** where the door is open (GBA): checked in BizHawk J and US and in mGBA (J): it stands in the room, Zero picks it up (020366BF: FF, then 00).
+- **Not tested:** a play by hand. DS and Steam do not have the open door; they still give the sub-tank.
