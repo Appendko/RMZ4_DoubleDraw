@@ -1212,3 +1212,6 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **What the rank does:** four places in boss and enemy code (0806F182, 0807DE8C, 0807E384, 0807EA70) act differently from rank 5 (A) up. The EX skill of a stage
   comes from the weather points (0802A5A4), not from the rank. The code name is chosen in the same calculation, so a later write does not change it.
 - **Not checked:** what exactly the bosses do then, saving and loading afterwards, US, DS, Steam.
+- **Over 100 (tried on the same page):** average 999 and 9999 are shown right; the sum is s16, so sum = average x missions must stay under 32768 (999: up to 32
+  missions). The total is s8: 127 at most, 200 shows as -56. A total of 999 works only as a picture: the digits in the map at 06001000, row 11, columns 22-24
+  (tile 6107 + digit) written after the count-up. The level stays S.
