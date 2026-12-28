@@ -1233,3 +1233,4 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   Also tried: ランダムカイジン from loaded tiles (10 columns of row 14), and 隨機怪人 as four 16x16 characters over rows 14-15 (16 own tiles 130-13F, the Z in 12A):
   both readable. The test took the shapes from Windows fonts: for a release use a free font or own drawing.
   カイジン / ランダマイザー on two lines fits as well (row 14 from column 17, row 15 columns 19-27); only マ needs an own tile, the rest is loaded.
+  Own tiles: fill the empty part with color 1, not 0 (0 is black there); then there is no dark box around the letters.
