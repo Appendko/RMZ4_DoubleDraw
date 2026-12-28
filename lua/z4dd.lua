@@ -31,6 +31,8 @@ local SETTINGS = {
   ANY_ATTACK     = true,  -- 轉送基地的開關和地下樹林的藤蔓: 任何武器都打得動, 不必空手 / the switches in the
                           -- Teleporter Base and the vines in the Subterranean Forest react to every weapon,
                           -- not only to the empty Z-Knuckle
+  OPEN_CARD_DOOR = true,  -- 凍眠設施(冰狼關)的磁卡門一開始就是開的, 不必用磁卡鑰匙(GBA) / the locked door in the Cold
+                          -- Sleep Facility is open from the start, no Card Key needed (GBA)
   FAST_SCENES    = true,  -- 按住 Start 快轉劇情和對話(GBA, DS) / hold Start to run through scenes and their
                           -- dialogue (GBA and DS)
 
@@ -165,6 +167,7 @@ local GBA = {
   EWPOOL   = 0x03003920,
   SLIST    = 0x0202FF10, -- the same for solid objects (moving floors...), 22 slots
   SPOOL    = 0x02038FD0,
+  CARD_DOOR = 0x0202DADB, -- ice stage: 1 = the Card Key's door is unlocked (other stages use this byte for other things)
   FLIST    = 0x0202FEE8, -- the same for effects (dust, explosions...), 64 slots
   FPOOL    = 0x03005950,
   FPOOL_SIZE = 0x84,
@@ -2677,6 +2680,22 @@ end
 end)()
 
 
+------------------------------------ The Card Key's door is open from the start
+-- The door looks at CARD_DOOR when it appears; one that already waits for the card gets what the game does after it.
+function V.open_card_door()
+  if not A.CARD_DOOR or M.r8(A.STAGE) ~= 0x08 or M.r8(A.CARD_DOOR) ~= 0 then return end
+  local list = V.solids()
+  if not list then return end                        -- wrong right now: look again in the next frame
+  M.w8(A.CARD_DOOR, 1)
+  for _, a in ipairs(list) do
+    local step = a + O.MODE + 1                      -- 3 = locked
+    if M.r8(a + O.ID) == 0x04 and M.r8(a + O.MODE + 4) == 7 and M.r8(a + O.MODE) == 1 and M.r8(step) == 3 then
+      M.w8(step, 0); M.w8(step + 1, 0); M.w8(step + 2, 0)
+    end
+  end
+end
+
+
 function V.step()
   if not A.WLIST then return end
   local list = objects()
@@ -3550,6 +3569,7 @@ local function frame()
   if SETTINGS.DAMAGE_NUMBERS then V.numbers_step() end
   V.fast_scene()
   V.result_step()
+  if SETTINGS.OPEN_CARD_DOOR then V.open_card_door() end
   outputs_step(false)
   Log.step(scene)
 end

@@ -1128,6 +1128,20 @@ do
   o = put(0x45, 0, 30); w32(o + 0x88, 8); w8(A.READY, 3); game(2); check(r8(o + 0xB4) == 0, "ANY_ATTACK = false: switches as in the game")
   o = put(0x2E, 0, 20); w8(o + 0xA4, 0xF0); w8(A.READY, 3); game(2); check(r8(o + 0x10) == 0, "ANY_ATTACK = false: vines as in the game")
   Z4DD.settings.ANY_ATTACK = true; solid_reset(); w8(STAGE, 0); w8(A.READY, 0)
+
+  -- The Card Key's door is open from the start
+  local DOOR = 0x0202DADB
+  local function door(stage, kind, step)
+    local d = put(0x04, 0, 60); w8(STAGE, stage); w8(DOOR, 0); w8(d + 0x10, kind); w8(d + 0x0D, step); w8(d + 0x0E, 1); w8(d + 0x0F, 1); return d
+  end
+  local d = door(8, 7, 3); game(1)
+  check(r8(DOOR) == 1 and r8(d + 0x0D) == 0 and r8(d + 0x0E) == 0 and r8(d + 0x0F) == 0, "Card door: open from the start")
+  d = door(8, 0, 3); game(1); check(r8(d + 0x0D) == 3, "Card door: other doors stay as they are")
+  d = door(8, 7, 1); game(1); check(r8(d + 0x0D) == 1 and r8(d + 0x0E) == 1, "Card door: a door in use is left alone")
+  d = door(5, 7, 3); game(2); check(r8(DOOR) == 0 and r8(d + 0x0D) == 3, "Card door: only in the ice stage")
+  Z4DD.settings.OPEN_CARD_DOOR = false; d = door(8, 7, 3); game(2)
+  check(r8(DOOR) == 0 and r8(d + 0x0D) == 3, "OPEN_CARD_DOOR = false: locked as in the game")
+  Z4DD.settings.OPEN_CARD_DOOR = true; solid_reset(); w8(STAGE, 0); w8(DOOR, 0)
   Z4DD.settings.TRAITS = false; card_begin(); frame = thrust(); for _ = 1, 9 do frame() end; check(S.shuffles == 1, "Card Key: also without traits"); Z4DD.settings.TRAITS = true
   begin("0311", Z4DD.normal); game(5)
 

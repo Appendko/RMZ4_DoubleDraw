@@ -1239,3 +1239,9 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   Own tiles 1D3-1D8, 1DB, 1DC: empty and in no map on both pages (138-13F, used in the first tests, are in a map on the US page). Pause menu (mode 10201): S to Z.
   Tried: J in mGBA and US in BizHawk, first boss to the page and on into the stage, menu; items unchanged, no script errors. Not tried: later missions, the last
   stage, saving and loading, other weather texts.
+
+## 2026-12-28: The Card Key's door in the ice stage is open from the start (GBA)
+- **How the game does it:** the door (solid ID 0x04, kind 7) looks at 0202DADB when it appears; 0 = it goes to state 3 (locked, code 080EB9E4) and waits for a hit on the lock at its right, which then writes 1 there and sets the state to 0.
+- **Script:** in stage 8 it writes the 1 itself and gives an already waiting door state 0 (`V.open_card_door`).
+- **Checked** in BizHawk, J and US: setting on: door in state 0, Up leads into the sub-tank room (4808, 776); off: state 3, Up does nothing. No script error. Zero was put at the door by a memory write.
+- **Not tested:** mGBA, the way back out, a play by hand. DS and Steam do not have it.

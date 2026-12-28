@@ -138,6 +138,14 @@ Tiles and colors of each weapon: table `PICTURES` in lua/z4dd.lua. In the last s
 | `0x0202E918` | Bit 0x80: the game's own skip with Start is allowed |
 | `0x0202F388` | Message box: +02 state shown to the scene, +0C kind (1, 2; 0 = none), +0D step, +10 opening/closing, +1C this page, +20 next page |
 
+## The Card Key's door (`OPEN_CARD_DOOR`, GBA J and US)
+| What | Where |
+|---|---|
+| 1 = unlocked, only in stage 8 (other code uses the byte for other things) | `0x0202DADB` |
+| The door: solid ID 0x04, +10 = 7, at (3848, 936). +0D: 0 ready, 3 locked; +0E, +0F its steps | object list |
+| The room behind it: door +10 = 0 at (4808, 776), sub-tank (solid ID 0x3B) at (5000, 776) | |
+| A stage's objects: lists of x, y, type (u32) and types of 8 bytes (kind, ID, parameter), by stage | `0x0883C9F0`, `0x0883C9A8` (J) |
+
 ## Switches and vines (`ANY_ATTACK`)
 Solid objects (list and slots: "Object lists" above). J addresses; GBA US is the same, DS US is 0x1D00 lower.
 
