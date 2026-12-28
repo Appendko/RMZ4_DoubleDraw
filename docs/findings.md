@@ -1244,4 +1244,6 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **How the game does it:** the door (solid ID 0x04, kind 7) looks at 0202DADB when it appears; 0 = it goes to state 3 (locked, code 080EB9E4) and waits for a hit on the lock at its right, which then writes 1 there and sets the state to 0.
 - **Script:** in stage 8 it writes the 1 itself and gives an already waiting door state 0 (`V.open_card_door`).
 - **Checked** in BizHawk, J and US: setting on: door in state 0, Up leads into the sub-tank room (4808, 776); off: state 3, Up does nothing. No script error. Zero was put at the door by a memory write.
-- **Not tested:** mGBA, the way back out, a play by hand. DS and Steam do not have it.
+- **Whole way** (BizHawk, J): from the beaten mid-boss to the door with button presses only, the same presses with the setting on and off, 0202DADB = 0 at the start. On: Up leads in, the exit leads back to the door, Up leads in again. Off: the door sparks and stays shut. HP was refilled all the time.
+- **Trap:** a savestate made while the script runs already has the 1 in it; then the door is open with the setting off, too.
+- **Not tested:** mGBA, a play by hand. DS and Steam do not have it.
