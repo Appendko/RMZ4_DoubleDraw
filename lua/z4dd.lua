@@ -43,6 +43,8 @@ local SETTINGS = {
   FREE_PART      = true,  -- 全晶片 / all parts
   START_ELF_LEVEL = 5,    -- 新遊戲: 拿到電子精靈時已是這個等級, 不必餵結晶(GBA), 0 = 不改 / new game: the Cyber-elf
                           -- already has this level when you get it, no crystals needed (GBA; 0-7, 0 = leave alone)
+  RESULT_Z       = true,  -- 結算畫面: 總分和平均都是100, 等級Z(遊戲裡是S), 稱號"カイジン ランダマイザー"(GBA) / result page:
+                          -- total and average 100, level Z (an S for the game) and a code name of its own (GBA)
   COOLDOWN_BOOST = false, -- 武器冷卻縮短 / shorter weapon cooldown
   BOSS_INVINCIBILITY = 60, -- Boss受傷後無敵幀數(原本90), 0 = 不改 / boss invincibility frames
                            -- after a hit (game: 90), 0 = leave alone
@@ -143,6 +145,10 @@ local GBA = {
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
   ELF      = 0x020366F0, -- u8 Cyber-elf level 0-7, u8 x3 levels set, u8 capacity, u8 kind (FF = no elf yet)
   DIFFICULTY = 0x020366C7, -- u8 1 = hard mode (the elf has no levels there), 2 ultimate, 3 easy
+  -- The result page after a mission. PAGE: u8 step, 0 = the points are not counted yet, 2-5 on screen, 8 = over.
+  -- SCORE: pointer to the save's RECORD, +05 total. RECORD: +01 rank (6 = S), +0C u16 sum of all totals, +14 u8 missions
+  RESULT   = { PAGE = 0x020303DC, SCORE = 0x0202E8E0, RECORD = 0x02035910, MAP = 0x06001000, PICTURES = 0x06004000,
+    NAME = { { 0xCF, 0xC9, 0xD7, 0xD8, 0xC4 }, { 0xDB, 0xC4, 0xD3, 0xD8, "MA", 0xC9, 0x117, 0xD8, 0xD6 } } },  -- numbers: letters the page has
   DONE     = { 0x0202E8B4, 0x02035880 }, -- two lists of things done, one bit each: this stage / the save
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
   -- Objects (Zero 3 decomp layout, checked in Zero 4: docs/findings.md)
@@ -198,6 +204,8 @@ local GBA = {
 local GBA_US = setmetatable({ WEAK = 0x08827B00, NOT_SHOT = { [0x08850670] = true, [0x08850610] = true }, THROWN_END = 0x08040DD9,
   DUST = 0x080D19DD,  SHIELD_START = 0x0803D45D, SHIELD_OWNER = { [0] = 0x08131630, 0x08CDED54, 0x08D94464, 0x08FAF1C4, 0x08135810 } },
   { __index = GBA })
+GBA_US.RESULT = setmetatable({ NAME = { { "K", 0x101, "I", "J", "I", "N" }, { "R", 0x101, "N", 0x104, "O", "M", "I", "Z", 0x105, "R" } } },
+  { __index = GBA.RESULT })
 -- The game's lists of objects. FREE: free slots, FIRST_FREE, HEAD: start and end of the list (its first object), LAST.
 -- In an object: the next one at +0, the previous one at PREV, its values from DATA on. UNIT: bytes of a pointer
 local LIST  = { FREE = 0x0A, FIRST_FREE = 0x10, HEAD = 0x14, LAST = 0x18, PREV = 4, DATA = 0x08, UNIT = 4 }
@@ -3454,6 +3462,80 @@ function V.fast_scene()
   elseif step == 6 and n > 4 then M.w8(box + F.COUNT, 4) end
 end
 
+-- The result page: the seven items stay as the game counted them. Total, average and rank are real values, so the
+-- average and the rank get into the save; the Z and the code name are only drawn over the game's.
+V.LETTERS = {  -- own drawings, 8 rows; the left pixel is the highest bit
+  Z  = { 0, 0x7E, 0x06, 0x0C, 0x30, 0x60, 0x7E, 0 }, MA = { 0, 0x7E, 0x06, 0x6C, 0x38, 0x18, 0x0C, 0 },
+  K  = { 0, 0x66, 0x6C, 0x78, 0x78, 0x6C, 0x66, 0 }, I  = { 0, 0x7E, 0x18, 0x18, 0x18, 0x18, 0x7E, 0 },
+  J  = { 0, 0x1E, 0x0C, 0x0C, 0x0C, 0x6C, 0x38, 0 }, N  = { 0, 0x66, 0x76, 0x7E, 0x6E, 0x66, 0x66, 0 },
+  R  = { 0, 0x7C, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0 }, M  = { 0, 0x42, 0x66, 0x7E, 0x5A, 0x42, 0x42, 0 },
+  O  = { 0, 0x3C, 0x66, 0x66, 0x66, 0x66, 0x3C, 0 },
+}
+V.LETTER_TILES = { 0x1D3, 0x1D4, 0x1D5, 0x1D6, 0x1D7, 0x1D8, 0x1DB, 0x1DC }   -- empty on the result page, J and US
+function V.letter(at, rows, colors, outline, rest)   -- video memory takes no single bytes: whole rows of 8 pixels
+  local function on(x, y) return x >= 0 and x < 8 and rows[y] and rows[y] >> (7 - x) & 1 == 1 end
+  for y = 1, 8 do
+    local v = 0
+    for x = 0, 7 do
+      local c = rest
+      if on(x, y) then c = colors[y]
+      else
+        for i = -1, 1 do for j = -1, 1 do if on(x + i, y + j) then c = outline end end end
+      end
+      v = v | c << 4 * x
+    end
+    M.w32(at + 4 * (y - 1), v)
+  end
+end
+function V.cell(x, y, v)                             -- one square of the screen: read it, or set it to v
+  local at = A.RESULT.MAP + (y * 32 + x) * 2
+  local both, shift = M.r32(at & ~3), (at & 2) * 8
+  if v then M.w32(at & ~3, both & ~(0xFFFF << shift) | v << shift) end
+  return both >> shift & 0xFFFF
+end
+function V.result_step()
+  local R = A.RESULT
+  if not R or not SETTINGS.RESULT_Z then return end
+  if M.r32(A.GMODE) == 0x10201 then                  -- the pause menu: its S becomes a Z, each time it opens
+    local top, low = R.PICTURES + 0xCA * 32 + 20, R.PICTURES + 0xEA * 32
+    if V.cell(12, 2) & 0x3FF == 0xCA and V.cell(12, 3) & 0x3FF == 0xEA and M.r32(top) == 0x13BDDB31 and M.r32(low + 4) == 0x1ADFD312 then
+      for i, v in ipairs({ 0x1FFFFFF1, 0x1FFFFFF1, 0x1FFD1111, 0x11DFD111, 0x111DFD11, 0x1111DFF1, 0x1FFFFFF1, 0x1FFFFFF1 }) do
+        M.w32(i < 4 and top + 4 * (i - 1) or low + 4 * (i - 4), v)
+      end
+    end
+    return
+  end
+  local step = M.r8(R.PAGE)
+  if step < 1 or step > 7 or M.r32(A.GMODE) ~= GMODE_PLAY or M.r32(R.SCORE) ~= R.RECORD then return end
+  local sum = 100 * M.r8(R.RECORD + 0x14)
+  if sum == 0 then return end
+  if M.r8(R.SCORE + 5) ~= 100 then M.w8(R.SCORE + 5, 100) end
+  if r16(R.RECORD + 0x0C) ~= sum then M.w8(R.RECORD + 0x0C, sum & 0xFF); M.w8(R.RECORD + 0x0D, sum >> 8) end
+  if M.r8(R.RECORD + 1) ~= 6 then M.w8(R.RECORD + 1, 6) end
+  if step < 2 or step > 5 then return end
+  local level, name = V.cell(17, 13) == 0x6100, V.cell(17, 14) >> 12 == 0xF    -- the game has just drawn them
+  if not level and not name then return end
+  local tiles, n = {}, 0
+  local function tile(c)
+    if type(c) == "number" then return 0x6000 | c end
+    if not tiles[c] then
+      n = n + 1
+      tiles[c] = V.LETTER_TILES[n]
+      V.letter(R.PICTURES + tiles[c] * 32, V.LETTERS[c], { 0, 6, 7, 8, 8, 7, 6, 0 }, 9, 1)
+    end
+    return 0x6000 | tiles[c]
+  end
+  local z = tile("Z")                                -- first, so that it has the same place both times
+  if level then V.cell(17, 13, z) end
+  if name then
+    for y = 14, 15 do
+      local line = R.NAME[y - 13]
+      local from = y == 14 and 17 or 28 - #line      -- the second line ends at the right edge
+      for x = 17, 27 do V.cell(x, y, line[x - from + 1] and tile(line[x - from + 1]) or 0x501A) end
+    end
+  end
+end
+
 local function frame()
   if M.release then M.release() end     -- last frame's copy
   if not find_game() then return outputs_step(false) end
@@ -3467,6 +3549,7 @@ local function frame()
   extras_step(scene)
   if SETTINGS.DAMAGE_NUMBERS then V.numbers_step() end
   V.fast_scene()
+  V.result_step()
   outputs_step(false)
   Log.step(scene)
 end

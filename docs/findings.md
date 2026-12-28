@@ -1234,3 +1234,8 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   both readable. The test took the shapes from Windows fonts: for a release use a free font or own drawing.
   カイジン / ランダマイザー on two lines fits as well (row 14 from column 17, row 15 columns 19-27); only マ needs an own tile, the rest is loaded.
   Own tiles: fill the empty part with color 1, not 0 (0 is black there); then there is no dark box around the letters.
+- **Built (`RESULT_Z`, GBA J + US, on by default):** total 100, sum 100 x missions, rank 6 while the page's step (020303DC) is 1-7; Z and the name drawn once the
+  game has drawn its S (map 17,13) and its name (17,14 in palette F). US has the same code 0xC later, the same places, other letters: KAIJIN / RANDOMIZER.
+  Own tiles 1D3-1D8, 1DB, 1DC: empty and in no map on both pages (138-13F, used in the first tests, are in a map on the US page). Pause menu (mode 10201): S to Z.
+  Tried: J in mGBA and US in BizHawk, first boss to the page and on into the stage, menu; items unchanged, no script errors. Not tried: later missions, the last
+  stage, saving and loading, other weather texts.

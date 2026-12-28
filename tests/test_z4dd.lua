@@ -362,6 +362,62 @@ check(elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 3 }) == 3, "elf: another level")
 check(elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 99 }) == 7, "elf: never above 7")
 check(elf_level(0, 0xFF, 0, { RANDOMIZE = false }) == 5, "elf: also with the weapons off")
 
+---------------------------------------------------------------- the result page: 100, 100, Z
+do
+  local PAGE, SCORE, REC, MAP = 0x020303DC, 0x0202E8E0, 0x02035910, 0x06001000
+  local function cell(x, y) local a = MAP + (y * 32 + x) * 2; return r8(a) | r8(a + 1) << 8 end
+  local function set(x, y, v) local a = MAP + (y * 32 + x) * 2; w8(a, v); w8(a + 1, v >> 8) end
+  local function result(page, overrides, game, change)
+    game_reset(); if game then set_game(game) end
+    w8(PAGE, page); w32(SCORE, REC); w8(SCORE + 5, 72)
+    for i = 0, 6 do w8(SCORE + 0x14 + i, 10 + i) end
+    w8(REC + 1, 2); w8(REC + 2, 5); w8(REC + 4, 4); w8(REC + 0x0C, 150); w8(REC + 0x14, 3)
+    set(16, 13, 0x501A); set(17, 13, 0x6100); set(18, 13, 0x501A)
+    for x = 16, 28 do set(x, 14, 0x501A); set(x, 15, 0x501A) end
+    for x = 0, 7 do set(17 + x, 14, 0xF338 + x); set(19 + x, 15, 0xF3E0 + x) end
+    if change then change() end
+    overrides = overrides or {}; overrides.STREAM_FILE = ""
+    igt_running = false; load_mgba(overrides); step(3); igt_running = true
+    return r8(SCORE + 5), r8(REC + 0x0C) | r8(REC + 0x0D) << 8, r8(REC + 1), cell(17, 13)
+  end
+  local total, sum, rank, level = result(2)
+  check(total == 100 and sum == 300 and rank == 6, "result: total 100, sum 100 per mission, rank S")
+  check(level == 0x61D3 and cell(16, 13) == 0x501A and cell(18, 13) == 0x501A, "result: the S is drawn as a Z, its neighbors stay")
+  local items = 0
+  for i = 0, 6 do if r8(SCORE + 0x14 + i) == 10 + i then items = items + 1 end end
+  check(items == 7 and r8(REC + 2) == 5 and r8(REC + 4) == 4 and r8(REC + 0x14) == 3, "result: the seven items, the saved code name and the count stay")
+  check(cell(17, 14) == 0x60CF and cell(21, 14) == 0x60C4 and cell(22, 14) == 0x501A, "result: first line of the name, the rest is empty")
+  check(cell(18, 15) == 0x501A and cell(19, 15) == 0x60DB and cell(23, 15) == 0x61D4 and cell(27, 15) == 0x60D6 and cell(28, 15) == 0x501A, "result: second line up to the right edge")
+  check(r32(0x06004000 + 0x1D3 * 32 + 4) == 0x96666669, "result: the Z's picture")
+  local before = writes[0x060016A0]
+  step(5); check(writes[0x060016A0] == before, "result: drawn once")
+  total, sum, rank, level = result(1)
+  check(total == 100 and sum == 300 and rank == 6 and level == 0x6100, "result: page not shown yet: values, no drawing")
+  for _, page in ipairs({ 0, 8 }) do
+    total, sum, rank, level = result(page)
+    check(total == 72 and sum == 150 and rank == 2 and level == 0x6100, "result: nothing at step " .. page)
+  end
+  total, sum, rank, level = result(2, { RESULT_Z = false })
+  check(total == 72 and sum == 150 and rank == 2 and level == 0x6100 and cell(17, 14) == 0xF338, "result: setting off = as in the game")
+  check(result(2, nil, nil, function() w32(SCORE, 0) end) == 72, "result: not without a mission's record")
+  check(result(2, nil, nil, function() w8(REC + 0x14, 0) end) == 72, "result: not before the first mission is counted")
+  check(result(2, nil, nil, function() w32(A.GMODE, 0x100) end) == 72, "result: not in another part of the game")
+  result(2, nil, "B4ZE")
+  check(cell(17, 14) == 0x61D4 and cell(18, 14) == 0x6101 and cell(22, 14) == 0x61D7 and cell(23, 14) == 0x501A, "result, US: KAIJIN")
+  check(cell(17, 15) == 0x501A and cell(18, 15) == 0x61D8 and cell(27, 15) == 0x61D8, "result, US: RANDOMIZER")
+  local function menu(s, overrides, map)
+    return function()
+      w32(A.GMODE, 0x10201); set(12, 2, map or 0x20CA); set(12, 3, 0x20EA)
+      w32(0x06004000 + 0xCA * 32 + 20, s); w32(0x06004000 + 0xEA * 32 + 4, 0x1ADFD312)
+    end
+  end
+  local TOP = 0x06004000 + 0xCA * 32 + 20
+  result(0, nil, nil, menu(0x13BDDB31)); check(r32(TOP) == 0x1FFFFFF1, "result: Z in the pause menu")
+  result(0, nil, nil, menu(0x12345678)); check(r32(TOP) == 0x12345678, "result: another picture in that place stays")
+  result(0, nil, nil, menu(0x13BDDB31, nil, 0x20CB)); check(r32(TOP) == 0x13BDDB31, "result: another level in the menu stays")
+  result(0, { RESULT_Z = false }, nil, menu(0x13BDDB31)); check(r32(TOP) == 0x13BDDB31, "result: setting off, the menu stays")
+end
+
 ---------------------------------------------------------------- traits
 game_reset()
 load_mgba({ STREAM_FILE = "" })

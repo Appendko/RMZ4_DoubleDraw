@@ -304,3 +304,4 @@ Found and checked 2026-12-24 (findings.md). Fixed addresses in MZZXLC.exe, the s
 | draw function, sprites, position pointer | 68, 70, 78 |
 | shape, tile, mirror x/y, frame | 80, 84, 88 89, 8A |
 | hit data, second hit data, position pointer | C8, D0, D8 |
+- `0x020303DC` u8 step of the result page (0 not counted yet, 1 loading, 2-5 on screen, 6-7 closing, 8 over), +1 its line. Verified J + US, 2026-12-28; the rest of the page: docs/findings.md.
