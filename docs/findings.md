@@ -1218,3 +1218,7 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Ranges, read from the drawn digits (14 pages):** total -128 to 127, then it wraps (128 shows -128, 255 shows -1). Average -32768 to 32767 with one mission,
   all five digits and the minus fit. Sum 32767: 2047 with 16 missions, 128 with 255. The next mission's points are added without a check: 32767 + 83 = -32686,
   rank F. So keep sum + 100 below 32768: average x missions up to 32667.
+- **Another letter for the level (Z, ZZ; tried on the page and in the pause menu):** the page draws tile 6106 - rank, so only F to S; rank 7-9 gives broken blocks
+  (menu: the digits 9, 8 ...). Leave the rank at 6 and draw instead. Page: own 8x8 picture in the empty tile 130 (0x06006600), map row 13 from column 17
+  (0x060016A2) = 6130, two columns for ZZ; stays while the page is open. Menu: the letter is one tile wide, pictures CA (rows 5-7) and EA (rows 0-4) at 0x06004000
+  hold the S; they are loaded again at each opening, so write each time. ZZ in one tile is hard to read there.
