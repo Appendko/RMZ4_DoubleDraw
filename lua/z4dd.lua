@@ -41,6 +41,8 @@ local SETTINGS = {
   FREE_ICEWOLF_SUBTANK = true, -- 送冰狼關(凍眠設施)E罐 / give the Cold Sleep Facility sub-tank
   FREE_RECIPE    = true,  -- 全配方 / all recipes
   FREE_PART      = true,  -- 全晶片 / all parts
+  START_ELF_LEVEL = 5,    -- 新遊戲: 拿到電子精靈時已是這個等級, 不必餵結晶(GBA), 0 = 不改 / new game: the Cyber-elf
+                          -- already has this level when you get it, no crystals needed (GBA; 0-7, 0 = leave alone)
   COOLDOWN_BOOST = false, -- 武器冷卻縮短 / shorter weapon cooldown
   BOSS_INVINCIBILITY = 60, -- Boss受傷後無敵幀數(原本90), 0 = 不改 / boss invincibility frames
                            -- after a hit (game: 90), 0 = leave alone
@@ -139,6 +141,8 @@ local GBA = {
   READY    = 0x02036700, -- u8 x3 weapon action state ("ready" bytes)
   TANKS    = 0x020366BC, -- u8 x4 sub-tanks; 0xFF = not owned, 0x20 = full
   RECIPES  = 0x02035900, -- u8 x7 low nibble recipes, high nibble parts
+  ELF      = 0x020366F0, -- u8 Cyber-elf level 0-7, u8 x3 levels set, u8 capacity, u8 kind (FF = no elf yet)
+  DIFFICULTY = 0x020366C7, -- u8 1 = hard mode (the elf has no levels there), 2 ultimate, 3 easy
   DONE     = { 0x0202E8B4, 0x02035880 }, -- two lists of things done, one bit each: this stage / the save
   BOSS_INV = 0x0203A4D4, -- u8 boss invincibility timer, 90 after a hit (checked: first stage's boss)
   -- Objects (Zero 3 decomp layout, checked in Zero 4: docs/findings.md)
@@ -3140,6 +3144,10 @@ local function extras_step(scene)
       local v = M.r8(A.RECIPES + i)
       if v & mask ~= mask then M.w8(A.RECIPES + i, v | mask) end
     end
+  end
+  -- Before the elf joins; the game does not change the level then (in easy mode it sets 5 itself). A save with an elf stays.
+  if A.ELF and SETTINGS.START_ELF_LEVEL > 0 and M.r8(A.ELF + 5) == 0xFF and M.r8(A.ELF) == 0 and M.r8(A.DIFFICULTY) ~= 1 then
+    M.w8(A.ELF, math.min(SETTINGS.START_ELF_LEVEL, 7))
   end
   local limit = SETTINGS.BOSS_INVINCIBILITY
   local short = S.traits and S.traits[S.slot].boss_inv

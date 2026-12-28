@@ -177,6 +177,7 @@ settings are inside the table, see [Steam version](#steam-version).)
 | `FREE_ICEWOLF_SUBTANK` | `true` | Give the Cold Sleep Facility sub-tank (saved) |
 | `FREE_RECIPE` | `true` | All recipes (saved) |
 | `FREE_PART` | `true` | All parts (saved) |
+| `START_ELF_LEVEL` | `5` | New game: the Cyber-elf already has this level when Alouette gives it to you, no crystals needed (saved). Only GBA for now. Not in hard mode, which has no elf levels; a save that already has the elf stays as it is. `0` = off |
 | `COOLDOWN_BOOST` | `false` | Shorter weapon cooldown |
 | `BOSS_INVINCIBILITY` | `60` | Boss invincibility frames after a hit (game: 90); `0` = leave the game alone |
 | `STREAM_FILE` | `"overlay/z4_stream.js"` | The overlay's data file, `""` = off |

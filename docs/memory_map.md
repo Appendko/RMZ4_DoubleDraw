@@ -190,6 +190,12 @@ So these values were found by trial; their meaning is unknown.
 | Address | Size | Meaning (script comment / inferred) | Use in script |
 |---|---|---|---|
 | `0x02035900` | u8 ×7 | **Recipes / parts**: low nibble = recipes (`0x0F` = all), high nibble = parts (`0xF0` = all) | `Free_Recipe` ORs `0x0F` and `Free_Part` ORs `0xF0` into all 7, every frame |
+| `0x020366BA` | u16 | E-crystals | Pause menu (542, 9999) |
+| `0x020366C7` | u8 | Difficulty: 0 normal, 1 hard, 2 ultimate, 3 easy | Game code (0803A6DC, 0811F3AC) |
+| `0x020366F0` | u8 | **Cyber-elf level** 0-7 (highest level reached) | Pause menu + game code |
+| `0x020366F1`-`F3` | u8 x3 | Level set for nurse / animal / hacker | Pause menu |
+| `0x020366F4` | u8 | Capacity: limit for the three together, +1 per mission up to 8 | Pause menu + game code (0802A63E) |
+| `0x020366F5` | u8 | Which name the elf got, 0-5; `0xFF` = no elf yet | New game + handover |
 | `0x020366BC` | u8 | **Sub-tank 1** ("兩個S水晶E罐": one of the two bought with S-crystals?) `0xFF` = not owned, `0x20` = full | Refilled to 0x20 in the base |
 | `0x020366BD` | u8 | **Sub-tank 2** (the other S-crystal tank?) | Same |
 | `0x020366BE` | u8 | **Sub-tank 3** ("地下樹海E": the sub-tank from the 地下樹海 (underground forest) stage?) | Same |

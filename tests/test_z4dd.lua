@@ -339,6 +339,29 @@ w8(A.WTYPE, S.pair[1].type); w8(A.WITEM, S.pair[1].item)
 w8(A.READY + 1, 0x02); step(6)
 check(r8(A.READY + 1) == 0x03, "cooldown boost: shot ready1 2 -> 3")
 
+---------------------------------------------------------------- the Cyber-elf starts at level 5
+local ELF, MODE_KIND = 0x020366F0, 0x020366C7        -- +0 level, +1-3 set, +4 capacity, +5 kind (FF: no elf yet); 1 = hard mode
+local function elf_level(level, kind, hard, overrides, gmode)
+  game_reset()
+  w8(ELF, level); w8(ELF + 5, kind); w8(MODE_KIND, hard)
+  if gmode then w32(A.GMODE, gmode) end
+  overrides = overrides or {}; overrides.STREAM_FILE = ""
+  load_mgba(overrides); step(5)
+  local rest = 0
+  for i = 1, 5 do rest = rest + (writes[ELF + i] or 0) end
+  return r8(ELF), writes[ELF] or 0, rest
+end
+local level, count, rest = elf_level(0, 0xFF, 0)
+check(level == 5 and count == 1 and rest == 0, "elf: new game, level 5, written once, nothing else")
+check(select(2, elf_level(0, 3, 0)) == 0, "elf: a save that has the elf keeps level 0")
+check(elf_level(3, 3, 0) == 3 and elf_level(7, 3, 0) == 7, "elf: levels in a save stay")
+check(select(2, elf_level(0, 0xFF, 1)) == 0, "elf: not in hard mode, which has no levels")
+check(select(2, elf_level(0, 0xFF, 0, nil, 0x01020400)) == 0, "elf: not in dialogue")
+check(select(2, elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 0 })) == 0, "elf: setting 0 = as in the game")
+check(elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 3 }) == 3, "elf: another level")
+check(elf_level(0, 0xFF, 0, { START_ELF_LEVEL = 99 }) == 7, "elf: never above 7")
+check(elf_level(0, 0xFF, 0, { RANDOMIZE = false }) == 5, "elf: also with the weapons off")
+
 ---------------------------------------------------------------- traits
 game_reset()
 load_mgba({ STREAM_FILE = "" })

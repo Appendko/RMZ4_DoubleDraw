@@ -1185,3 +1185,13 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   Japanese, new game: Flame Sword 10, Heavy 20, Rapid 8, Gemini 5, rod with Wave 5 on enemies 02 and 23; boss 07 (stage 4) 7, 14, 5, 3: always the HP lost. In front of the
   light beams in the foreground of stage 2. Pause menu, box off, stage change: nothing left over, lists right. 9 minutes of random play: 85 numbers, no error, one missed frame in 29,000.
 - **Not tested:** normal play; a text box on GBA and Steam while the mode stays free play.
+
+## The Cyber-elf at level 5 in a new game, GBA (2026-12-28)
+- **Wish:** no feeding of crystals from level 0 to 5. Prices (08881FC8 J, 08886198 US): 50, 100, 300, 600, 1000, 1500, 3500; 0 to 5 = 2050.
+- **How the game does it:** when the elf joins, 0803A6DC (J), 0803A6E8 (US) writes its name's number to +F5 (Alouette: 3). In easy mode it also sets level 5, all three
+  abilities 5 and capacity 15; in ultimate mode level 7 and capacity 21. In normal mode it leaves the level alone. In hard mode the menu allows no level.
+- **So:** the script writes the level once, while +F5 is FF (no elf yet), the level is 0 and it is not hard mode. Capacity and the three settings are not changed.
+- **Checked, J and US, BizHawk, real new game with an empty save:** level 5 from stage 1 on, kept into the base; the pause menu says "no elves carried" until the elf
+  joins. The game's own handover with Alouette's dialogue, started by hand on a person in the base: levels 0-5 in the menu with the script, only 0 without it.
+  Hard mode (byte held at 1): stays 0. Three states with an elf (level 3, 7) and one set to level 0: unchanged. mGBA dev build: a state from stage 1 gets level 5.
+- **Not checked:** the way from stage 1 to Alouette played by hand, saving and loading in between, and the real hard mode. DS and Steam: not made yet.
