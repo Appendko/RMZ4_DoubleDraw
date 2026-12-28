@@ -1232,3 +1232,4 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
   Any pair written before it is drawn is shown. Own text works like the Z: "DOUBLE DRAW" (11 letters) fits in row 14; O U L R W are own tiles, the rest is loaded.
   Also tried: ランダムカイジン from loaded tiles (10 columns of row 14), and 隨機怪人 as four 16x16 characters over rows 14-15 (16 own tiles 130-13F, the Z in 12A):
   both readable. The test took the shapes from Windows fonts: for a release use a free font or own drawing.
+  カイジン / ランダマイザー on two lines fits as well (row 14 from column 17, row 15 columns 19-27); only マ needs an own tile, the rest is loaded.
