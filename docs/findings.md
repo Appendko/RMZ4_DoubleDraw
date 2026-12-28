@@ -1197,3 +1197,18 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Not checked:** the way from stage 1 to Alouette played by hand, saving and loading in between, and the real hard mode. DS and Steam: not made yet.
 - **The capacity is not a limit** (user; tried in the pause menu, J): with capacity 0 all three abilities go to 5, total 15. Going over it costs points on the
   result page (user). The game keeps the highest total used in a stage at 0202E8F0 (08117F18), and the result page shows it (0802A3EA). The points were not checked.
+
+## The points on the result page, GBA J (2026-12-28, research only, nothing in the script)
+- **This stage, 0202E8E0:** +00 pointer to the save's record (02035910), +05 s8 TOTAL, +08 u32 time, +0C u16 kills, +0E u16 damage, +12 u16 retries, +10 highest elf
+  total, +11 capacity; points: +07/+14 mission, +15 time, +16 enemies, +17 damage, +18 retries, +19 weather, +1A s8 elf.
+- **The save, 02035910:** +01 rank, +02 and +04 code name, +0C s16 SUM of all totals (0203591C), +10 bits of the cleared stages, +14 u8 number of missions (02035924).
+  The average is not stored: the page divides sum by number each time (0802A4BE).
+- **Calculated once, at the end of the mission (0801EA34):** mission 0-20. Time 20, -1 for each 10 s begun over the stage's limit (088427F8). Enemies: q = 10 * wanted
+  (0884283C) / (kills / (retries + 1)); q up to 10: 15, up to 24: 25 - q, else 0. Damage 20 - (damage - 1) / 6, none: 20, over 120: 0. Retries 15 - 3 each, 0 from 5 on.
+  Weather 10 or 0. Elf: -1 for each level over the capacity. Total = sum of the seven, 100 at most.
+- **Rank** from the average (08842880): under 46 F 0, 46 E 1, 56 D 2, 66 C 3, 76 B 4, 86 A 5, 96 S 6.
+- **Tried on the real page (mGBA, first boss, 85 points, level B; the formula gives the same seven numbers):** sum = 100 x number and rank 6 written after the
+  calculation: average 100, S; total 85 and the seven items as they were. With +05 = 100 as well: total 100. The items are never read again for these two.
+- **What the rank does:** four places in boss and enemy code (0806F182, 0807DE8C, 0807E384, 0807EA70) act differently from rank 5 (A) up. The EX skill of a stage
+  comes from the weather points (0802A5A4), not from the rank. The code name is chosen in the same calculation, so a later write does not change it.
+- **Not checked:** what exactly the bosses do then, saving and loading afterwards, US, DS, Steam.
