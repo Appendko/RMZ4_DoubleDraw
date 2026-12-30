@@ -244,6 +244,18 @@ Checked 2026-12-21 (first stage's boss, findings.md): IGT stops through the boss
 intro, the killing hit, the explosion, the results screen and the cutscene after it, so rule 1
 already suspends all writes there. Still unchecked: cutscenes inside other stages.
 
+## Roll timer rules (as the script works now, 2026-12-31; the user is still comparing)
+
+The countdown counts only while the player can really play: the in-game time runs, the game mode is free play and Zero can be controlled.
+
+- **Counts:** free play in a stage, and walking around in the base.
+- **Waits:** title, loading and teleport, pause menu, boss doors, WARNING, the scene after a boss, the result page.
+- **Waits, too (`PAUSE_IN_TALK`, on by default):** dialogue, operator, area map, and the short moment when Zero is hit.
+- **Waits while Zero is dead,** until he can be controlled again (about 6 s). RM11 keeps counting there. Open: the user decides if Z4DD changes.
+- After a wait it goes on with the seconds that were left: no restart, no extra draw.
+- After a death or in a new stage Zero gets the drawn weapon back.
+- While it waits, the overlay's bar is grey and says 暫停 / Paused.
+
 ## Needed, not found yet (phase 2: when every-frame writes must stop)
 
 | What | Why |
