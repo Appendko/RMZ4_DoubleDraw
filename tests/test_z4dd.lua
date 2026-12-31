@@ -263,6 +263,19 @@ w8(A.TANKS + 2, 0x05); w8(A.TANKS + 3, 0x00); w8(A.STAGE, 0x11); step(1)
 check(r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x20,
   "base: owned sub-tanks filled, not-owned kept")
 w8(0x020366A4, 16); w8(A.TANKS + 2, 5); w8(A.ZMODE + 1, 9); step(1); check(r8(A.TANKS + 2) == 0x20, "base: also during a dialogue"); w8(A.ZMODE + 1, 0)
+do   -- the countdown goes on while Zero is hit and waits while he dies
+  local HP, M1 = 0x020366A4, A.ZMODE + 1
+  local function run(n) local r = S.remaining; step(n); return r - S.remaining end
+  w8(HP, 16); w8(M1, 0); w8(M1 + 1, 0); igt_running = true; step(2); S.remaining = 900
+  w8(HP, 12); w8(M1, 4); check(run(17) == 17 and S.running, "hit: the countdown goes on")
+  local rolls = S.rolls; S.remaining = 5; w8(A.WTYPE, 2); writes = {}
+  step(10); check(S.rolls == rolls and next(writes) == nil and S.remaining == -5, "hit at 0 s: no draw and no writes yet")
+  w8(M1, 0); step(1); check(S.rolls == rolls + 1 and holding(S.pair[S.slot]), "hit is over: drawn and given at once")
+  check(S.remaining == 60 * 30 - 6, "hit: the next draw comes on time")
+  w8(HP, 0); w8(M1, 4); check(run(10) == 0 and not S.running, "killing hit: it waits")
+  w8(HP, 16); w8(M1 + 1, 2); check(run(10) == 0, "dying: it waits")
+  w8(M1, 0); w8(M1 + 1, 0); step(3)
+end
 do   -- a new stage, a death, a savestate
   local function use() w8(A.TANKS + 2, 5); w8(A.TANKS + 3, 0) end
   local function tanks() return r8(A.TANKS) == 0xFF and r8(A.TANKS + 2) == 0x20 and r8(A.TANKS + 3) == 0x20 end
@@ -1549,6 +1562,13 @@ do
   local left = S.remaining; st(5, 2); check(S.remaining == left - 10, "Steam: skipped frames count")
   left = S.remaining; w32(IGT, r32(IGT) - 3000); w8(Z + 0x134, 1); st(3)
   check(S.remaining >= left - 4 and holding(S.pair[2]), "Steam: clock put back by a death: weapon back, countdown goes on")
+  do                                               -- a hit counts, dying waits
+    local M1, HP = Z + 0x19, Z + 0x118
+    local r, hp = S.remaining, r8(HP); w8(M1, 4); w8(M1 + 1, 1); w8(HP, 9)
+    st(5); check(S.remaining == r - 5 and S.running, "Steam: hit, the countdown goes on")
+    w8(M1 + 1, 2); w8(HP, 0); r = S.remaining; st(5); check(S.remaining == r and not S.running, "Steam: dying, it waits")
+    w8(M1, 0); w8(M1 + 1, 0); w8(HP, hp); st(2)
+  end
   -- traits
   local N = Z4DD.normal
   local a = W + 5 * 0x198

@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <title>Z4DD — weapons and countdown</title>
 <!--
-  OBS: Browser Source, "Local file" = this file, size 900 x 72.
+  OBS: Browser Source, "Local file" = this file, 72 high, any width (900 looks good).
+  Everything bigger: Custom CSS  body { zoom: 1.7778; }  with a size of 1600 x 128.
   The countdown bar (keep it on screen): both rolled weapons (picture + name), the active one
-  lit (R switches), and the countdown filling the background; greyed with "paused" while the
+  lit (R switches), and the countdown filling the background; greyed with "paused" above the seconds while the
   countdown waits (pause menu, dialogue, death, loading). The cards (cards.html) are optional.
   URL options: ?lang=zh|ja|en (default zh), ?anim=1 (animated pictures).
   Data: z4_stream.js (lua/z4dd.lua), weapons.js, img/weapons/TTII.webp|png.
@@ -14,24 +15,24 @@
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  width: 900px; height: 72px; overflow: hidden; background: transparent;
+  height: 72px; overflow: hidden; background: transparent;
   font-family: 'Microsoft JhengHei UI', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
 }
 /* Japanese: a Japanese font first (the Chinese font spaces kana widely) */
 html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', system-ui, sans-serif; }
 #bar {
-  position: relative; height: 72px; border-radius: 8px; overflow: hidden;
-  background: #0d1424; border: 2px solid #3a4a70;
+  position: relative; height: 72px; border-radius: 6px; overflow: hidden;
+  background: #0f1526;
   transition: opacity .5s;
 }
 #bar.off { opacity: 0; }
 #fill {
   position: absolute; left: 0; top: 0; bottom: 0; width: 0;
-  background: linear-gradient(90deg, #15325f 0%, #1f4f93 60%, #2b67bd 100%);
+  background: linear-gradient(90deg, #0c3b98 0%, #1a55c8 55%, #2569f1 100%);
   transition: filter .3s;
 }
-#fill.frozen { filter: grayscale(.8) brightness(.6); }
-#row { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px 0 4px; }
+#fill.frozen { filter: grayscale(.85) brightness(.7); }
+#row { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 16px; }
 .slot {
   flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: 100%;
   transition: opacity .25s, filter .25s;
@@ -42,28 +43,34 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
   position: absolute; width: 156px; height: 99px; left: 0; top: -27px;
   image-rendering: pixelated;
 }
-.txt { min-width: 0; display: flex; flex-direction: column; margin-left: 4px; }
-.type { font-size: 12px; font-weight: 600; color: var(--tc); letter-spacing: .04em;
+.txt { min-width: 0; overflow: hidden; display: flex; flex-direction: column; margin-left: 4px; }
+.type { font-size: 14px; white-space: nowrap; font-weight: 600; color: var(--tc); letter-spacing: .04em;
         display: flex; align-items: center; gap: 4px; }
+/* little room: the type's name gets shorter, the trait stays whole */
+.type span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.type img, .type .trait { flex-shrink: 0; }
 .type img { width: 16px; height: 16px; image-rendering: pixelated; }
 .type img[src=""] { display: none; }
 .type .trait {
-  font-size: 11px; line-height: 15px; padding: 0 7px; border-radius: 8px; background: #fff; color: #1a2136;
+  font-size: 14px; line-height: 18px; padding: 0 7px; border-radius: 8px; background: #fff; color: #1a2136;
   font-weight: 700; letter-spacing: 0;
 }
 .type .trait:empty { display: none; }
 .name {
-  font-size: 22px; font-weight: 700; color: #f2f6ff; text-shadow: 0 1px 4px rgba(0,0,0,.95);
+  font-size: 22px; font-weight: 700; color: #f2f6ff; text-shadow: 0 1px 5px rgba(0,0,0,.95);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .t3 { --tc: #ffd04d; } .t4 { --tc: #74d6ff; } .t5 { --tc: #ff9a52; }
 .t6 { --tc: #b99bff; } .t7 { --tc: #ff6b86; }
-.sep { width: 1px; height: 40px; background: #ffffff2a; margin: 0 10px; flex-shrink: 0; }
+.sep { width: 1px; height: 34px; background: rgba(255,255,255,.18); margin: 0 14px; flex-shrink: 0; }
 #secs {
-  font: 700 26px/1 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums;
-  color: #eaf2ff; text-shadow: 0 1px 4px rgba(0,0,0,.9);
-  min-width: 3.2em; text-align: right; flex-shrink: 0; white-space: nowrap;
+  font: 400 28px/1.05 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums;
+  color: #eef3ff; text-shadow: 0 1px 4px rgba(0,0,0,.9);
+  min-width: 62px; text-align: right; flex-shrink: 0; white-space: nowrap;
 }
+#note { display: block; font: 400 15px/1.1 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; }
+#note:empty { display: none; }
+html:lang(ja) #note { font-family: 'Segoe UI', 'Yu Gothic UI', 'Meiryo UI', sans-serif; }
 </style>
 </head>
 <body>
@@ -74,7 +81,7 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
     <div class="sep"></div>
     <div class="slot"><div class="pic"><img alt=""></div><div class="txt"><span class="type"><span></span><img src="" alt=""><span class="trait"></span></span><span class="name"></span></div></div>
     <div class="sep"></div>
-    <span id="secs"></span>
+    <div id="secs"><span id="note"></span><span id="left"></span></div>
   </div>
 </div>
 <script src="weapons.js"></script>
@@ -82,7 +89,7 @@ html:lang(ja) body { font-family: 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', syste
 <script>
 var ANIM = Z4.flag('anim', false);
 var bar = document.getElementById('bar'), fill = document.getElementById('fill');
-var secs = document.getElementById('secs');
+var note = document.getElementById('note'), secs = document.getElementById('left');
 var slots = [].slice.call(document.querySelectorAll('.slot'));
 var shown = [null, null];
 
@@ -114,7 +121,8 @@ function frame() {
     var left = Z4.remaining(), max = s.interval || 30000;
     fill.style.width = (left / max * 100).toFixed(2) + '%';
     fill.classList.toggle('frozen', !s.running);
-    secs.textContent = (s.running ? '' : Z4.ui('paused') + '  ') + Math.ceil(left / 1000) + ' s';
+    note.textContent = s.running ? '' : Z4.ui('paused');
+    secs.textContent = Math.ceil(left / 1000) + ' s';
   }
   requestAnimationFrame(frame);
 }

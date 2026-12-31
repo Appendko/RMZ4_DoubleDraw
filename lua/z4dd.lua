@@ -3079,14 +3079,17 @@ local function is_hit()
 end
 
 local function randomizer_step(scene)
-  local counting = scene == "play" or (scene == "talk" and not SETTINGS.PAUSE_IN_TALK)
+  -- Zero is hit: the countdown goes on, only a draw waits until he can move again. With HP 0 he dies: it waits.
+  local hit = scene == "talk" and M.r32(A.GMODE) == GMODE_PLAY and M.r8(A.ZMODE1) == 0x04 and M.r8(A.ZMODE1 + 1) < 2
+    and M.r8(A.ZOBJ + O.HP) ~= 0
+  local counting = scene == "play" or hit or (scene == "talk" and not SETTINGS.PAUSE_IN_TALK)
   S.running = counting
   if counting then
     S.remaining = S.remaining - steps
-    if S.remaining <= 0 then
+    if S.remaining <= 0 and not hit then
       Z4DD.roll()
       S.rolls = S.rolls + 1
-      S.remaining = PERIOD_F
+      S.remaining = math.max(S.remaining + PERIOD_F, 1)   -- a draw that waited is not late for the next one
       pending = true   -- written on the next free-play frame
     end
   end
@@ -3212,7 +3215,7 @@ local function stream_text(active)
   end
   return string.format('window.rmState={"active":true,"weapons":[%s],"slot":%d,"interval":%d,'
     .. '"remaining":%d,"running":%s,"scene":%s,"rolls":%d,"shuffles":%d};',
-    table.concat(ws, ","), S.slot, PERIOD_F * 1000 // 60, S.remaining * 1000 // 60,
+    table.concat(ws, ","), S.slot, PERIOD_F * 1000 // 60, math.max(S.remaining, 0) * 1000 // 60,
     S.running and "true" or "false", json_str(S.scene), S.rolls, S.shuffles)
 end
 

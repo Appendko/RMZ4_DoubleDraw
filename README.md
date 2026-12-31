@@ -53,7 +53,7 @@ come from the wikis, so on the US game they can differ from the in-game English 
   an enemy shows its full damage. `DAMAGE_NUMBERS = false` turns the numbers off.
 - **R switches** between the two (the game's attack type C is set for you).
 - **The countdown counts play time only.** It stops at the title screen, in the pause menu,
-  while dying, during the teleport/stage loading, and (setting `PAUSE_IN_TALK`) in dialogue
+  while dying (a normal hit doesn't stop it), during the teleport/stage loading, and (setting `PAUSE_IN_TALK`) in dialogue
   and menus. A new pair is put in on the next moment you are in control.
 - **Weapons stay full:** ammo is refilled. If you throw the weapon away (SELECT) or pick up an
   enemy's weapon, the drawn weapon comes back after 0.5 s (`BUFFER`).
@@ -131,10 +131,12 @@ Add a **Browser Source** → *Local file*, for each page you want:
 
 | File | Size | Shows |
 |---|---|---|
-| `overlay/overlay.html` | 900 × 72 | **The countdown bar** (keep it on screen): both weapons, the one in use lit; the bar fills as the countdown runs and turns grey with 暫停 / Paused while it waits |
+| `overlay/overlay.html` | any width × 72, e.g. 900 × 72 | **The countdown bar** (keep it on screen): both weapons, the one in use lit; the bar fills as the countdown runs and turns grey with 暫停 / paused above the seconds while it waits |
 | `overlay/cards.html` | 280 × 270 | Optional: the two weapons as overlapping cards (picture, type, name, element, power, the enemy it comes from). A new pair is dealt on every draw; when you switch with R, that card comes to the front. Put it anywhere, e.g. over the chat |
 
 ![Countdown bar, paused](docs/media/bar_paused.png)
+
+The bar fills the width you give it. To make everything bigger, use *Custom CSS* `body { zoom: 1.7778; }` with 1600 × 128 (72 × zoom).
 
 URL options (combine with `&`, e.g. `cards.html?lang=en&anim=1`):
 
