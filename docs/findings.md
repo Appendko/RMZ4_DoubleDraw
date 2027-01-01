@@ -1265,7 +1265,9 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Now:** 04 with 00 or 01 after it, HP above 0 and free play is a hit: the countdown goes on, only a draw waits for the end of the hit.
 - **Checked with real hits in a boss fight,** BizHawk, GBA J and DS J: each hit counts 17 frames; a draw at 0 s in a hit is given right after it. A killing hit and the
   death wait on both (GBA J: until Zero moves again, then the countdown goes on; the DS run ended while he was dead).
-- **Steam:** the logs of two real plays show hits (04 with 00/01, HP left) apart from deaths (04 with 02, HP 0), so the same check is used. Offline test only.
+- **Steam:** the logs of two real plays show hits (04 with 00/01, HP left) apart from deaths (04 with 02, HP 0), so the same check is used.
+  Checked in the game (2027-01-01, new game, an enemy put on Zero): four hits count 17 frames each; a draw in a hit comes on the first frame after it; the pause menu, a killing hit
+  and the 5.6 s of the death wait, then the same seconds go on with the same weapon; no script error. The bar with the running script's data is right, too (headless Chrome).
 - **Bar:** fills any browser width, no border, brighter fill, "paused" above the seconds. Pictures checked in zh, ja, en at 600, 900 and 1600 px, and with
   `body { zoom: 1.7778; }` at 1600 x 128. At 600 px long names are cut with "..."; the type's name gets shorter so that the trait stays whole.
-- **Not tested:** the bar in OBS itself, the countdown on Steam, the US versions and mGBA with real hits.
+- **Not tested:** the bar in OBS itself, the US versions and mGBA with real hits.
