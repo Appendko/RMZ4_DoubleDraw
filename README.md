@@ -136,7 +136,7 @@ Add a **Browser Source** → *Local file*, for each page you want:
 
 ![Countdown bar, paused](docs/media/bar_paused.png)
 
-The bar fills the width you give it. To make everything bigger, use *Custom CSS* `body { zoom: 1.7778; }` with 1600 × 128 (72 × zoom).
+The bar fills the width you give it.
 
 URL options (combine with `&`, e.g. `cards.html?lang=en&anim=1`):
 
