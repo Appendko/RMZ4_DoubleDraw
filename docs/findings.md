@@ -1271,3 +1271,10 @@ Random keys, random draws, forced jumps between stages; the game's object lists 
 - **Bar:** fills any browser width, no border, brighter fill, "paused" above the seconds. Pictures checked in zh, ja, en at 600, 900 and 1600 px, and with
   `body { zoom: 1.7778; }` at 1600 x 128. At 600 px long names are cut with "..."; the type's name gets shorter so that the trait stays whole.
 - **Not tested:** the bar in OBS itself, the US versions and mGBA with real hits.
+
+## 2027-01-02: the DLL version in the real Steam game
+- **Action:** `dinput8.dll` and the `Z4DD` folder next to `MZZXLC.exe`, no Cheat Engine, new game; then 12 minutes of random play (12 places, 86 draws, 4 bosses).
+- **Result:** loads and turns on by itself; numbers match the HP lost; Ctrl+0 off: nothing written, on: weapon back; after a death the same weapon and countdown. No crash, freeze, script error or bad object list.
+  42,631 steps: 98.7 % under 2 ms, 2 from 8 to 16 ms, 1 of 25 ms. Memory of the script 2-4 MB, not growing. About 510 looks at the clock per second.
+- **Conclusion:** fit for a test by a human. The freeze reported for the Cheat Engine version was not seen, which proves nothing yet.
+- **Also seen:** the collection's Save Assist checkpoint is two floating green halves with a flickering hologram between them: perhaps the "broken shield sprites" of a player's report.

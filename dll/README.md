@@ -5,7 +5,9 @@ emulators, inside the game with Lua 5.3; `z4dd_dll.c` and `ce.lua` stand in for 
 
 **Not in it:** the keyboard mapping. For that, use box 2 of `Z4DD_Steam.CT`; leave box 1 unticked while the DLL is there.
 
-**Status:** passes the offline tests, also in a stand-in with the game's memory. Not tried in the real game yet.
+**Status:** passes the offline tests, also in a stand-in with the game's memory, and ran in the real game for 16 minutes on 2027-01-02:
+draws, traits, damage numbers, hotkey, pause, a hit, a death, stage changes, 4 bosses, closing the game while it is on. No crash, no script
+error. Not tried yet: play by a human, scenes with hold Start, the ending, long play, the `.asi` way, Steam Deck, other PCs.
 
 ## For a player
 Back up your save first: as in the other versions, free parts, recipes and sub-tanks get into it when the game saves. Unpack next to `MZZXLC.exe`:
