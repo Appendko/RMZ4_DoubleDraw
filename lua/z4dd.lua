@@ -3596,7 +3596,7 @@ end
 
 local function start()
   if Log.on then Log.open() end
-  Log.add("==== Z4DD %s, %s, %s", BUILD, os.date("%Y-%m-%d"), host)
+  Log.add("==== Z4DD %s, %s, %s", BUILD, os.date("%Y-%m-%d"), Z4DD_DLL and "dll" or host)
   if SETTINGS.RANDOMIZE then
     S.rolls, S.remaining, pending = 0, PERIOD_F, true
     roll()
